@@ -45,6 +45,13 @@ type TrustTunnelConfig struct {
 	// there instead of answering 407. Empty = stock 407 behaviour.
 	SiteUpstream string `json:"siteUpstream"`
 
+	// ShareTcpWithQuic keeps the extra HTTPS (TCP) profile next to HTTP/3 in
+	// the share: both lines, remarks suffixed " TCP" / " QUIC" so the client
+	// can tell them apart. nil/true preserve the pre-flag behavior (stored
+	// settings predating the flag omit the key and must keep both lines).
+	// false drops the TCP profile from the share.
+	ShareTcpWithQuic *bool `json:"shareTcpWithQuic,omitempty"`
+
 	// AuthFailureStatus is TrustTunnel's auth_failure_status_code: the answer
 	// to a proxy request with a wrong or missing login. 0 = stock 407, which
 	// tells a prober "proxy here"; 405 is what a plain web server answers to
@@ -76,6 +83,14 @@ type TrustTunnelConfig struct {
 	// the client tt:// deep link (TLV 0x0B). Empty → generated on Merge when
 	// the inbound is first saved (normalize path).
 	ClientRandomPrefix string `json:"clientRandomPrefix"`
+
+	// ClientRandomAuthKey is the TrustTunnel 1.3 key-derived client_random
+	// auth (even-length hex; the endpoint validates the full 32-byte random
+	// against the SNI via HKDF+AES). Alternative to ClientRandomPrefix —
+	// rules.toml TLV 0x0F / client TOML client_random_auth_key (core
+	// v1.3.1). The endpoint's rule engine prioritizes the auth key, so the
+	// panel refuses setting both.
+	ClientRandomAuthKey string `json:"clientRandomAuthKey"`
 }
 
 const (
@@ -144,6 +159,10 @@ func (c TrustTunnelConfig) Merge() TrustTunnelConfig {
 	if p := strings.TrimSpace(c.ClientRandomPrefix); p != "" {
 		c.ClientRandomPrefix = p
 	}
+	if c.ShareTcpWithQuic == nil {
+		t := true
+		c.ShareTcpWithQuic = &t
+	}
 	return c
 }
 
@@ -189,9 +208,21 @@ func isHexBytes(s string) bool {
 	return true
 }
 
-// RenderRulesToml builds rules.toml. A non-empty client_random_prefix becomes
-// an allow rule (first match wins; default is allow-all when no rules match).
-func RenderTrustTunnelRules(clientRandomPrefix string) string {
+// RenderRulesToml builds rules.toml. A non-empty client_random_prefix or
+// client_random_auth_key becomes an allow rule (first match wins; default is
+// allow-all when no rules match). The auth key takes priority upstream, and
+// Validate refuses setting both.
+func RenderTrustTunnelRules(clientRandomPrefix, clientRandomAuthKey string) string {
+	if k := strings.TrimSpace(clientRandomAuthKey); k != "" {
+		if !isHexBytes(k) || len(k)%2 != 0 {
+			return ""
+		}
+		var b strings.Builder
+		b.WriteString("[[rule]]\n")
+		b.WriteString("client_random_auth_key = " + tomlString(k) + "\n")
+		b.WriteString("action = \"allow\"\n")
+		return b.String()
+	}
 	p := strings.TrimSpace(clientRandomPrefix)
 	if p == "" || !ValidClientRandomPrefix(p) {
 		return ""
@@ -236,6 +267,14 @@ func (c TrustTunnelConfig) Validate() error {
 	}
 	if p := strings.TrimSpace(c.ClientRandomPrefix); p != "" && !ValidClientRandomPrefix(p) {
 		return fmt.Errorf("trusttunnel: client random prefix must be hex or hex/mask")
+	}
+	if k := strings.TrimSpace(c.ClientRandomAuthKey); k != "" {
+		if len(k)%2 != 0 || !isHexBytes(k) {
+			return fmt.Errorf("trusttunnel: client random auth key must be even-length hex")
+		}
+		if strings.TrimSpace(c.ClientRandomPrefix) != "" {
+			return fmt.Errorf("trusttunnel: set either client random prefix or auth key, not both")
+		}
 	}
 	return nil
 }
@@ -454,25 +493,43 @@ func (c TrustTunnelConfig) shareProto() int {
 	return ttProtoHTTP2
 }
 
+// profileRemark labels a share line so a client can tell the QUIC and TCP
+// profiles apart; a single-profile share keeps the base remark untouched.
+func profileRemark(remark, tag string) string {
+	base := strings.TrimSpace(remark)
+	if base == "" {
+		return tag
+	}
+	return base + " " + tag
+}
+
 // ShareLines is the subscription set for one client.
 // Only spec TLV deep links go out: every current client (official app,
 // Exclave, husi, Throne) parses tt://?TLV, while the Throne authority URI is
 // parsed only by Throne and throws inside the sing-based Android parsers
 // (they base64url-decode the whole body after tt://). HTTP/2: one HTTPS
-// listener, one link. HTTP/3: TCP accepts HTTPS plus QUIC — two links.
+// listener, one link. HTTP/3: TCP accepts HTTPS plus QUIC — the TCP profile
+// is opt-out (ShareTcpWithQuic), and while both go out the remarks carry a
+// " TCP" / " QUIC" suffix so the client can tell the profiles apart.
 func (c TrustTunnelConfig) ShareLines(address string, pair AuthPair, remark string) []string {
 	var lines []string
-	add := func(proto string) {
+	add := func(proto string, label string) {
 		cp := c
 		cp.UpstreamProtocol = proto
-		if dl := cp.ClientDeepLink(address, pair, remark); dl != "" {
+		if dl := cp.ClientDeepLink(address, pair, label); dl != "" {
 			lines = append(lines, dl)
 		}
 	}
-	add("http2")
-	if c.quicEnabled() {
-		add("http3")
+	if !c.quicEnabled() {
+		add("http2", strings.TrimSpace(remark))
+		return lines
 	}
+	// HTTP/3 shares HTTPS over TCP too; default keeps the pre-flag set (both
+	// profiles), distinct remarks tell them apart in the client.
+	if c.ShareTcpWithQuic == nil || *c.ShareTcpWithQuic {
+		add("http2", profileRemark(remark, "TCP"))
+	}
+	add("http3", profileRemark(remark, "QUIC"))
 	return lines
 }
 
@@ -502,6 +559,9 @@ func (c TrustTunnelConfig) ClientDeepLink(address string, pair AuthPair, remark 
 	payload = append(payload, ttTLV(0x06, []byte(pair.Pass))...)
 	if p := strings.TrimSpace(c.ClientRandomPrefix); ValidClientRandomPrefix(p) {
 		payload = append(payload, ttTLV(0x0B, []byte(p))...)
+	}
+	if k := strings.TrimSpace(c.ClientRandomAuthKey); k != "" {
+		payload = append(payload, ttTLV(0x0F, []byte(k))...)
 	}
 	// Always write upstream_protocol. Omitting it is spec-default HTTP/2, but
 	// NekoBox treats a missing tag on tt://? as QUIC.
@@ -551,6 +611,9 @@ func (c TrustTunnelConfig) ClientURI(address string, pair AuthPair, remark strin
 	q = append(q, "alpn="+alpn)
 	if p := strings.TrimSpace(c.ClientRandomPrefix); ValidClientRandomPrefix(p) {
 		q = append(q, "client_random_prefix="+p)
+	}
+	if k := strings.TrimSpace(c.ClientRandomAuthKey); k != "" {
+		q = append(q, "client_random_auth_key="+k)
 	}
 	u := url.URL{
 		Scheme:   "tt",

@@ -12,18 +12,30 @@
 package scanguard
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"strings"
 	"time"
 )
 
-// DefaultSource is the blocklist shipped as the single default: known
-// government / state-affiliated networks (the same list rkn-guard consumes).
-const DefaultSource = "https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list"
+// DefaultSources is the blocklist bundle shipped as the default: the same
+// community lists rkn-guard consumes (government networks, state-affiliated
+// scanners, CyberOK skipa, AS-network blacklist). Every list refresh aborts
+// on the first broken source and keeps the previous sets, so a dead mirror
+// never silently weakens the guard.
+var DefaultSources = []string{
+	"https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list",
+	"https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/antiscanner.list",
+	"https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/skipa.list",
+	"https://raw.githubusercontent.com/C24Be/AS_Network_List/main/blacklists/blacklist.txt",
+	"https://raw.githubusercontent.com/tread-lightly/CyberOK_Skipa_ips/main/lists/skipa_cidr.txt",
+	"https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt",
+}
 
 // fetchLimit and fetchTimeout cap every source download so a broken or
 // hostile mirror cannot OOM the panel.
@@ -51,9 +63,9 @@ type Config struct {
 	Whitelist []string `json:"whitelist"`
 }
 
-// DefaultConfig returns a config with the stock source and no whitelist.
+// DefaultConfig returns a config with the community bundle and no whitelist.
 func DefaultConfig() Config {
-	return Config{Sources: []string{DefaultSource}, Whitelist: []string{}}
+	return Config{Sources: append([]string(nil), DefaultSources...), Whitelist: []string{}}
 }
 
 // ApplyResult reports the last successful apply.
@@ -76,6 +88,10 @@ type ProbedStatus struct {
 	V4Entries      int    `json:"v4Entries"`
 	V6Entries      int    `json:"v6Entries"`
 	KeepOk         bool   `json:"keepOk"`
+	// Drops counts the NEW connections the drop rules have rejected since
+	// the last rule (re)install or reboot — a rough "how much scanning is
+	// hitting this host" gauge, not an audit log.
+	Drops uint64 `json:"drops"`
 }
 
 // ErrUnsupported is returned off Linux; apply is a no-op there.
@@ -107,7 +123,7 @@ func Validate(cfg Config) error {
 
 // httpFetch is a var so tests can feed canned list bodies.
 var httpFetch = func(url string) ([]byte, error) {
-	client := &http.Client{Timeout: fetchTimeout}
+	client := &http.Client{Timeout: fetchTimeout, Transport: &http.Transport{DialContext: publicOnlyDialContext}}
 	resp, err := client.Get(url)
 	if err != nil {
 		return nil, err
@@ -117,6 +133,58 @@ var httpFetch = func(url string) ([]byte, error) {
 		return nil, fmt.Errorf("source %s: HTTP %d", url, resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, fetchLimit))
+}
+
+// publicOnlyDialContext refuses to dial anything but a public routable address,
+// the same guard the tunnel-sidecar downloader applies: a blocklist source on
+// localhost, a private range or link-local can only be a misconfig — or a probe
+// of the panel's own ports. Checked at dial time, so redirects cannot slip past.
+func publicOnlyDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	dialer := &net.Dialer{Timeout: fetchTimeout}
+	if ip := net.ParseIP(host); ip != nil {
+		if !isPublicUnicast(ip) {
+			return nil, fmt.Errorf("scanguard: refused non-public address %s", host)
+		}
+		return dialer.DialContext(ctx, network, addr)
+	}
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var last error
+	for _, a := range addrs {
+		if !isPublicUnicast(a.IP) {
+			last = fmt.Errorf("scanguard: %s resolved to a non-public address", host)
+			continue
+		}
+		c, derr := dialer.DialContext(ctx, network, net.JoinHostPort(a.IP.String(), port))
+		if derr == nil {
+			return c, nil
+		}
+		last = derr
+	}
+	if last == nil {
+		last = fmt.Errorf("scanguard: no public address for %s", host)
+	}
+	return nil, last
+}
+
+func isPublicUnicast(ip net.IP) bool {
+	if ip == nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsPrivate() ||
+		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() {
+		return false
+	}
+	// Carrier-grade NAT (100.64.0.0/10) is not covered by IsPrivate but is
+	// just as much "someone else's network" from the panel's point of view.
+	if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
+		return false
+	}
+	return true
 }
 
 // Collect fetches every source, parses CIDRs and subtracts the whitelist.

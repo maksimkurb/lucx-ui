@@ -41,6 +41,8 @@ func TestOlcrtcValidate(t *testing.T) {
 		{"telemost+datachannel", func(c *OlcrtcConfig) { c.Provider = "telemost"; c.Transport = "datachannel" }},
 		{"telemost+seichannel", func(c *OlcrtcConfig) { c.Provider = "telemost"; c.Transport = "seichannel" }},
 		{"wbstream+datachannel", func(c *OlcrtcConfig) { c.Provider = "wbstream"; c.Transport = "datachannel" }},
+		{"salutejazz+vp8channel", func(c *OlcrtcConfig) { c.Provider = "salutejazz"; c.Transport = "vp8channel" }},
+		{"salutejazz+videochannel", func(c *OlcrtcConfig) { c.Provider = "salutejazz"; c.Transport = "videochannel" }},
 		{"dns bare ip", func(c *OlcrtcConfig) { c.DNS = "8.8.8.8" }},
 		{"bad key", func(c *OlcrtcConfig) { c.CryptoKey = "short" }},
 	}
@@ -137,6 +139,52 @@ func TestOlcrtcRenderYAML(t *testing.T) {
 	}
 }
 
+// The ghostlane-fork extras must render the exact schema of core v0.15.1 and
+// default to the stock handshake/gathering/relay-off behavior.
+func TestOlcrtcGhostlaneExtras(t *testing.T) {
+	cfg := DefaultOlcrtcConfig()
+	cfg.RoomID = "https://meet.example.org/r"
+	got := cfg.RenderYAML("")
+	for _, banned := range []string{"ice_local_ip", "dtls:", "udp:"} {
+		if strings.Contains(got, banned) {
+			t.Errorf("default config must not render %s:\n%s", banned, got)
+		}
+	}
+
+	cfg.ICELocalIP = "10.20.30.40"
+	cfg.DTLSProfile = "chrome-linux-138-compat-v1"
+	cfg.UDPEnabled = true
+	cfg.UDPMaxFlows = 512
+	got = cfg.RenderYAML("")
+	for _, want := range []string{
+		`ice_local_ip: "10.20.30.40"`,
+		`profile: "chrome-linux-138-compat-v1"`,
+		"udp:",
+		"enabled: true",
+		"max_flows: 512",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("extras YAML missing %q:\n%s", want, got)
+		}
+	}
+
+	if err := (OlcrtcConfig{Provider: "jitsi", Transport: "datachannel", DNS: "8.8.8.8:53", DTLSProfile: "bogus"}).Validate(); err == nil {
+		t.Error("bogus dtls profile must fail validation")
+	}
+	if err := (OlcrtcConfig{Provider: "jitsi", Transport: "datachannel", DNS: "8.8.8.8:53", ICELocalIP: "not-an-ip"}).Validate(); err == nil {
+		t.Error("non-IPv4 ice local ip must fail validation")
+	}
+	if err := (OlcrtcConfig{Provider: "jitsi", Transport: "datachannel", DNS: "8.8.8.8:53", UDPMaxFlows: -1}).Validate(); err == nil {
+		t.Error("negative udp max flows must fail validation")
+	}
+	off := DefaultOlcrtcConfig()
+	off.RoomID = "https://meet.example.org/r"
+	off.DTLSProfile = "off"
+	if err := off.Validate(); err != nil {
+		t.Errorf("dtls off must validate: %v", err)
+	}
+}
+
 func TestOlcrtcTransportMatrix(t *testing.T) {
 	ok := func(provider, transport string) {
 		t.Helper()
@@ -155,6 +203,7 @@ func TestOlcrtcTransportMatrix(t *testing.T) {
 	ok("wbstream", "seichannel")
 	ok("wbstream", "videochannel")
 	ok("wbstream", "vp8channel")
+	ok("salutejazz", "datachannel")
 }
 
 func TestOlcrtcClientURI(t *testing.T) {
@@ -165,6 +214,11 @@ func TestOlcrtcClientURI(t *testing.T) {
 	want := "olcrtc://jitsi?datachannel@https://meet.example.org/r#" + cfg.CryptoKey
 	if got != want {
 		t.Fatalf("URI = %q, want %q", got, want)
+	}
+	sj := cfg
+	sj.Provider, sj.Transport = "salutejazz", "datachannel"
+	if sjg := sj.ClientURI(); sjg != "olcrtc://salutejazz?datachannel@https://meet.example.org/r#"+cfg.CryptoKey {
+		t.Fatalf("salutejazz URI = %q", sjg)
 	}
 
 	cfg.Transport = "vp8channel"

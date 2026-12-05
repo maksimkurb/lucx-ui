@@ -82,6 +82,7 @@ chmod +x x-ui/x-ui
 cp x-ui.service.debian x-ui.service.arch x-ui.service.rhel x-ui.sh x-ui/
 cp bin/install-awg-module.sh x-ui/bin/
 cp bin/lucx-acme.sh x-ui/bin/
+cp bin/lucx-host-tune.sh x-ui/bin/
 # LUCX: aivpn-server refuses to start without mask profiles; the vendored
 # upstream JSONs (third_party/sidecars/masks, pinned aivpn release) ship in
 # every panel tarball at bin/tunnel/aivpn-masks — the mask_dir the panel
@@ -183,7 +184,7 @@ mv "$NAIVE_CLIENT_BIN" "naive-client-linux-${ARCH}"
 chmod +x "naive-client-linux-${ARCH}"
 rm -rf /tmp/naiveclient "${NAIVE_CLIENT_XZ}"
 
-OLCRTC_REF="54bd269bbc8c1c97c966307e0bca733366694a09"
+OLCRTC_REF="42dd44d28883bd42d31dbed9fee5313599a23406"
 git init -q /tmp/olcrtc
 git -C /tmp/olcrtc remote add origin https://github.com/openlibrecommunity/olcrtc.git
 git -C /tmp/olcrtc fetch -q --depth 1 origin "${OLCRTC_REF}"
@@ -242,6 +243,11 @@ git -C /tmp/anytls checkout -q FETCH_HEAD
 cp "${ANYTLS_OVERLAY}" /tmp/anytls/cmd/server/main.go
 cp "$(cd ../.. && pwd)/third_party/patches/anytls-server-inbound_tcp.go.overlay" /tmp/anytls/cmd/server/inbound_tcp.go
 cp "$(cd ../.. && pwd)/third_party/patches/anytls-server-users.go.overlay" /tmp/anytls/cmd/server/users.go
+cp "$(cd ../.. && pwd)/third_party/patches/anytls-server-users_test.go.overlay" /tmp/anytls/cmd/server/users_test.go
+(
+    cd /tmp/anytls
+    CGO_ENABLED=0 go test ./cmd/server/
+)
 (
     cd /tmp/anytls
     GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath -ldflags="-s -w" -o "/tmp/anytls-linux-${ARCH}" ./cmd/server

@@ -60,16 +60,18 @@ if ! have "naive-client-linux-${ARCH}"; then
     rm -rf /tmp/naiveclient "/tmp/${naive_xz}"
 fi
 
-# olcRTC core = ghostlane-project/olcrtc v0.12.1 (d15b37ec), the actively
-# maintained fork of archived openlibrecommunity/olcrtc (#157). Wire format
-# (OLC2 records, OLVC5 frames), the srv YAML schema (mode/auth/room/crypto/
-# net/vp8/sei/video/socks.proxy_*/liveness/debug) and the olcrtc:// URI
-# grammar are unchanged from the archived engine, so the panel's
-# RenderYAML/ClientURI need no edits. go 1.26.3 via GOTOOLCHAIN=auto.
+# olcRTC core = ghostlane-project/olcrtc v0.15.1 (42dd44d2), the actively
+# maintained fork of archived openlibrecommunity/olcrtc (#157). V0.15.1 ends a
+# vk-calls signaling socket gone silent for 30 s so the session rejoins.
+# Wire format (OLC2 records, OLVC5 frames), the srv YAML schema (mode/auth/
+# room/crypto/net/vp8/sei/video/socks.proxy_*/liveness/debug) and the olcrtc://
+# URI grammar are unchanged from the archived engine, so the panel's
+# RenderYAML/ClientURI need no edits. Providers: jitsi, telemost, wbstream,
+# salutejazz, vkcalls, mtslink. go 1.26.3 via GOTOOLCHAIN=auto.
 if ! have "olcrtc-linux-${ARCH}"; then
     git init -q /tmp/olcrtc
     git -C /tmp/olcrtc remote add origin https://github.com/ghostlane-project/olcrtc.git
-    git -C /tmp/olcrtc fetch -q --depth 1 origin d15b37ec5076a69ac43ba2538c42156881f592f3
+    git -C /tmp/olcrtc fetch -q --depth 1 origin 42dd44d28883bd42d31dbed9fee5313599a23406
     git -C /tmp/olcrtc checkout -q FETCH_HEAD
     (
         cd /tmp/olcrtc
@@ -129,13 +131,13 @@ if ! have "mtproto-zig-linux-${ARCH}"; then
     rm -rf /tmp/mtproto-zig "$ZIG16_DIR" /tmp/zig16.tar.xz
 fi
 
-# MasterDNSVPN server (masterking32/MasterDnsVPN, Go). PIN main@5f83ee9 —
+# MasterDNSVPN server (masterking32/MasterDnsVPN, Go). PIN main@7198b45b —
 # not unpinned (#127). Panel renders the server TOML + secret; the binary is
 # Go std-lib only (no CGO), plain `go build ./cmd/server`.
 if ! have "masterdns-linux-${ARCH}"; then
     git init -q /tmp/masterdns
     git -C /tmp/masterdns remote add origin https://github.com/masterking32/MasterDnsVPN.git
-    git -C /tmp/masterdns fetch -q --depth 1 origin 5f83ee9a1690a968f9edf495d3a7e00a2043b0bd
+    git -C /tmp/masterdns fetch -q --depth 1 origin 7198b45b86c7def2e226e41bcca3eca8ca2ea502
     git -C /tmp/masterdns checkout -q FETCH_HEAD
     (
         cd /tmp/masterdns
@@ -145,14 +147,15 @@ if ! have "masterdns-linux-${ARCH}"; then
     rm -rf /tmp/masterdns
 fi
 
-# AIVPN server (infosave2007/aivpn, MIT, rust). PIN v1.2.0 (80deb78) — the
-# InitialV2 breaking release; servers and clients must move together. Ships
-# prebuilt: aivpn-server-linux-x86_64 (any glibc x86_64) and
+# AIVPN server (infosave2007/aivpn, MIT, rust). PIN v1.3.1 — wire-compatible
+# with our v1.2.0 configs (1.3.x keeps the 1.3.0 wire format, connection keys
+# and server configuration); bump ships the RUSTSEC-2026-0592 URL-parser fix.
+# Ships prebuilt: aivpn-server-linux-x86_64 (any glibc x86_64) and
 # aivpn-server-linux-aarch64-musl (static).
 if ! have "aivpn-linux-${ARCH}"; then
     case "$ARCH" in
-        amd64) aivpn_url="https://github.com/infosave2007/aivpn/releases/download/v1.2.0/aivpn-server-linux-x86_64" ;;
-        arm64) aivpn_url="https://github.com/infosave2007/aivpn/releases/download/v1.2.0/aivpn-server-linux-aarch64-musl" ;;
+        amd64) aivpn_url="https://github.com/infosave2007/aivpn/releases/download/v1.3.1/aivpn-server-linux-x86_64" ;;
+        arm64) aivpn_url="https://github.com/infosave2007/aivpn/releases/download/v1.3.1/aivpn-server-linux-aarch64-musl" ;;
         *) echo "no aivpn for ${ARCH}" >&2; exit 1 ;;
     esac
     fetch -O "${DEST}/aivpn-linux-${ARCH}" "${aivpn_url}"
@@ -212,11 +215,13 @@ if ! have "csqtt-linux-${ARCH}"; then
     rm -rf /tmp/csqtt
 fi
 
+# qWDTT (SpaceNeuroX/proxy-turn-vk-android, Go). PIN 7345d565 — not unpinned;
+# carries our subnet patch (third_party/patches/qwdtt-subnet.patch).
 rm -f "${DEST}/qwdtt-linux-${ARCH}"
 if ! have "qwdtt-linux-${ARCH}"; then
     git init -q /tmp/qwdtt
     git -C /tmp/qwdtt remote add origin https://github.com/SpaceNeuroX/proxy-turn-vk-android.git
-    git -C /tmp/qwdtt fetch -q --depth 1 origin a296c57eaba69bb9479a24f9157856490890e47d
+    git -C /tmp/qwdtt fetch -q --depth 1 origin 7345d56543fc6c071f799b40f8819c4d61dbc789
     git -C /tmp/qwdtt checkout -q FETCH_HEAD
     git -C /tmp/qwdtt apply "${ROOT}/third_party/patches/qwdtt-subnet.patch"
     (
@@ -228,7 +233,8 @@ if ! have "qwdtt-linux-${ARCH}"; then
 fi
 
 if ! have "mieru-linux-${ARCH}" || ! have "mieru-client-linux-${ARCH}"; then
-    git clone --depth 1 --branch v3.39.0 https://github.com/enfein/mieru.git /tmp/mieru
+    # v3.40.0: fixes an egress private-IP-check bypass and socks5 UDP FQDN.
+    git clone --depth 1 --branch v3.40.0 https://github.com/enfein/mieru.git /tmp/mieru
     (
         cd /tmp/mieru
         GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath -ldflags="-s -w" -o "${DEST}/mieru-linux-${ARCH}" ./cmd/mita
@@ -241,17 +247,19 @@ fi
 # LUCX: built from source with the PROXY v1 patch (the stock release can't
 # see client IPs behind the SNI gateway). A vendored copy wins, so refresh
 # third_party/sidecars/linux-<arch>/trusttunnel-linux-<arch>.gz after a rebuild.
+# TrustTunnel endpoint v1.3.1 (client_random_auth_key + subscription URL);
+# TrustTunnelClient v1.3.0 stable (TLV deep-link export, tls_profile).
 if ! have "trusttunnel-linux-${ARCH}"; then
     bash "${ROOT}/bin/build-trusttunnel.sh" "${ARCH}" "${DEST}"
 fi
 
 if ! have "trusttunnel-client-linux-${ARCH}"; then
     case "$ARCH" in
-        amd64) ttc_tgz="trusttunnel_client-v1.3.0-rc.2-linux-x86_64.tar.gz" ;;
-        arm64) ttc_tgz="trusttunnel_client-v1.3.0-rc.2-linux-aarch64.tar.gz" ;;
+        amd64) ttc_tgz="trusttunnel_client-v1.3.0-linux-x86_64.tar.gz" ;;
+        arm64) ttc_tgz="trusttunnel_client-v1.3.0-linux-aarch64.tar.gz" ;;
         *) echo "no trusttunnel-client for ${ARCH}" >&2; exit 1 ;;
     esac
-    fetch -O "/tmp/${ttc_tgz}" "https://github.com/TrustTunnel/TrustTunnelClient/releases/download/v1.3.0-rc.2/${ttc_tgz}"
+    fetch -O "/tmp/${ttc_tgz}" "https://github.com/TrustTunnel/TrustTunnelClient/releases/download/v1.3.0/${ttc_tgz}"
     mkdir -p /tmp/ttclient
     tar -xzf "/tmp/${ttc_tgz}" -C /tmp/ttclient
     ttc_bin=$(find /tmp/ttclient -type f -name trusttunnel_client | head -n1)
@@ -287,6 +295,13 @@ if ! have "anytls-linux-${ARCH}"; then
     cp "$overlay" /tmp/anytls/cmd/server/main.go
     cp "${ROOT}/third_party/patches/anytls-server-inbound_tcp.go.overlay" /tmp/anytls/cmd/server/inbound_tcp.go
     cp "${ROOT}/third_party/patches/anytls-server-users.go.overlay" /tmp/anytls/cmd/server/users.go
+    cp "${ROOT}/third_party/patches/anytls-server-users_test.go.overlay" /tmp/anytls/cmd/server/users_test.go
+    (
+        cd /tmp/anytls
+        # The users-file session registry is sidecar logic the panel never
+        # links: run its overlay tests while the patched tree is on disk.
+        CGO_ENABLED=0 go test ./cmd/server/
+    )
     (
         cd /tmp/anytls
         GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath -ldflags="-s -w" -o "${DEST}/anytls-linux-${ARCH}" ./cmd/server

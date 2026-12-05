@@ -211,10 +211,104 @@ func mtproxyXrayRedirectArgs(uid string, port int) []string {
 	}
 }
 
+// mtproxyXrayRedirectArgs6 is the IPv6 half of the same bridge: without it the
+// routed sidecar's v6 TCP dials bypassed Xray and exited straight from the
+// ingress IP (tester report, anytls IPv6 leak).
+func mtproxyXrayRedirectArgs6(uid string, port int) []string {
+	return []string{
+		"-t", "nat", "-I", "OUTPUT",
+		"-m", "owner", "--uid-owner", uid,
+		"-p", "tcp", "!", "-d", "::1/128",
+		"-m", "comment", "--comment", tproxyXrayComment(),
+		"-j", "REDIRECT", "--to-ports", strconv.Itoa(port),
+	}
+}
+
+// tproxyUdpMark / tproxyUdpTable is the tunnel's own UDP TPROXY plumbing —
+// distinct from the per-inbound AWG marks (0x40000000+N, tables 40000+N) and
+// from the lucx.208-211 leftovers (29120/1800) that clearTproxyTunLeftovers
+// still removes.
+const (
+	tproxyUdpMark  = "0x71c2"
+	tproxyUdpTable = "1802"
+)
+
+// mtproxyTproxyUdpMarkArgs marks the sidecar's non-loopback UDP egress for the
+// shared uid: the policy rule sends it back into PREROUTING, where it is
+// TPROXYed into the hidden udp dokodeme-door. nat REDIRECT cannot carry UDP
+// and the sidecar binaries have no SOCKS-UDP upstream (tester 26.11.2026: the
+// relayed STUN/QUIC leaked the ingress IP), so this is the pass-through.
+func mtproxyTproxyUdpMarkArgs(uid, notDst string) []string {
+	return []string{
+		"-t", "mangle", "-I", "OUTPUT", "1",
+		"-p", "udp", "-m", "udp", "!", "-d", notDst,
+		"-m", "owner", "--uid-owner", uid,
+		"-m", "comment", "--comment", tproxyXrayComment(),
+		"-j", "MARK", "--set-xmark", tproxyUdpMark + "/0xffffffff",
+	}
+}
+
+// mtproxyTproxyPreroutingArgs TPROXYes the marked return path (locally marked
+// packets re-enter PREROUTING off lo) into the hidden udp dokodeme; on-IP
+// selects the family: 127.0.0.1 for iptables, ::1 for ip6tables.
+// ponytail: one shared on-port (last Ensure wins) — two routed inbounds with
+// different routeXrayPorts flap the udp target like the socks bridge; split
+// per-owner listeners if that combination shows up in the field.
+func mtproxyTproxyPreroutingArgs(onIp string, port int) []string {
+	return []string{
+		"-t", "mangle", "-I", "PREROUTING",
+		"-i", "lo", "-p", "udp",
+		"-m", "mark", "--mark", tproxyUdpMark + "/0xffffffff",
+		"-m", "comment", "--comment", tproxyXrayComment(),
+		"-j", "TPROXY", "--on-ip", onIp, "--on-port", strconv.Itoa(port),
+		"--tproxy-mark", tproxyUdpMark + "/0xffffffff",
+	}
+}
+
+// mtproxyKillSwitchArgs is the fail-closed filter OUTPUT for the shared
+// routed-sidecar uid, both families: nat REDIRECT cannot catch TCP that
+// escapes it and anything fresh and unmarked that is not loopback is dropped
+// instead of leaking the ingress IP. UDP 53 is no longer accepted directly
+// (lucx.370 half-measure): with the UDP TPROXY in place DNS rides the tunnel,
+// and when the TPROXY plumbing is missing the udp drop still fails closed.
+// Drops are scoped to NEW (+INVALID datagrams) so accepted inbound sessions
+// keep flowing; marked (TPROXY-bound) udp bypasses the udp drop.
+func mtproxyKillSwitchArgs(uid string) (v4, v6 [][]string) {
+	dropTcpNew := func(notDst string) []string {
+		return []string{
+			"-t", "filter", "-I", "OUTPUT", "1",
+			"-p", "tcp", "-m", "tcp",
+			"!", "-d", notDst,
+			"-m", "owner", "--uid-owner", uid,
+			"-m", "conntrack", "--ctstate", "NEW",
+			"-m", "comment", "--comment", tproxyXrayComment(),
+			"-j", "DROP",
+		}
+	}
+	dropUdp := func(notDst string) []string {
+		return []string{
+			"-t", "filter", "-I", "OUTPUT", "2",
+			"-p", "udp", "-m", "udp",
+			"!", "-d", notDst,
+			"-m", "mark", "!", "--mark", tproxyUdpMark + "/0xffffffff",
+			"-m", "owner", "--uid-owner", uid,
+			"-m", "conntrack", "--ctstate", "NEW,INVALID",
+			"-m", "comment", "--comment", tproxyXrayComment(),
+			"-j", "DROP",
+		}
+	}
+	return [][]string{dropTcpNew("127.0.0.0/8"), dropUdp("127.0.0.0/8")},
+		[][]string{dropTcpNew("::1/128"), dropUdp("::1/128")}
+}
+
 func RenderTproxyCaddyfile(hostname string, port int, cert, key string, relayPort int, loopback bool, panel []CoverRoute) string {
 	var b strings.Builder
 	b.WriteString("{\n\tadmin off\n\tauto_https off\n\tgrace_period 1s\n")
-	writeCaddyServers(&b, false, loopback)
+	// h1+h2 only: the relay speaks HTTP/1 and the WEB proxy client uses
+	// HTTPS-over-TCP, so QUIC buys nothing but a UDP listener on a public
+	// port (scanner handshakes, 0-RTT timers). The loopback site and the
+	// cover-hosted relay already pin h1/h2.
+	writeCaddyServers(&b, true, loopback)
 	b.WriteString("}\n")
 	writeTproxySite(&b, hostname, port, cert, key, relayPort, loopbackBind(loopback), panel, nil, nil)
 	return b.String()

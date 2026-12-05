@@ -59,10 +59,10 @@ done
 # PACKAGE_VERSION is always "1.0.0" (v1 and v3 alike), so a version string
 # cannot discriminate builds.
 AWG_MODULE_MARKER="/etc/x-ui/.awg-module-version"
-AWG_KMOD_PIN="4569c4c67f3a57414969260cafbbd04694fbaae0"
+AWG_KMOD_PIN="63ed35de3d3f135b17e8eae0b84949e7700303be"
 # Tag of the same commit, stamped into src/version.h before the DKMS build —
 # see the stamp comment in the build block.
-AWG_KMOD_TAG="v3.1.20260906"
+AWG_KMOD_TAG="v3.1.20261113-02"
 AWG_TOOLS_PIN="ee0f0a9aa34ff0a0da4b3433b9512781cfe02843"
 
 # Prefer a GitHub tarball over `git fetch`. git-smart-HTTP 401 prompts
@@ -210,7 +210,9 @@ text = open(path, encoding="utf-8", errors="surrogateescape").read()
 needle = """\
 #if LINUX_VERSION_CODE < KERNEL_VERSION(7, 1, 5)
 #include <net/udp_tunnel.h>
+#if !(defined(UTS_UBUNTU_RELEASE_ABI) && LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0) && UTS_UBUNTU_RELEASE_ABI >= 38)
 #define setup_udp_tunnel_sock(net, sk, sock_cfg) setup_udp_tunnel_sock(net, sk->sk_socket, sock_cfg)
+#endif
 #define udp_tunnel_sock_release(sk) udp_tunnel_sock_release(sk->sk_socket)
 #endif
 """
@@ -468,48 +470,25 @@ if [[ $FORCE_REBUILD -eq 0 ]]; then
     fi
 fi
 
-# Kernel meta-packages only when a module rebuild is due. lucx.58 used to
-# upgrade the kernel on every call (even a no-op); that forced apt + reboot
-# on every panel update. --no-kernel-upgrade: Cores-button must not pull a
-# newer linux-image. Never fatal: the panel keeps running on the booted kernel.
-if [[ $NO_KERNEL_UPGRADE -eq 0 && $AWG_NEED_MODULE -eq 1 ]]; then
-    case "$OS_ID" in
-        ubuntu|debian|linuxmint|raspbian)
-            apt-get update -qq || true
-            apt-get install -y -q linux-image-amd64 linux-headers-amd64 2>/dev/null || \
-            apt-get install -y -q linux-image-generic linux-headers-generic 2>/dev/null || \
-            echo -e "${YELLOW}Не удалось обновить ядро (meta-package) — работаем на текущем${NC}"
-            ;;
-        *)
-            echo -e "${YELLOW}Авто-апгрейд ядра для ${OS_ID} не поддерживается — пропущен${NC}"
-            ;;
-    esac
-elif [[ $NO_KERNEL_UPGRADE -eq 1 ]]; then
-    echo -e "${YELLOW}Авто-апгрейд ядра пропущен (--no-kernel-upgrade)${NC}"
-fi
-
 # 1. Install build dependencies
 echo -e "${GREEN}Установка сборочных зависимостей...${NC}"
 apt-get update -qq
 
-# Core build tools + DKMS + git
-# Core build tools + DKMS + git. List mirrors pumbaX/awg-multi-script so a
-# fresh bare-metal install gets every package `make` for amneziawg-tools
-# needs — libmnl-dev and pkg-config are NOT in build-essential and their
-# absence is the most common reason awg-quick fails to build on a clean
-# server (reported by tester VladufQa: "awg-quick пришлось через тулзу
-# устанавливать зависимости"). qrencode, bc, net-tools and ca-certificates
-# are utilities pumbaX ships; ufw is intentionally omitted — it is a
-# firewall that can conflict with our iptables PostUp rules + fail2ban.
+# Core build tools + DKMS. Module and tools come from GitHub TARBALLS
+# (git_clone_sha), so git itself is not needed on the host. Small utilities
+# kept: net-tools (upstream x-ui.sh menu uses netstat when present), curl,
+# python3 (compat patches), ca-certificates. Dropped vs the pumbaX list:
+# git, qrencode, bc, unzip, gnupg — nothing in this script or the panel
+# calls them (gnupg for the postgres repo path is installed by install.sh).
 # CRITICAL deps go in their own apt call (lucx.70): apt is all-or-nothing per
 # invocation, so one unavailable optional package used to abort the whole
 # transaction and leave dkms missing → "dkms: command not found" at `dkms
 # build` (line ~232). Optional utilities stay best-effort and never block.
 apt-get install -y -q \
-    build-essential dkms git libmnl-dev pkg-config python3 curl ca-certificates \
+    build-essential dkms libmnl-dev pkg-config python3 curl ca-certificates \
     2>/dev/null || true
 apt-get install -y -q \
-    unzip curl python3 net-tools qrencode bc ca-certificates gnupg \
+    curl python3 net-tools ca-certificates \
     2>/dev/null || true
 
 # Fail early with a clear message when the critical toolchain is genuinely
@@ -592,13 +571,53 @@ if [[ ! -d "/lib/modules/${RUNNING_KERNEL}/build" ]]; then
     apt-get install -y -q "linux-headers-${RUNNING_KERNEL}" 2>/dev/null || true
 fi
 
+# Meta upgrade — only when the RUNNING kernel has no headers and the exact
+# headers package did not appear. DKMS needs headers only, but a reboot must
+# reach a kernel the module was built for: install the headers meta first
+# (small), then the VERSIONED image for the kernel the headers target.
+# linux-image-<krel> has no linux-firmware Depends, unlike the
+# linux-image-generic meta which drags firmware + modules-extra + microcode
+# (~792 MB on a clean Ubuntu 24.04 — report Mr. Zaic, 2026-12-02). The full
+# meta stays as the fallback when the versioned image is unavailable.
+# Kernel is touched only on a rebuild due (AWG_NEED_MODULE) — matches lucx.58.
+# --no-kernel-upgrade: Cores must not pull a new linux-image. Never fatal.
+if [[ $NO_KERNEL_UPGRADE -eq 0 && $AWG_NEED_MODULE -eq 1 && ! -d "/lib/modules/${RUNNING_KERNEL}/build" ]]; then
+    echo -e "${YELLOW}Headers для текущего ядра недоступны — пробуем headers meta...${NC}"
+    case "$OS_ID" in
+        debian)  HDR_META="linux-headers-amd64";  IMG_META="linux-image-amd64"  ;;
+        armbian) HDR_META="";                     IMG_META="" ;;
+        *)       HDR_META="linux-headers-generic"; IMG_META="linux-image-generic" ;;
+    esac
+    if [[ -n "$HDR_META" ]] && apt-get install -y -q "$HDR_META" 2>/dev/null; then
+        NEW_K=""
+        for d in $(ls -1 /lib/modules 2>/dev/null | sort -rV); do
+            if [[ -d "/lib/modules/$d/build" ]]; then NEW_K="$d"; break; fi
+        done
+        if [[ -n "$NEW_K" && "$NEW_K" != "$RUNNING_KERNEL" ]] \
+            && apt-get install -y -q "linux-image-${NEW_K}" 2>/dev/null; then
+            echo -e "${GREEN}Ядро обновлено до ${NEW_K} (точный image, без firmware).${NC}"
+        elif [[ -n "$IMG_META" ]]; then
+            echo -e "${YELLOW}Точный linux-image-${NEW_K:-?} недоступен — пробуем meta ${IMG_META} (тянет firmware)...${NC}"
+            apt-get install -y -q "$IMG_META" 2>/dev/null || \
+                echo -e "${YELLOW}Не удалось обновить ядро — работаем на текущем${NC}"
+        fi
+    elif [[ -n "$IMG_META" ]]; then
+        apt-get install -y -q "$IMG_META" "$HDR_META" 2>/dev/null || \
+            echo -e "${YELLOW}Не удалось обновить ядро (meta-package) — работаем на текущем${NC}"
+    else
+        echo -e "${YELLOW}Авто-апгрейд ядра для ${OS_ID} не поддерживается — пропущен${NC}"
+    fi
+elif [[ $NO_KERNEL_UPGRADE -eq 1 && ! -d "/lib/modules/${RUNNING_KERNEL}/build" ]]; then
+    echo -e "${YELLOW}Авто-апгрейд ядра пропущен (--no-kernel-upgrade)${NC}"
+fi
+
 # Если точный пакет не найден — fallback на meta-package
 if [[ ! -d "/lib/modules/${RUNNING_KERNEL}/build" ]]; then
     echo -e "${YELLOW}Точные headers не найдены, пробуем meta-package...${NC}"
     case "$OS_ID" in
         ubuntu|debian|linuxmint|raspbian)
-            apt-get install -y -q linux-headers-amd64 2>/dev/null || \
             apt-get install -y -q linux-headers-generic 2>/dev/null || \
+            apt-get install -y -q linux-headers-amd64 2>/dev/null || \
             apt-get install -y -q linux-headers-generic-hwe-22.04 2>/dev/null || true
             ;;
         armbian)
@@ -690,7 +709,9 @@ if [[ $AWG_NEED_MODULE -eq 1 ]]; then
         echo -e "${YELLOW}Патч blake2s zinc не применился — Ubuntu 20.04 5.4 может не собраться.${NC}"
 
     # Upstream froze WIREGUARD_VERSION "3.1.20260812" in src/version.h on every
-    # tag since 0812: Kbuild -D's the version only when the make variable is set
+    # tag from 0812 through 0906 (v3.1.20261113-02 finally ships the tag value
+    # itself, making this sed a no-op there); it stays because a future tag may
+    # freeze again: Kbuild -D's the version only when the make variable is set
     # and DKMS's plain build never sets it, so /sys/module/amneziawg/version
     # (dashboard pill) and modinfo would keep reporting the frozen number for
     # every pin we build. Stamp our tag instead. Parseable X.Y only — the Go
@@ -827,10 +848,40 @@ if ! command -v awg-quick &>/dev/null; then
     echo -e "${RED}Дособрать вручную: apt install build-essential curl && bash /usr/local/x-ui/bin/install-awg-module.sh${NC}"
 fi
 
+# Secure Boot state: mokutil is not an apt dependency of this script, so fall
+# back to the EFI variable (last byte = 1 when enabled). Empty/legacy boot = 0.
+awg_sb_enabled() {
+    if command -v mokutil &>/dev/null; then
+        mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled" && return 0
+        return 1
+    fi
+    local sb="/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d0-9db0-00c04fd41ecb"
+    [[ -f "$sb" ]] && [[ "$(tail -c 1 "$sb" 2>/dev/null | tr -d '\0')" == "1" ]] && return 0
+    return 1
+}
+
+awg_sb_error() {
+    echo -e "${RED}┌──────────────────────────────────────────────────────┐${NC}"
+    echo -e "${RED}│ Модуль amneziawg не загружен: SECURE BOOT включён.   │${NC}"
+    echo -e "${RED}│ Ядро отклонило неподписанный модуль                  │${NC}"
+    echo -e "${RED}│ (Key was rejected by service).                       │${NC}"
+    echo -e "${RED}│ Варианты: отключить Secure Boot в BIOS/UEFI хостера  │${NC}"
+    echo -e "${RED}│ или подписать модуль (sbsign + MOK enrollment).      │${NC}"
+    echo -e "${RED}└──────────────────────────────────────────────────────┘${NC}"
+}
+
+if awg_sb_enabled; then
+    echo -e "${YELLOW}=== Найден активный Secure Boot: неподписанный модуль может не загрузиться ===${NC}"
+fi
+
 # 5. Load module and enable autostart (only if the running kernel has the module)
 modprobe amneziawg 2>/dev/null || {
     if [[ -f "$AWG_REBOOT_FLAG" ]]; then
         echo -e "${YELLOW}Модуль собран для нового ядра — загрузится после reboot (в конце install/update).${NC}"
+    elif awg_sb_enabled; then
+        awg_sb_error
+        echo -e "${RED}ERROR: Secure Boot заблокировал загрузку модуля. AWG-инбаунды не поднимутся.${NC}"
+        exit 1
     else
         echo -e "${YELLOW}Не удалось загрузить модуль. Возможно, нужен ребут.${NC}"
         mkdir -p "$(dirname "$AWG_REBOOT_FLAG")"

@@ -298,6 +298,10 @@ export function createDefaultOlcrtcInboundSettings(): OlcrtcInboundSettings {
     cryptoKey: '',
     transport: 'datachannel',
     dns: '8.8.8.8:53',
+    iceLocalIp: '',
+    dtlsProfile: '',
+    udpEnabled: false,
+    udpMaxFlows: 0,
     vp8Fps: 60,
     vp8Batch: 64,
     seiFps: 30,
@@ -407,6 +411,7 @@ export function createDefaultAnytlsInboundSettings(): AnytlsInboundSettings {
     routeThroughXray: false,
     outboundTag: '',
     clients: [],
+    fallback: '',
   };
 }
 
@@ -437,6 +442,8 @@ export function createDefaultCoverInboundSettings(): CoverInboundSettings {
     certFile: '',
     keyFile: '',
     routes: [],
+    localPort: 0,
+    loginPage: false,
   };
 }
 
@@ -472,6 +479,10 @@ export function createDefaultTrustTunnelInboundSettings(): TrustTunnelInboundSet
     outboundTag: '',
     listenPreset: 'fast',
     clientRandomPrefix: '',
+    clientRandomAuthKey: '',
+    siteUpstream: '',
+    authFailureStatus: 0,
+    shareTcpWithQuic: true,
     clients: [],
   };
 }

@@ -47,6 +47,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/status", a.status)
 	g.GET("/cpuHistory/:bucket", a.getCpuHistoryBucket)
 	g.GET("/history/:metric/:bucket", a.getMetricHistoryBucket)
+	g.GET("/overviewHistory/:bucket", a.getOverviewHistoryBucket)
 	g.GET("/xrayMetricsState", a.getXrayMetricsState)
 	g.GET("/xrayMetricsHistory/:metric/:bucket", a.getXrayMetricsHistoryBucket)
 	g.GET("/xrayObservatory", a.getXrayObservatory)
@@ -72,6 +73,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	// LUCX-HOOK: BBR congestion-control tuning (Settings → Cores).
 	g.GET("/bbrStatus", a.getBbrStatus)
 	// END LUCX-HOOK
+	g.GET("/networkInterfaces", a.getNetworkInterfaces)
 
 	g.POST("/stopXrayService", a.stopXrayService)
 	g.POST("/restartXrayService", a.restartXrayService)
@@ -147,6 +149,11 @@ func (a *ServerController) disableBbr(c *gin.Context) {
 
 // END LUCX-HOOK
 
+func (a *ServerController) getNetworkInterfaces(c *gin.Context) {
+	interfaces, err := a.serverService.GetNetworkInterfaces()
+	jsonObj(c, interfaces, err)
+}
+
 func parseHistoryBucket(c *gin.Context) (int, bool) {
 	bucket, err := strconv.Atoi(c.Param("bucket"))
 	if err != nil || bucket <= 0 || !service.IsAllowedHistoryBucket(bucket) {
@@ -181,6 +188,14 @@ func (a *ServerController) getMetricHistoryBucket(c *gin.Context) {
 		return
 	}
 	jsonObj(c, a.serverService.AggregateSystemMetric(metric, bucket, 60), nil)
+}
+
+func (a *ServerController) getOverviewHistoryBucket(c *gin.Context) {
+	bucket, ok := parseHistoryBucket(c)
+	if !ok {
+		return
+	}
+	jsonObj(c, a.serverService.AggregateOverviewHistory(bucket, 60), nil)
 }
 
 func (a *ServerController) getXrayMetricsState(c *gin.Context) {
@@ -334,19 +349,30 @@ func (a *ServerController) stopXrayService(c *gin.Context) {
 
 // restartXrayService restarts the Xray service.
 func (a *ServerController) restartXrayService(c *gin.Context) {
-	err := a.serverService.RestartXrayService()
-	if err != nil {
-		jsonMsg(c, I18nWeb(c, "pages.xray.restartError"), err)
-		websocket.BroadcastXrayState("error", err.Error())
-		return
-	}
-	jsonMsg(c, I18nWeb(c, "pages.xray.restartSuccess"), err)
-	websocket.BroadcastXrayState("running", "")
-	websocket.BroadcastNotification(
-		I18nWeb(c, "pages.xray.restartSuccess"),
-		"Xray service has been restarted successfully",
-		"success",
-	)
+	successMsg := I18nWeb(c, "pages.xray.restartSuccess")
+	errorMsg := I18nWeb(c, "pages.xray.restartError")
+	// Respond before the restart runs: a synchronous restart holds the TCP
+	// connection past the masking caddy chain (grace_period 1s) where it dies
+	// as "Failed to fetch" mid-flight, and the dashboard never refreshes
+	// (issue #214). Real result lands via the Xray-state websocket below.
+	jsonMsg(c, successMsg, nil)
+	go func() {
+		if err := a.serverService.RestartXrayService(); err != nil {
+			websocket.BroadcastXrayState("error", err.Error())
+			websocket.BroadcastNotification(
+				errorMsg,
+				"Xray restart failed: "+err.Error(),
+				"warning",
+			)
+			return
+		}
+		websocket.BroadcastXrayState("running", "")
+		websocket.BroadcastNotification(
+			successMsg,
+			"Xray service has been restarted successfully",
+			"success",
+		)
+	}()
 }
 
 // LUCX-HOOK: restartAwg stops and re-ups managed AWG interfaces.

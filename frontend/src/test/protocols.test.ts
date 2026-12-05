@@ -62,4 +62,75 @@ describe('InboundSettingsSchema coercions', () => {
     expect(parsed.settings.decryption).toBe('none');
     expect(parsed.settings.encryption).toBe('none');
   });
+
+  // lucx.342 fields must survive the zod round-trip the form save does
+  // (InboundFormModal: safeParse -> formValuesToWirePayload). Missing from the
+  // schema once, they were stripped and TrustTunnel kept answering 407.
+  it('trusttunnel: keeps siteUpstream and authFailureStatus past parse', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'trusttunnel',
+      settings: {
+        hostname: 'vpn.example.com',
+        siteUpstream: '127.0.0.1:8081',
+        authFailureStatus: 405,
+      },
+    });
+    if (parsed.protocol !== 'trusttunnel') throw new Error('wrong protocol');
+    expect(parsed.settings.siteUpstream).toBe('127.0.0.1:8081');
+    expect(parsed.settings.authFailureStatus).toBe(405);
+  });
+
+  it('trusttunnel: defaults siteUpstream to empty and authFailureStatus to 0 (407)', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'trusttunnel',
+      settings: { hostname: 'vpn.example.com' },
+    });
+    if (parsed.protocol !== 'trusttunnel') throw new Error('wrong protocol');
+    expect(parsed.settings.siteUpstream).toBe('');
+    expect(parsed.settings.authFailureStatus).toBe(0);
+  });
+
+  // lucx.369 report (Андрей): the anytls «Сайт для неавторизованных» field
+  // reopened empty after save — fallback was missing from this schema and got
+  // stripped in both directions.
+  it('anytls: keeps fallback past parse', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'anytls',
+      settings: { port: 8443, fallback: '127.0.0.1:443' },
+    });
+    if (parsed.protocol !== 'anytls') throw new Error('wrong protocol');
+    expect(parsed.settings.fallback).toBe('127.0.0.1:443');
+  });
+
+  it('anytls: defaults fallback to empty', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'anytls',
+      settings: { port: 8443 },
+    });
+    if (parsed.protocol !== 'anytls') throw new Error('wrong protocol');
+    expect(parsed.settings.fallback).toBe('');
+  });
+
+  // lucx.369 report (Андрей): cover LocalPort / LoginPage existed only in Go
+  // and were stripped on save — the local HTTP site (anytls fallback target)
+  // and sign-in mode never persisted.
+  it('cover: keeps localPort and loginPage past parse', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'cover',
+      settings: { hostname: 'vpn.example.com', localPort: 3443, loginPage: true },
+    });
+    if (parsed.protocol !== 'cover') throw new Error('wrong protocol');
+    expect(parsed.settings.localPort).toBe(3443);
+    expect(parsed.settings.loginPage).toBe(true);
+  });
+
+  it('cover: defaults localPort to 0 and loginPage to false', () => {
+    const parsed = InboundSettingsSchema.parse({
+      protocol: 'cover',
+      settings: { hostname: 'vpn.example.com' },
+    });
+    if (parsed.protocol !== 'cover') throw new Error('wrong protocol');
+    expect(parsed.settings.localPort).toBe(0);
+    expect(parsed.settings.loginPage).toBe(false);
+  });
 });

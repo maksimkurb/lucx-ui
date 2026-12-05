@@ -144,6 +144,11 @@ func (s *InboundService) GatewayApply(gatewayID int, req GatewayApplyRequest) er
 		}
 		tunnel.SetInboundSNI(byID[id], sni)
 	}
+	// Check the proposed group before applyNaiveMoves writes to the database.
+	preflightRows := tunnel.BuildPreview(gw.Port, host, others, binds...)
+	if err := validateNaiveOnSite(byID, preflightRows, selected, req.HideNaive); err != nil {
+		return err
+	}
 	if err := applyNaiveMoves(byID, tunnel.PlanNaivePublic(gw.Port, others)); err != nil {
 		return err
 	}
@@ -192,7 +197,7 @@ func (s *InboundService) GatewayApply(gatewayID int, req GatewayApplyRequest) er
 			!bindsOverlap(inboundBindAddr(o), binds) {
 			continue
 		}
-		return common.NewErrorf("gateway: inbound %q still occupies TCP :%d — select it or move it off", inboundLabel(o), o.Port)
+		return common.NewErrorf("gateway: inbound %q still occupies TCP :%d — select it or move it off", gatewayInboundLabel(o), o.Port)
 	}
 	if err := panelOccupiesGateway(gw.Port, binds); err != nil {
 		return err
@@ -598,7 +603,9 @@ func panelHTTPBinds(binds []string) []string {
 	return tunnel.CleanBinds(out)
 }
 
-func inboundLabel(ib *model.Inbound) string {
+// gatewayInboundLabel keeps gateway error text self-contained; upstream's
+// inboundLabel(remark, tag, id) in port_conflict.go handles the panel-wide one.
+func gatewayInboundLabel(ib *model.Inbound) string {
 	if ib == nil {
 		return ""
 	}
@@ -744,6 +751,90 @@ func hideNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, sele
 	return nil
 }
 
+func validateNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, ids []int) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	host, cover := selectedSiteHost(rows, selected)
+	if host == "" {
+		return common.NewError("gateway: pick Cover or WEB proxy to hide Naive behind 443")
+	}
+	if !cover {
+		return nil
+	}
+	secret, err := (&SettingService{}).GetSecret()
+	if err != nil {
+		return err
+	}
+	return guardCoverNaives(byID, host, ids, secret)
+}
+
+// Validate prospective settings without modifying the live rows.
+func guardCoverNaives(byID map[int]*model.Inbound, host string, ids []int, secret []byte) error {
+	requested := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		ib := byID[id]
+		if ib == nil || ib.Protocol != model.Naive {
+			continue
+		}
+		cfg, ok := tunnel.ConfigFromInbound(ib)
+		if !ok || cfg.UseRawConfig {
+			return common.NewErrorf("gateway: invalid Naive #%d for Cover", id)
+		}
+		requested[id] = true
+	}
+	candidates := make([]*model.Inbound, 0, len(byID))
+	for id, ib := range byID {
+		if ib == nil {
+			continue
+		}
+		if requested[id] {
+			clone := *ib
+			tunnel.HideNaiveOnSite(&clone, host, true)
+			candidates = append(candidates, &clone)
+		} else {
+			candidates = append(candidates, ib)
+		}
+	}
+	return tunnel.ValidateCoverNaives(host, candidates, secret)
+}
+
+// Fetch the secret before entering the write transaction.
+func naiveCoverSecret(ib *model.Inbound) ([]byte, error) {
+	cfg, ok := tunnel.ConfigFromInbound(ib)
+	if !ok || ib.NodeID != nil || !cfg.BehindCover || cfg.UseRawConfig {
+		return nil, nil
+	}
+	return (&SettingService{}).GetSecret()
+}
+
+// Validate an addition, edit or enable against the transaction's other rows.
+func validateNaiveCoverChange(tx *gorm.DB, ib *model.Inbound, secret []byte) error {
+	cfg, ok := tunnel.ConfigFromInbound(ib)
+	if !ok || !ib.Enable || ib.NodeID != nil || !cfg.BehindCover || cfg.UseRawConfig {
+		return nil
+	}
+	var candidates []*model.Inbound
+	if err := tx.Where("node_id IS NULL AND id <> ? AND protocol IN ?", ib.Id,
+		[]model.Protocol{model.Naive, model.Cover}).Find(&candidates).Error; err != nil {
+		return err
+	}
+	candidates = append(candidates, ib)
+	if host := strings.TrimSpace(cfg.Domain); host != "" {
+		return tunnel.ValidateCoverNaives(host, candidates, secret)
+	}
+	// Legacy empty domain attaches to a Cover by its current hostname.
+	for _, row := range candidates {
+		cover, ok := tunnel.CoverConfigFromInbound(row)
+		if ok && cover.Enabled {
+			if err := tunnel.ValidateCoverNaives(cover.Hostname, candidates, secret); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func selectedSiteHost(rows []tunnel.PreviewRow, selected map[int]bool) (host string, cover bool) {
 	var tproxy string
 	for _, r := range rows {
@@ -778,7 +869,7 @@ func applyNaiveMoves(byID map[int]*model.Inbound, moves []tunnel.NaiveMove) erro
 		ncfg, _ := tunnel.ConfigFromInbound(ib)
 		if ncfg.UseAcme {
 			if err := tunnel.ValidateCertFiles(cert, key, ncfg.Domain); err != nil {
-				return common.NewErrorf("gateway: %q uses Auto TLS which needs port 443 — set cert/key (panel cert doesn't cover %q)", inboundLabel(ib), ncfg.Domain)
+				return common.NewErrorf("gateway: %q uses Auto TLS which needs port 443 — set cert/key (panel cert doesn't cover %q)", gatewayInboundLabel(ib), ncfg.Domain)
 			}
 			tunnel.SetNaiveCert(ib, cert, key)
 		}

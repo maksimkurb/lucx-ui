@@ -186,6 +186,75 @@ func TestMtproxyXrayRedirectArgs_OwnerNotCatchAll(t *testing.T) {
 	}
 }
 
+func TestMtproxyXrayRedirectArgs6(t *testing.T) {
+	args := mtproxyXrayRedirectArgs6("123", tproxySocksRedirectPort)
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--uid-owner 123") || !strings.Contains(joined, "REDIRECT") {
+		t.Fatalf("v6 redirect must pin the uid and REDIRECT, got %s", joined)
+	}
+	if strings.Contains(joined, "127.0.0.0/8") || strings.Contains(joined, "--uid-owner 0") {
+		t.Fatalf("v6 rule must not carry the v4 dst or root uid, got %s", joined)
+	}
+}
+
+func TestMtproxyKillSwitchArgs(t *testing.T) {
+	v4, v6 := mtproxyKillSwitchArgs("123")
+	if len(v4) != 2 || len(v6) != 2 {
+		t.Fatalf("expected 2 rules per family (tcp+udp, no udp/53 accept since lucx.378), got %d/%d", len(v4), len(v6))
+	}
+	for _, f := range []struct {
+		name   string
+		rules  [][]string
+		notDst string
+	}{
+		{"v4", v4, "127.0.0.0/8"},
+		{"v6", v6, "::1/128"},
+	} {
+		all := ""
+		for _, r := range f.rules {
+			all += strings.Join(r, " ") + " ; "
+		}
+		if strings.Contains(all, "-j ACCEPT") || strings.Contains(all, "--dport 53") {
+			t.Fatalf("%s: DNS must ride the udp TPROXY now, no accept, got %s", f.name, all)
+		}
+		drops := ""
+		for _, r := range f.rules[0:2] {
+			drops += strings.Join(r, " ") + " ; "
+		}
+		if !strings.Contains(drops, "-j DROP") || !strings.Contains(drops, "--ctstate NEW") || !strings.Contains(drops, "--ctstate NEW,INVALID") {
+			t.Fatalf("%s: expected NEW(+INVALID udp) drops, got %s", f.name, drops)
+		}
+		if !strings.Contains(drops, "! -d "+f.notDst) {
+			t.Fatalf("%s: drops must exempt loopback, got %s", f.name, drops)
+		}
+		if !strings.Contains(drops, "--uid-owner 123") || strings.Contains(drops, "--uid-owner 0") {
+			t.Fatalf("%s: drops must pin the shared uid, got %s", f.name, drops)
+		}
+		if !strings.Contains(drops, "-m mark ! --mark "+tproxyUdpMark) {
+			t.Fatalf("%s: udp drop must exempt TPROXY-marked packets, got %s", f.name, drops)
+		}
+	}
+}
+
+func TestMtproxyTproxyUdpArgs(t *testing.T) {
+	v4 := mtproxyTproxyUdpMarkArgs("99", "127.0.0.0/8")
+	v6 := mtproxyTproxyUdpMarkArgs("99", "::1/128")
+	joined := strings.Join(v4, " ") + " ; " + strings.Join(v6, " ")
+	for _, want := range []string{"-t mangle", "-j MARK", "--set-xmark " + tproxyUdpMark, "--uid-owner 99", "! -d 127.0.0.0/8", "! -d ::1/128"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("udp mark rules missing %q: %s", want, joined)
+		}
+	}
+	pr4 := mtproxyTproxyPreroutingArgs("127.0.0.1", 23990)
+	pr6 := mtproxyTproxyPreroutingArgs("::1", 23990)
+	joined = strings.Join(pr4, " ") + " ; " + strings.Join(pr6, " ")
+	for _, want := range []string{"-j TPROXY", "--on-port 23990", "--on-ip 127.0.0.1", "--on-ip ::1", "--tproxy-mark " + tproxyUdpMark, "-i lo", "--mark " + tproxyUdpMark} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("prerouting rules missing %q: %s", want, joined)
+		}
+	}
+}
+
 func TestTproxyClientLink(t *testing.T) {
 	cfg := TproxyConfig{Hostname: "proxy.example.com", Secret: "000102030405060708090a0b0c0d0e0f"}
 	got := cfg.ClientLink()
@@ -251,6 +320,12 @@ func TestRenderTproxyCaddyfile(t *testing.T) {
 	}
 	if !strings.Contains(loop, "protocols h1 h2") {
 		t.Fatalf("loopback tproxy must pin h1/h2:\n%s", loop)
+	}
+	if !strings.Contains(got, "protocols h1 h2") {
+		t.Fatalf("public tproxy must pin h1/h2 (no QUIC on a public port):\n%s", got)
+	}
+	if strings.Contains(got, "h3") {
+		t.Fatalf("public tproxy must not enable h3:\n%s", got)
 	}
 	if strings.Contains(got, "proxy_protocol") {
 		t.Fatalf("public tproxy should not wrap PROXY:\n%s", got)

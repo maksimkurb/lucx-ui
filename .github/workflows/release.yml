@@ -123,11 +123,13 @@ jobs:
           cp bin/install-awg-module.sh x-ui/bin/ || true
           # LUCX-HOOK: bin/lucx-acme.sh (ACME on loopback, :80 forwarded)
           cp bin/lucx-acme.sh x-ui/bin/
+          # LUCX-HOOK: bin/lucx-host-tune.sh (issue #215 host auto-setup)
+          cp bin/lucx-host-tune.sh x-ui/bin/
           # END LUCX-HOOK
           cd x-ui/bin
 
           # Download dependencies
-          Xray_URL="https://github.com/XTLS/Xray-core/releases/download/v26.10.21/"
+          Xray_URL="https://github.com/XTLS/Xray-core/releases/download/v26.11.9/"
           if [ "${{ matrix.platform }}" == "amd64" ]; then
             fetch ${Xray_URL}Xray-linux-64.zip
             unzip Xray-linux-64.zip
@@ -289,8 +291,8 @@ jobs:
           if [ "$P" != amd64 ]; then
             exit 0
           fi
-          MTPROXY_SHA=f36d8af769ffaeac36978d38c2c0f6d1104c2137
-          MTPROXY_SUM=919795c416b870670841a21d1930ad97a24c7b84b9eb8c6f9e3de32f2fdf4655
+          MTPROXY_SHA=96cfd2faeeb6f0c98a79b5d2c5f1dc94fdff3806
+          MTPROXY_SUM=7fe4696efbd5b0601b0e3fb823b698369a5a9d5eff83da20db7e4afb19d8483c
           curl -fsSL -o /tmp/MTProxy.tar.gz "https://github.com/TelegramMessenger/MTProxy/archive/${MTPROXY_SHA}.tar.gz"
           echo "${MTPROXY_SUM}  /tmp/MTProxy.tar.gz" | sha256sum -c
           rm -rf /tmp/MTProxy
@@ -330,7 +332,7 @@ jobs:
           P="${{ matrix.platform }}"
           BIN="x-ui/bin/olcrtc-linux-${P}"
           test -x "$BIN"
-          for provider in jitsi telemost wbstream vkcalls mtslink; do
+          for provider in jitsi telemost wbstream salutejazz vkcalls mtslink; do
             cat > /tmp/olcrtc-smoke.yaml <<EOF
           mode: srv
           auth:
@@ -368,7 +370,7 @@ jobs:
           set -euo pipefail
           P="${{ matrix.platform }}"
           tar -tzf "x-ui-linux-${P}.tar.gz" | tee /tmp/list
-          for f in x-ui/x-ui x-ui/x-ui.sh "x-ui/bin/xray-linux-${P}" "x-ui/bin/mtg-linux-${P}" x-ui/bin/install-awg-module.sh x-ui/bin/lucx-acme.sh x-ui/bin/lucx-pins.txt; do
+          for f in x-ui/x-ui x-ui/x-ui.sh "x-ui/bin/xray-linux-${P}" "x-ui/bin/mtg-linux-${P}" x-ui/bin/install-awg-module.sh x-ui/bin/lucx-acme.sh x-ui/bin/lucx-host-tune.sh x-ui/bin/lucx-pins.txt; do
             grep -Fxq "$f" /tmp/list || { echo "missing $f"; exit 1; }
           done
           for c in caddy-naive naive-client olcrtc qwdtt csqtt openflux mieru mieru-client trusttunnel trusttunnel-client anytls tproxy caddy-layer4 telemt mtproto-zig wgobfs; do
@@ -491,7 +493,7 @@ jobs:
           cd x-ui\bin
 
           # Download Xray for Windows
-          $Xray_URL = "https://github.com/XTLS/Xray-core/releases/download/v26.10.21/"
+          $Xray_URL = "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/"
           Invoke-WebRequest @retry -Uri "${Xray_URL}Xray-windows-64.zip" -OutFile "Xray-windows-64.zip"
           Expand-Archive -Path "Xray-windows-64.zip" -DestinationPath .
           Remove-Item "Xray-windows-64.zip"

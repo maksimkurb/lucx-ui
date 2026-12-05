@@ -20,36 +20,42 @@ export default function OlcrtcFields() {
   const routeThroughXray = useWatch({ control, name: 'settings.routeThroughXray' }) as
     | boolean
     | undefined;
+  const udpEnabled = useWatch({ control, name: 'settings.udpEnabled' }) as boolean | undefined;
   const { data: outboundTags } = useOutboundTags();
 
   const transportOptions =
-    provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
-      ? [
-          { value: 'vp8channel', label: 'vp8channel' },
-          { value: 'videochannel', label: 'videochannel' },
-        ]
-      : provider === 'wbstream'
+    provider === 'salutejazz'
+      ? [{ value: 'datachannel', label: 'datachannel' }]
+      : provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
         ? [
             { value: 'vp8channel', label: 'vp8channel' },
-            { value: 'seichannel', label: 'seichannel' },
             { value: 'videochannel', label: 'videochannel' },
           ]
-        : [
-            { value: 'datachannel', label: 'datachannel' },
-            { value: 'vp8channel', label: 'vp8channel' },
-            { value: 'seichannel', label: 'seichannel' },
-            { value: 'videochannel', label: 'videochannel' },
-          ];
+        : provider === 'wbstream'
+          ? [
+              { value: 'vp8channel', label: 'vp8channel' },
+              { value: 'seichannel', label: 'seichannel' },
+              { value: 'videochannel', label: 'videochannel' },
+            ]
+          : [
+              { value: 'datachannel', label: 'datachannel' },
+              { value: 'vp8channel', label: 'vp8channel' },
+              { value: 'seichannel', label: 'seichannel' },
+              { value: 'videochannel', label: 'videochannel' },
+            ];
 
   useEffect(() => {
     const allowed =
-      provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
-        ? ['vp8channel', 'videochannel']
-        : provider === 'wbstream'
-          ? ['vp8channel', 'seichannel', 'videochannel']
-          : ['datachannel', 'vp8channel', 'seichannel', 'videochannel'];
+      provider === 'salutejazz'
+        ? ['datachannel']
+        : provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
+          ? ['vp8channel', 'videochannel']
+          : provider === 'wbstream'
+            ? ['vp8channel', 'seichannel', 'videochannel']
+            : ['datachannel', 'vp8channel', 'seichannel', 'videochannel'];
     if (!transport || allowed.includes(transport)) return;
-    setValue('settings.transport', 'vp8channel', { shouldDirty: true });
+    // Coerce to the first allowed transport so every provider lands valid.
+    setValue('settings.transport', allowed[0], { shouldDirty: true });
   }, [provider, transport, setValue]);
 
   return (
@@ -106,6 +112,7 @@ export default function OlcrtcFields() {
             { value: 'jitsi', label: 'Jitsi' },
             { value: 'telemost', label: 'Yandex Telemost' },
             { value: 'wbstream', label: 'WB Stream' },
+            { value: 'salutejazz', label: 'Sber SaluteJazz' },
             { value: 'vkcalls', label: 'VK Calls' },
             { value: 'mtslink', label: 'MTS Link' },
           ]}
@@ -196,6 +203,42 @@ export default function OlcrtcFields() {
       <FormField name={['settings', 'dns']} label={t('pages.inbounds.form.olcrtcDns')}>
         <Input placeholder="8.8.8.8:53" />
       </FormField>
+      <FormField
+        name={['settings', 'dtlsProfile']}
+        label={t('pages.inbounds.form.olcrtcDtlsProfile')}
+        tooltip={t('pages.inbounds.form.olcrtcDtlsProfileHint')}
+      >
+        <Select
+          options={[
+            { value: '', label: 'off' },
+            { value: 'chrome-linux-138-compat-v1', label: 'chrome-linux-138-compat-v1' },
+          ]}
+        />
+      </FormField>
+      <FormField
+        name={['settings', 'iceLocalIp']}
+        label={t('pages.inbounds.form.olcrtcIceLocalIp')}
+        tooltip={t('pages.inbounds.form.olcrtcIceLocalIpHint')}
+      >
+        <Input placeholder="10.20.30.40" />
+      </FormField>
+      <FormField
+        name={['settings', 'udpEnabled']}
+        label={t('pages.inbounds.form.olcrtcUdpEnabled')}
+        tooltip={t('pages.inbounds.form.olcrtcUdpEnabledHint')}
+        valueProp="checked"
+      >
+        <Switch />
+      </FormField>
+      {udpEnabled && (
+        <FormField
+          name={['settings', 'udpMaxFlows']}
+          label={t('pages.inbounds.form.olcrtcUdpMaxFlows')}
+          tooltip={t('pages.inbounds.form.olcrtcUdpMaxFlowsHint')}
+        >
+          <InputNumber min={0} max={65535} style={{ width: '100%' }} placeholder="1024" />
+        </FormField>
+      )}
       <FormField
         name={['settings', 'debug']}
         label={t('pages.inbounds.form.olcrtcDebug')}
