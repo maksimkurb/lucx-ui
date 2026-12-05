@@ -444,3 +444,29 @@ func (s *SprayProfileService) Del(id int) error {
 	}
 	return db.Delete(&model.SprayProfile{}, id).Error
 }
+
+// laneCanonicals lists the canonical addresses of every local pool that has an enabled lane.
+func (s *AddressPoolService) laneCanonicals() ([]netip.Addr, error) {
+	var lanes []*model.InboundLane
+	if err := database.GetDB().Where("enable = ?", true).Find(&lanes).Error; err != nil {
+		return nil, err
+	}
+	seen := map[int]bool{}
+	var out []netip.Addr
+	for _, l := range lanes {
+		if seen[l.PoolId] {
+			continue
+		}
+		seen[l.PoolId] = true
+		spec, err := s.Resolve(l.PoolId)
+		if err != nil {
+			continue
+		}
+		for _, a := range []netip.Addr{spec.Canonical6, spec.Canonical4} {
+			if a.IsValid() {
+				out = append(out, a)
+			}
+		}
+	}
+	return out, nil
+}

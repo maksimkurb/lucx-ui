@@ -26,6 +26,12 @@ _openapi:
       title: Delete a IPv6 tunnel; refused while something still references it.
         LucX-UI only.
       url: '#delete-a-ipv6-tunnel-refused-while-something-still-references-it-lucx-ui-only'
+    - depth: 2
+      title: 'Live health of every running tunnel, keyed by tunnel id: state (waiting,
+        up or error), a detail line, since when, and the local IPv4 used to
+        reach the broker. A fresh tunnel stays waiting for up to 15 minutes
+        because brokers activate with a delay. LucX-UI only.'
+      url: '#live-health-of-every-running-tunnel-keyed-by-tunnel-id-state-waiting-up-or-error-a-detail-line-since-when-and-the-local-ipv4-used-to-reach-the-broker-a-fresh-tunnel-stays-waiting-for-up-to-15-minutes-because-brokers-activate-with-a-delay-lucx-ui-only'
   structuredData:
     headings:
       - content: List every IPv6 tunnel. LucX-UI only.
@@ -38,6 +44,11 @@ _openapi:
       - content: Delete a IPv6 tunnel; refused while something still references it.
           LucX-UI only.
         id: delete-a-ipv6-tunnel-refused-while-something-still-references-it-lucx-ui-only
+      - content: 'Live health of every running tunnel, keyed by tunnel id: state
+          (waiting, up or error), a detail line, since when, and the local IPv4
+          used to reach the broker. A fresh tunnel stays waiting for up to 15
+          minutes because brokers activate with a delay. LucX-UI only.'
+        id: live-health-of-every-running-tunnel-keyed-by-tunnel-id-state-waiting-up-or-error-a-detail-line-since-when-and-the-local-ipv4-used-to-reach-the-broker-a-fresh-tunnel-stays-waiting-for-up-to-15-minutes-because-brokers-activate-with-a-delay-lucx-ui-only
     contents: []
 ---
 
@@ -48,7 +59,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/ip6tunnels/list","method":"get"},{"path":"/panel/api/ip6tunnels/add","method":"post"},{"path":"/panel/api/ip6tunnels/update/{id}","method":"post"},{"path":"/panel/api/ip6tunnels/del/{id}","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/ip6tunnels/list","method":"get"},{"path":"/panel/api/ip6tunnels/add","method":"post"},{"path":"/panel/api/ip6tunnels/update/{id}","method":"post"},{"path":"/panel/api/ip6tunnels/del/{id}","method":"post"},{"path":"/panel/api/ip6tunnels/status","method":"get"}]} showTitle />
     </>
   );
 }

@@ -219,3 +219,38 @@ func TestSprayProfileRejectsImpossibleCombos(t *testing.T) {
 		t.Fatalf("mirror+mirror: %v", err)
 	}
 }
+
+func TestManagerConfigsPlaceCanonicalOnTheOwningTunnel(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	ts := &Ipv6TunnelService{}
+	owning, err := ts.Add(&model.Ipv6Tunnel{Name: "own", Type: "sit", Remote: "203.0.113.1", Enable: true, Prefixes: []string{"2001:db8:a::/48"}, InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ts.Add(&model.Ipv6Tunnel{Name: "off", Type: "none", Prefixes: []string{"2001:db8:c::/48"}, Enable: false}); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{
+		{Source: "tunnel", TunnelId: owning.Id}, {Source: "static", Prefix: "198.51.100.0/24"},
+	}, Canonical4: "198.51.100.9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40100, Enable: true}); err != nil {
+		t.Fatal(err)
+	}
+	cfgs, local, err := ts.ManagerConfigs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfgs) != 1 || cfgs[0].ID != owning.Id {
+		t.Fatalf("only the enabled tunnel is managed: %+v", cfgs)
+	}
+	if len(cfgs[0].Canonicals) != 1 || cfgs[0].Canonicals[0].String() != "2001:db8:a::1" {
+		t.Fatalf("canonical on tunnel: %v", cfgs[0].Canonicals)
+	}
+	if len(local) != 1 || local[0].String() != "198.51.100.9" {
+		t.Fatalf("the IPv4 canonical belongs on lo: %v", local)
+	}
+}

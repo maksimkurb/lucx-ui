@@ -21,6 +21,11 @@ const (
 	EventCPUHigh    EventType = "cpu.high"
 	EventMemoryHigh EventType = "memory.high"
 
+	// LUCX-HOOK: IPv6 tunnel health (address pools).
+	EventIp6TunnelUp   EventType = "ip6tunnel.up"
+	EventIp6TunnelDown EventType = "ip6tunnel.down"
+	// END LUCX-HOOK
+
 	// Security
 	EventLoginAttempt EventType = "login.attempt"
 )

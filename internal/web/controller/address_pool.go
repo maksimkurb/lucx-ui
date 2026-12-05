@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -31,6 +32,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	t.POST("/add", p.tunnelAdd)
 	t.POST("/update/:id", p.tunnelUpdate)
 	t.POST("/del/:id", p.tunnelDel)
+	t.GET("/status", p.tunnelStatus)
 	g := api.Group("/address-pools")
 	g.GET("/list", p.poolList)
 	g.POST("/add", p.poolAdd)
@@ -96,6 +98,21 @@ func (p *PoolController) tunnelDel(c *gin.Context) {
 	if id, ok := pathId(c); ok {
 		jsonObj(c, nil, p.tunnels.Del(id))
 	}
+}
+
+func (p *PoolController) tunnelStatus(c *gin.Context) {
+	rows, err := p.tunnels.List()
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	out := make(map[int]ip6tunnel.Status, len(rows))
+	for _, r := range rows {
+		if st, ok := ip6tunnel.GetManager().Status(r.Id); ok {
+			out[r.Id] = st
+		}
+	}
+	jsonObj(c, out, nil)
 }
 
 func (p *PoolController) poolList(c *gin.Context) {

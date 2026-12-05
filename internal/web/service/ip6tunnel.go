@@ -14,6 +14,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
 )
 
 // Ipv6TunnelService is CRUD for broker-neutral IPv6 tunnels. Secrets are write-only.
@@ -204,4 +205,48 @@ func (s *Ipv6TunnelService) Del(id int) error {
 		}
 	}
 	return database.GetDB().Delete(&model.Ipv6Tunnel{}, id).Error
+}
+
+// ManagerConfigs turns the enabled tunnels into manager input. Canonical addresses of pools that
+// have a lane go on the tunnel owning their prefix; the rest are kept on lo.
+func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []netip.Addr, err error) {
+	var rows []*model.Ipv6Tunnel
+	if err = database.GetDB().Where("enable = ?", true).Order("id").Find(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	canon, err := (&AddressPoolService{}).laneCanonicals()
+	if err != nil {
+		return nil, nil, err
+	}
+	placed := map[netip.Addr]bool{}
+	for _, r := range rows {
+		c := ip6tunnel.Config{
+			ID: r.Id, Name: r.Name, Type: r.Type, Remote: r.Remote, Local: r.Local, Mtu: r.Mtu, Ttl: r.Ttl,
+			Table: r.RouteTable, Prio: r.RulePrio, WgPrivateKey: r.WgPrivateKey, WgPeerPublicKey: r.WgPeerPublicKey,
+			UpdateURL: r.UpdateUrl, UpdateSecret: r.UpdateSecret,
+		}
+		if p, perr := netip.ParsePrefix(r.InnerLocal); perr == nil {
+			c.InnerLocal = p
+		}
+		c.InnerRemote, _ = netip.ParseAddr(r.InnerRemote)
+		for _, p := range r.Prefixes {
+			if pp, perr := netip.ParsePrefix(p); perr == nil {
+				c.Prefixes = append(c.Prefixes, pp)
+			}
+		}
+		for _, a := range canon {
+			for _, p := range c.Prefixes {
+				if r.Type != "none" && p.Contains(a) && !placed[a] {
+					c.Canonicals, placed[a] = append(c.Canonicals, a), true
+				}
+			}
+		}
+		cfgs = append(cfgs, c)
+	}
+	for _, a := range canon {
+		if !placed[a] {
+			local = append(local, a)
+		}
+	}
+	return cfgs, local, nil
 }

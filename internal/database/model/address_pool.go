@@ -11,7 +11,7 @@ type Ipv6Tunnel struct {
 	Id     int    `json:"id" form:"id" gorm:"primaryKey;autoIncrement" example:"1"`
 	Name   string `json:"name" form:"name" gorm:"uniqueIndex;not null" validate:"required,max=64" example:"broker-1"`
 	Type   string `json:"type" form:"type" gorm:"not null;default:sit" validate:"oneof=sit gre ip6gre wireguard none" example:"sit"`
-	Enable bool   `json:"enable" form:"enable" gorm:"default:true" example:"true"`
+	Enable bool   `json:"enable" form:"enable" example:"true"`
 
 	// Remote is the broker endpoint: an IPv4 address (sit/gre), IPv6 (ip6gre) or host:port (wireguard).
 	Remote      string   `json:"remote" form:"remote" example:"203.0.113.10"`
@@ -70,7 +70,7 @@ type InboundLane struct {
 	InboundId int    `json:"inboundId" form:"inboundId" gorm:"not null;uniqueIndex:idx_inbound_lane,priority:1" validate:"required" example:"3"`
 	Lane      string `json:"lane" form:"lane" gorm:"not null;uniqueIndex:idx_inbound_lane,priority:2" validate:"oneof=hop mirror canonical spray" example:"mirror"`
 	PoolId    int    `json:"poolId" form:"poolId" gorm:"not null;index" validate:"required" example:"1"`
-	Enable    bool   `json:"enable" form:"enable" gorm:"default:true" example:"true"`
+	Enable    bool   `json:"enable" form:"enable" example:"true"`
 	PortStart int    `json:"portStart" form:"portStart" validate:"gte=1,lte=65535" example:"40000"`
 	PortEnd   int    `json:"portEnd" form:"portEnd" validate:"gte=1,lte=65535" example:"49999"`
 

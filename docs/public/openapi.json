@@ -11001,6 +11001,47 @@
         }
       }
     },
+    "/panel/api/ip6tunnels/status": {
+      "get": {
+        "tags": [
+          "IPv6 tunnels"
+        ],
+        "summary": "Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, and the local IPv4 used to reach the broker. A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.",
+        "operationId": "get_panel_api_ip6tunnels_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "1": {
+                      "state": "up",
+                      "detail": "ok",
+                      "since": "2026-12-06T10:00:00Z",
+                      "localV4": "198.51.100.7"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/address-pools/list": {
       "get": {
         "tags": [

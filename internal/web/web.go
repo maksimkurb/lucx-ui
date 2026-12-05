@@ -26,6 +26,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/config"
 	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"          // LUCX-HOOK: IPv6 tunnels
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/plugin"             // LUCX-HOOK: sidecar plugins
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/tunnel"             // LUCX-HOOK: tunnel sidecars (NaiveProxy)
 	kernelwg "github.com/mhsanaei/3x-ui/v3/internal/lucx/wireguard" // LUCX-HOOK: standard kernel WireGuard
@@ -379,6 +380,9 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	awgJob := job.NewAwgJob()
 	_, _ = s.cron.AddJob(cadenceAwg, awgJob)
 	go awgJob.Run()
+	poolJob := job.NewPoolJob()
+	_, _ = s.cron.AddJob(cadenceAwg, poolJob)
+	go poolJob.Run()
 	kernelWGJob := job.NewKernelWireguardJob()
 	_, _ = s.cron.AddJob(cadenceAwg, kernelWGJob)
 	go kernelWGJob.Run()
@@ -904,6 +908,7 @@ func (s *Server) stop(stopXray bool, stopTgBot bool) error {
 		// LUCX-HOOK: inbound awgN Start refuses a device that already exists.
 		awg.GetManager().StopAll()
 		kernelwg.GetManager().StopAll()
+		ip6tunnel.GetManager().StopAll()
 		tunnel.GetManager().StopAll()
 		// END LUCX-HOOK
 	}

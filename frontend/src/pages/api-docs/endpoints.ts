@@ -1061,6 +1061,14 @@ export const sections: readonly Section[] = [
         summary: 'Delete a IPv6 tunnel; refused while something still references it. LucX-UI only.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'IPv6 tunnel ID.' }],
       },
+      {
+        method: 'GET',
+        path: '/panel/api/ip6tunnels/status',
+        summary:
+          'Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, and the local IPv4 used to reach the broker. A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.',
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "1": { "state": "up", "detail": "ok", "since": "2026-12-06T10:00:00Z", "localV4": "198.51.100.7" }\n  }\n}',
+      },
     ],
   },
   {
