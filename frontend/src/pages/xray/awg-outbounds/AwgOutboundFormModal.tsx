@@ -52,6 +52,7 @@ interface AwgOutboundFormValues {
   publicKey: string;
   psk: string;
   endpoint: string;
+  listenPort: number;
   keepalive: string;
   allowedIPs: string;
   dns: string;
@@ -91,6 +92,7 @@ const DEFAULT_SETTINGS: AwgOutboundSettings = {
   publicKey: '',
   psk: '',
   endpoint: '',
+  listenPort: 0,
   keepalive: '0',
   allowedIPs: '0.0.0.0/0, ::/0',
   dns: '',
@@ -157,6 +159,7 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     publicKey: parsed.publicKey ?? DEFAULT_SETTINGS.publicKey,
     psk: parsed.psk ?? DEFAULT_SETTINGS.psk,
     endpoint: parsed.endpoint ?? DEFAULT_SETTINGS.endpoint,
+    listenPort: parsed.listenPort ?? 0,
     keepalive: parsed.keepalive != null ? String(parsed.keepalive) : DEFAULT_SETTINGS.keepalive,
     allowedIPs: parsed.allowedIPs ?? DEFAULT_SETTINGS.allowedIPs,
     dns: parsed.dns ?? DEFAULT_SETTINGS.dns,
@@ -202,6 +205,7 @@ function formValuesToSettings(v: AwgOutboundFormValues): AwgOutboundSettings {
     publicKey: v.publicKey,
     psk: v.psk,
     endpoint: v.endpoint,
+    listenPort: v.listenPort,
     keepalive: String(v.keepalive ?? '0'),
     allowedIPs: v.allowedIPs,
     dns: v.dns,

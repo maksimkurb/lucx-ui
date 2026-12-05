@@ -50,11 +50,23 @@ outbound.
 In the host form, pick an **Address pool profile** (hop profiles only). The
 subscription then lists several pool addresses for that host, IPv6 first or
 IPv4 first depending on the requester, each on a lane port. UDP transports also
-get a `udphop` final mask over the picked blocks. The Go subscription server and the web client
-build the same expansion, so the link list and the subscription agree.
+get a `udphop` final mask over the picked blocks. This is done by the subscription server.
+The panel builds host links only for WireGuard, AmneziaWG and MTProto inbounds; for those it
+expands the same way (addresses, lane ports, SNI), without a final mask because those protocols have none.
+Hosts whose lane is on a node are expanded by the subscription only; the panel shows the host address.
 
 ### On an AWG outbound
 
 An AWG outbound with a profile applies the client rules on the panel machine
 itself, and rotates the interval pick with a timer. The outbound endpoint must
-be the pool's canonical address.
+be the pool's canonical address. The outbound gets a fixed local `ListenPort`
+when the profile is attached (mirror and spray need it to restore replies).
+
+### Several variants of one inbound
+
+Each host (or profile) on an inbound produces its own entries in the subscription,
+named after the host remark: a host called `X mirror` with a mirror-capable profile and a host
+called `X spray` give two clearly named groups of entries. Create one host per variant
+and give each its own remark and profile; clients pick the entry they want. Hosts only accept
+hop profiles (class A clients); mirror and spray variants for routers are the rules from the
+**Router rules** button, one per profile, and a router fetches the rules of the variant it needs.

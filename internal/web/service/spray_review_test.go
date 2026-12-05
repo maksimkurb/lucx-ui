@@ -7,6 +7,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -128,5 +129,57 @@ func TestSprayRulesRefuseDisabledAndExpiredClients(t *testing.T) {
 	database.GetDB().Model(&model.ClientRecord{}).Where("sub_id = ?", "sub1").Updates(map[string]any{"enable": true, "expiry_time": time.Now().Add(-time.Hour).UnixMilli()})
 	if _, err := s.ForSubId("sub1", 0, req); err == nil {
 		t.Fatal("an expired client must not get rules")
+	}
+}
+
+func TestOutboundWithProfileGetsFixedListenPort(t *testing.T) {
+	poolTestDB(t)
+	prof := &model.SprayProfile{Name: "p", Lane: "mirror", Pick: "mirror"}
+	if err := database.GetDB().Create(prof).Error; err != nil {
+		t.Fatal(err)
+	}
+	o := &model.AwgOutbound{Tag: "awgo-x", Enable: true, SprayProfileId: prof.Id, Settings: `{"endpoint":"[2001:db8::1]:51820"}`}
+	if err := checkOutboundSprayProfile(o); err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		ListenPort int `json:"listenPort"`
+	}
+	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil || st.ListenPort < 1024 {
+		t.Fatalf("want a fixed port, got %d (%v) in %s", st.ListenPort, err, o.Settings)
+	}
+	first := st.ListenPort
+	if err := checkOutboundSprayProfile(o); err != nil {
+		t.Fatal(err)
+	}
+	_ = json.Unmarshal([]byte(o.Settings), &st)
+	if st.ListenPort != first {
+		t.Fatal("an existing port must be kept")
+	}
+}
+
+func TestHostPlansListHopLanesOfLocalInbounds(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool := staticPool(t, "hp")
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999}); err != nil {
+		t.Fatal(err)
+	}
+	prof, err := (&SprayProfileService{}).Add(&model.SprayProfile{Name: "h", Lane: "hop", Pick: "session", N: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&SprayProfileService{}).Add(&model.SprayProfile{Name: "c", Lane: "canonical", Pick: "session"}); err != nil {
+		t.Fatal(err)
+	}
+	plans, err := (&SprayProfileService{}).HostPlans()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 1 || plans[0].ProfileId != prof.Id || plans[0].InboundId != 1 || plans[0].PortStart != 40000 || plans[0].N != 4 {
+		t.Fatalf("unexpected plans %+v", plans)
+	}
+	if len(plans[0].Prefixes) != 1 || plans[0].Prefixes[0] != "2001:db8:9::/48" || plans[0].Canonical6 != "2001:db8:9::1" {
+		t.Fatalf("pool not resolved: %+v", plans[0])
 	}
 }

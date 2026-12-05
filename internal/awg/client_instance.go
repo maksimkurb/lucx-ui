@@ -33,6 +33,9 @@ type ClientSettings struct {
 	PublicKey  string `json:"publicKey"` // upstream server public key
 	PSK        string `json:"psk"`
 	Endpoint   string `json:"endpoint"` // "host:port"
+	// ListenPort pins the local UDP port. Rules that rewrite the source port (mirror, spray) need it to
+	// send replies back; 0 leaves the kernel to pick one.
+	ListenPort int `json:"listenPort"`
 	// Keepalive is PersistentKeepalive (peer-level). AWG3 accepts single or
 	// range ("25" / "15-25") via u16_range_t. Empty/"0" = off. AwgTimer so a
 	// provider .conf range survives ParseConf (mirrors device timers, lucx.74).

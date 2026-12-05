@@ -41,6 +41,9 @@ func renderClientConf(ci ClientInstance) string {
 		fmt.Fprintf(&b, "MTU = %d\n", s.MTU)
 	}
 	b.WriteString("Table = off\n")
+	if s.ListenPort > 0 {
+		fmt.Fprintf(&b, "ListenPort = %d\n", s.ListenPort)
+	}
 	// DNS deliberately NOT written — see function comment. resolvconf crash
 	// on hosts without systemd-resolved/openresolv took down every reconcile.
 	awg3ok := IsAwg3Plus(s.AwgVersion) && ModuleSupportsAwg3()

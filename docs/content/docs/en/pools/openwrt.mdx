@@ -23,7 +23,7 @@ goes to the panel through a `mirror`, `canonical` or `spray` lane.
    link.
 3. Fill the optional fields:
    - **WAN interface**: where replies arrive (for example `wan`).
-   - **Client listen port**: the fixed local port of the WireGuard client; leave it empty if it is random.
+   - **Client listen port**: the fixed local port of the WireGuard client. Required for mirror and spray, which rewrite the source port and can only restore replies for a known one. Set `ListenPort` in the client config. AWG outbounds of this panel get one automatically when a profile is attached.
    - **AWG S4 pad**: the `S4` of the AWG 2.0 config, needed for the `session` pick.
    - **Rules URL on the subscription server**: the full URL
      `https://<panel>/<sub path>/<subId>/spray.nft`, if you want the router to refetch rules.

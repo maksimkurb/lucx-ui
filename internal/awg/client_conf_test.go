@@ -322,3 +322,14 @@ func TestRenderClientConf_Awg31Flags(t *testing.T) {
 		}
 	})
 }
+
+func TestRenderClientConfPinsListenPort(t *testing.T) {
+	ci := ClientInstance{Settings: ClientSettings{PrivateKey: "k", Address: "10.0.0.2/32", PublicKey: "p", Endpoint: "1.2.3.4:5", ListenPort: 41234}}
+	if !strings.Contains(renderClientConf(ci), "ListenPort = 41234\n") {
+		t.Fatal("ListenPort missing")
+	}
+	ci.Settings.ListenPort = 0
+	if strings.Contains(renderClientConf(ci), "ListenPort") {
+		t.Fatal("no ListenPort expected")
+	}
+}

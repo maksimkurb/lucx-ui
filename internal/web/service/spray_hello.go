@@ -189,8 +189,9 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 		return sprayclient.Entry{}, err
 	}
 	var st struct {
-		Endpoint string `json:"endpoint"`
-		S4       int    `json:"s4"`
+		Endpoint   string `json:"endpoint"`
+		S4         int    `json:"s4"`
+		ListenPort int    `json:"listenPort"`
 	}
 	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
 		return sprayclient.Entry{}, err
@@ -216,6 +217,6 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 	return sprayclient.Entry{Key: fmt.Sprintf("awgo-%d", o.Id), Params: spraysnippet.Params{
 		Lane: addrpool.Lane(prof.Lane), Pick: addrpool.Mode(prof.Pick), V6: v6, Spec: rl.Spec, Cfg: laneConfig(rl.Lane), Plan: rl.Plan,
 		Epoch:      addrpool.EffectiveEpoch(rl.Lane.Epoch, rl.Lane.EpochStart, rl.Lane.EpochPeriod, now),
-		ServerPort: port, IntervalSec: interval, S4: st.S4,
+		ServerPort: port, ClientListen: st.ListenPort, IntervalSec: interval, S4: st.S4,
 	}}, nil
 }

@@ -7,7 +7,9 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -619,5 +621,41 @@ func checkOutboundSprayProfile(o *model.AwgOutbound) error {
 	if _, err := (&SprayProfileService{}).Get(o.SprayProfileId); err != nil {
 		return fmt.Errorf("spray profile %d does not exist", o.SprayProfileId)
 	}
+	return ensureOutboundListenPort(o)
+}
+
+// ensureOutboundListenPort gives an outbound with a profile a fixed local port, because rules that rewrite
+// the source port can only restore replies for a known one.
+func ensureOutboundListenPort(o *model.AwgOutbound) error {
+	var st map[string]any
+	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
+		return fmt.Errorf("outbound settings: %w", err)
+	}
+	if v, _ := st["listenPort"].(float64); v > 0 {
+		return nil
+	}
+	used := map[int]bool{}
+	var all []model.AwgOutbound
+	if err := database.GetDB().Find(&all).Error; err != nil {
+		return err
+	}
+	for _, a := range all {
+		var other struct {
+			ListenPort int `json:"listenPort"`
+		}
+		if json.Unmarshal([]byte(a.Settings), &other) == nil {
+			used[other.ListenPort] = true
+		}
+	}
+	port := 41000 + rand.IntN(18000)
+	for used[port] {
+		port++
+	}
+	st["listenPort"] = port
+	b, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	o.Settings = string(b)
 	return nil
 }

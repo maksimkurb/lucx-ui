@@ -50,6 +50,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	l.GET("/status", p.laneStatus)
 	s := api.Group("/spray-profiles")
 	s.GET("/list", p.profileList)
+	s.GET("/host-plans", p.profileHostPlans)
 	s.POST("/add", p.profileAdd)
 	s.POST("/update/:id", p.profileUpdate)
 	s.POST("/del/:id", p.profileDel)
@@ -227,4 +228,9 @@ func (p *PoolController) sprayRules(c *gin.Context) {
 		out, err := p.rules.Build(*v, time.Now().Unix())
 		jsonObj(c, out, err)
 	}
+}
+
+func (p *PoolController) profileHostPlans(c *gin.Context) {
+	rows, err := p.profiles.HostPlans()
+	jsonObj(c, rows, err)
 }

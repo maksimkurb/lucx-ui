@@ -235,3 +235,34 @@ func TestPoolHostOnANodeInboundUsesTheNodesPool(t *testing.T) {
 		}
 	}
 }
+
+func TestTwoHostsOnOneInboundGiveNamedVariants(t *testing.T) {
+	seedSubDB(t)
+	ib := seedSubInbound(t, "s1", "udp", 4440, 1, kcpStream)
+	first := seedPoolHost(t, ib, "session", "")
+	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "iv", PoolId: 1, Lane: "hop", Pick: "interval", IntervalSec: "30-60", N: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedHost(t, &model.Host{InboundId: ib.Id, SortOrder: 2, Remark: "pool interval", SprayProfileId: prof.Id})
+	first.Remark = "pool session"
+	if err := database.GetDB().Save(first).Error; err != nil {
+		t.Fatal(err)
+	}
+	var sess, iv int
+	for _, l := range linksOf(t, "req.example.com") {
+		u, _ := url.Parse(l)
+		switch {
+		case strings.Contains(u.Fragment, "pool session"):
+			sess++
+		case strings.Contains(u.Fragment, "pool interval"):
+			iv++
+			if !strings.Contains(u.Query().Get("fm"), "intervalremote") {
+				t.Fatalf("interval variant without an interval mask: %s", l)
+			}
+		}
+	}
+	if sess != 5 || iv != 4 {
+		t.Fatalf("want 5 session and 4 interval entries, got %d and %d", sess, iv)
+	}
+}

@@ -123,10 +123,20 @@ export interface PoolHostContext {
   v4First?: boolean;
 }
 
+// The context the pools hook fills in, so every link and QR builder expands pool hosts without each
+// caller passing it along.
+let activePools: PoolHostContext | undefined;
+
+export function setActivePoolHostContext(ctx: PoolHostContext | undefined): void {
+  activePools = ctx;
+}
+
 const POOL_FALLBACK_N = 2;
 
 // Mirrors the backend poolHostEndpoints: the requester's family first, the other as a fallback.
 function poolEndpoints(record: HostRecord, plan: PoolHostPlan, v4First: boolean): HostEndpoint[] {
+  const snis = (record.snis ?? []).filter((s) => s.trim() !== '');
+  const shared = record.sniSharedRandom && snis.length > 1 ? randomSni(snis) : undefined;
   const families = v4First ? [false, true] : [true, false];
   const out: HostEndpoint[] = [];
   families.forEach((v6, i) => {
@@ -135,7 +145,12 @@ function poolEndpoints(record: HostRecord, plan: PoolHostPlan, v4First: boolean)
     const count = i === 0 ? plan.n : Math.min(plan.n, POOL_FALLBACK_N);
     for (const dest of pickPoolAddresses({ ...plan.spec, prefixes }, count)) {
       const port = plan.portStart + Math.floor(Math.random() * (plan.portEnd - plan.portStart + 1));
-      out.push({ dest, port, remark: '' });
+      const ep: HostEndpoint = { dest, port, remark: '' };
+      const sni = record.overrideSniFromAddress ? dest : poolSni(record, shared);
+      if (!record.keepSniBlank && sni) ep.sni = sni;
+      if (record.alpn && record.alpn.length > 0) ep.alpn = record.alpn;
+      if (record.allowInsecure) ep.allowInsecure = true;
+      out.push(ep);
     }
   });
   return out.map((ep, idx) => ({
@@ -152,8 +167,9 @@ export function hostEndpointsFor(
   inboundPort: number,
   defaultDest: string,
   subType: 'raw' | 'clash' = 'raw',
-  pools?: PoolHostContext,
+  poolsArg?: PoolHostContext,
 ): HostEndpoint[] {
+  const pools = poolsArg ?? activePools;
   const endpoints: HostEndpoint[] = [];
   for (const record of records) {
     if (

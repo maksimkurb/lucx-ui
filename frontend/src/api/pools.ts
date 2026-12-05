@@ -66,7 +66,22 @@ export interface SprayRulesBundle {
   notes: string[];
 }
 
+export interface HostPlanRow {
+  profileId: number;
+  inboundId: number;
+  prefixes: string[];
+  ban6: number;
+  ban4: number;
+  canonical6: string;
+  canonical4: string;
+  portStart: number;
+  portEnd: number;
+  n: number;
+}
+
 export const poolsApi = {
+  hostPlans: (): Promise<Msg<HostPlanRow[]>> =>
+    HttpUtil.get('/panel/api/spray-profiles/host-plans', undefined, { silent: true }),
   tunnels: resource<Ipv6Tunnel>('/panel/api/ip6tunnels', Ipv6TunnelSchema),
   pools: resource<AddressPool>('/panel/api/address-pools', AddressPoolSchema),
   lanes: resource<InboundLane>('/panel/api/inbound-lanes', InboundLaneSchema),

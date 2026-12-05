@@ -60,6 +60,9 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
+// LUCX-HOOK: pool plans for hosts with a spray profile
+import { usePoolHostContext } from '@/hooks/usePoolHostContext';
+// END LUCX-HOOK
 import { useHostsQuery } from '@/api/queries/useHostsQuery';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import type {
@@ -398,6 +401,9 @@ export default function ClientsPage() {
     fetchError: hostsFetchError,
     refetch: refetchHosts,
   } = useHostsQuery();
+  // LUCX-HOOK: pool plans for hosts with a spray profile
+  usePoolHostContext();
+  // END LUCX-HOOK
   const hostsError = hosts.length > 0 ? '' : hostsFetchError;
 
   const [togglingEmail, setTogglingEmail] = useState<string | null>(null);

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  setActivePoolHostContext,
   hostEndpointsFor,
   hostToExternalProxyEntry,
   withHostEndpoints,
@@ -284,5 +285,23 @@ describe('hostEndpointsFor with a spray profile', () => {
     });
     expect(eps).toHaveLength(1);
     expect(eps[0]!.dest).toBe('inbound.example.com');
+  });
+
+  it('carries the host SNI, alpn and insecure flag like the subscription', () => {
+    const withSni = { ...record, sni: 'cdn.example.com', alpn: ['h3'], allowInsecure: true };
+    const eps = hostEndpointsFor([withSni], 3, 51820, 'x', 'raw', ctx);
+    expect(eps[0]!.sni).toBe('cdn.example.com');
+    expect(eps[0]!.alpn).toEqual(['h3']);
+    expect(eps[0]!.allowInsecure).toBe(true);
+  });
+
+  it('uses the registered context when a caller passes none', () => {
+    setActivePoolHostContext(ctx);
+    try {
+      const eps = hostEndpointsFor([record], 3, 51820, 'x');
+      expect(eps).toHaveLength(5);
+    } finally {
+      setActivePoolHostContext(undefined);
+    }
   });
 });
