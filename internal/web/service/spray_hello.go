@@ -1,0 +1,213 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package service
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/netip"
+	"strconv"
+	"strings"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraysnippet"
+)
+
+// HelloSpray lists the pools and enabled lanes of this panel for the multi-node hello.
+func HelloSpray() ([]nodetype.HelloPool, []nodetype.HelloLane) {
+	var lanes []*model.InboundLane
+	if err := database.GetDB().Where("enable = ?", true).Order("inbound_id, port_start").Find(&lanes).Error; err != nil {
+		return nil, nil
+	}
+	var pools []nodetype.HelloPool
+	var out []nodetype.HelloLane
+	seen := map[int]bool{}
+	for _, l := range lanes {
+		var ib model.Inbound
+		if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil || !ib.Enable || ib.NodeID != nil {
+			continue
+		}
+		spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+		if err != nil {
+			continue
+		}
+		if !seen[l.PoolId] {
+			seen[l.PoolId] = true
+			pools = append(pools, helloPool(l.PoolId, spec))
+		}
+		plan := lanePlan(l, spec)
+		out = append(out, nodetype.HelloLane{
+			InboundId: l.InboundId, Port: ib.Port, Lane: l.Lane, PoolId: l.PoolId,
+			PortStart: l.PortStart, PortEnd: l.PortEnd, ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+			Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+			PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
+			Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+		})
+	}
+	return pools, out
+}
+
+func helloPool(id int, spec addrpool.Spec) nodetype.HelloPool {
+	p := nodetype.HelloPool{Id: id, Ban6: spec.Ban6, Ban4: spec.Ban4}
+	var row model.AddressPool
+	if database.GetDB().First(&row, id).Error == nil {
+		p.Name = row.Name
+	}
+	for _, x := range spec.Prefixes {
+		p.Prefixes = append(p.Prefixes, x.String())
+	}
+	if spec.Canonical6.IsValid() {
+		p.Canonical6 = spec.Canonical6.String()
+	}
+	if spec.Canonical4.IsValid() {
+		p.Canonical4 = spec.Canonical4.String()
+	}
+	return p
+}
+
+func specFromHello(p nodetype.HelloPool) (addrpool.Spec, error) {
+	spec := addrpool.Spec{Ban6: p.Ban6, Ban4: p.Ban4}
+	for _, x := range p.Prefixes {
+		pp, err := addrpool.ParsePrefix(x)
+		if err != nil {
+			return spec, err
+		}
+		spec.Prefixes = append(spec.Prefixes, pp)
+	}
+	spec.Canonical6, _ = netip.ParseAddr(p.Canonical6)
+	spec.Canonical4, _ = netip.ParseAddr(p.Canonical4)
+	return spec, nil
+}
+
+// RemoteLane is a lane of a node, resolved from the node's hello.
+type RemoteLane struct {
+	Lane *model.InboundLane
+	Spec addrpool.Spec
+	Plan addrpool.Sizing
+	Port int
+}
+
+// ResolveNodeLane finds the lane of node nodeId that match accepts, from the pools and lanes its last hello carried.
+func ResolveNodeLane(nodeId int, match func(nodetype.HelloLane) bool) (*RemoteLane, error) {
+	var n model.Node
+	if err := database.GetDB().First(&n, nodeId).Error; err != nil {
+		return nil, fmt.Errorf("node %d does not exist", nodeId)
+	}
+	info := nodetype.FromJSON(n.Features)
+	for _, l := range info.Lanes {
+		if !match(l) {
+			continue
+		}
+		for _, p := range info.Pools {
+			if p.Id != l.PoolId {
+				continue
+			}
+			spec, err := specFromHello(p)
+			if err != nil {
+				return nil, err
+			}
+			return &RemoteLane{
+				Spec: spec, Port: l.Port,
+				Plan: addrpool.Sizing{Addrs: l.PlanAddrs, Ports: l.PlanPorts, ClientPorts: l.PlanClientPorts},
+				Lane: &model.InboundLane{
+					InboundId: l.InboundId, Lane: l.Lane, PoolId: l.PoolId, Enable: true, PortStart: l.PortStart, PortEnd: l.PortEnd,
+					ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+					Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+					Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+				},
+			}, nil
+		}
+	}
+	return nil, fmt.Errorf("node %d publishes no matching lane", nodeId)
+}
+
+// profileLane resolves the lane a spray profile points at, local or on a node.
+func profileLane(p *model.SprayProfile) (*RemoteLane, error) {
+	if p.NodeId != nil {
+		return ResolveNodeLane(*p.NodeId, func(l nodetype.HelloLane) bool { return l.InboundId == p.InboundId && l.Lane == p.Lane })
+	}
+	lanes, err := (&InboundLaneService{}).List(p.InboundId)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range lanes {
+		if !l.Enable || l.Lane != p.Lane {
+			continue
+		}
+		spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+		if err != nil {
+			return nil, err
+		}
+		var ib model.Inbound
+		if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil {
+			return nil, err
+		}
+		return &RemoteLane{Lane: l, Spec: spec, Plan: lanePlan(l, spec), Port: ib.Port}, nil
+	}
+	return nil, fmt.Errorf("inbound %d has no enabled %s lane", p.InboundId, p.Lane)
+}
+
+// SprayClientEntries builds the rules the AWG outbounds of this machine apply themselves.
+func SprayClientEntries(now int64) []sprayclient.Entry {
+	var outs []*model.AwgOutbound
+	if err := database.GetDB().Where("enable = ? AND spray_profile_id > 0", true).Find(&outs).Error; err != nil {
+		return nil
+	}
+	var entries []sprayclient.Entry
+	for _, o := range outs {
+		if e, err := awgSprayEntry(o, now); err == nil {
+			entries = append(entries, e)
+		}
+	}
+	return entries
+}
+
+func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
+	prof, err := (&SprayProfileService{}).Get(o.SprayProfileId)
+	if err != nil {
+		return sprayclient.Entry{}, err
+	}
+	rl, err := profileLane(prof)
+	if err != nil {
+		return sprayclient.Entry{}, err
+	}
+	var st struct {
+		Endpoint string `json:"endpoint"`
+		S4       int    `json:"s4"`
+	}
+	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
+		return sprayclient.Entry{}, err
+	}
+	host, portStr, err := net.SplitHostPort(strings.TrimSpace(st.Endpoint))
+	if err != nil {
+		return sprayclient.Entry{}, fmt.Errorf("endpoint %q: %w", st.Endpoint, err)
+	}
+	port, _ := strconv.Atoi(portStr)
+	v6 := rl.Spec.Canonical6.IsValid()
+	if a, err := netip.ParseAddr(host); err == nil {
+		v6 = a.Is6()
+		if a != rl.Spec.Canonical6 && a != rl.Spec.Canonical4 {
+			return sprayclient.Entry{}, fmt.Errorf("endpoint %s is not the canonical address of the pool", a)
+		}
+	}
+	interval := 30
+	if v, _, _ := strings.Cut(strings.TrimSpace(prof.IntervalSec), "-"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			interval = n
+		}
+	}
+	return sprayclient.Entry{Key: fmt.Sprintf("awgo-%d", o.Id), Params: spraysnippet.Params{
+		Lane: addrpool.Lane(prof.Lane), Pick: addrpool.Mode(prof.Pick), V6: v6, Spec: rl.Spec, Cfg: laneConfig(rl.Lane), Plan: rl.Plan,
+		Epoch:      addrpool.EffectiveEpoch(rl.Lane.Epoch, rl.Lane.EpochStart, rl.Lane.EpochPeriod, now),
+		ServerPort: port, IntervalSec: interval, S4: st.S4,
+	}}, nil
+}

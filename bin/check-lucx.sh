@@ -37,6 +37,8 @@ mapfile -t PKG_FILES < <(find internal/awg internal/lucx -name '*.go' 2>/dev/nul
 # веб-слоя туннельных сайдкаров — SPDX-заголовок есть, маркера нет).
 EXTRA_FILES=(
     internal/sub/spray_nft.go
+    internal/web/service/spray_hello.go
+    internal/web/service/spray_hello_test.go
     internal/web/service/spray_rules.go
     internal/web/service/spray_rules_test.go
     internal/web/service/awg_import.go

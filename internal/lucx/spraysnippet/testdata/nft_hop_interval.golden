@@ -39,6 +39,33 @@ table inet lucx_spray {
         ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to numgen inc mod 1 map @targets comment "lucx hop"
     }
 }
+### /etc/lucx/rotate.sh
+#!/bin/sh
+# lucx-ui: rotate the path every 30 seconds (epoch 1).
+slot=$(( $(date +%s) / 30 ))
+pick() { n=$1; shift; shift $(( slot % n )); echo "$1"; }
+nft -f - <<EOF
+flush map inet lucx_spray targets
+add element inet lucx_spray targets { 0 : $(pick 3 '2001:db8:1:fb82:1a37:6639:f3c4:c69a . 40768' '2001:db8:1:48b1:4667:808c:24aa:ce30 . 40838' '2001:db8:1:8e6e:5809:c070:6392:a92a . 40768') }
+EOF
+### /etc/systemd/system/lucx-rotate.service
+[Unit]
+Description=Rotate lucx spray path
+
+[Service]
+Type=oneshot
+ExecStart=/etc/lucx/rotate.sh
+### /etc/systemd/system/lucx-rotate.timer
+[Unit]
+Description=Rotate lucx spray path
+
+[Timer]
+OnBootSec=5
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
 ### /etc/systemd/system/lucx-spray.service
 [Unit]
 Description=Refresh lucx spray rules

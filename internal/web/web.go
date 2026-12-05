@@ -28,6 +28,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"          // LUCX-HOOK: IPv6 tunnels
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/plugin"             // LUCX-HOOK: sidecar plugins
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"        // LUCX-HOOK: address pool tables
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"           // LUCX-HOOK: address pool tables
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/tunnel"             // LUCX-HOOK: tunnel sidecars (NaiveProxy)
 	kernelwg "github.com/mhsanaei/3x-ui/v3/internal/lucx/wireguard" // LUCX-HOOK: standard kernel WireGuard
@@ -910,6 +911,7 @@ func (s *Server) stop(stopXray bool, stopTgBot bool) error {
 		awg.GetManager().StopAll()
 		kernelwg.GetManager().StopAll()
 		spraynft.GetManager().StopAll()
+		sprayclient.GetManager().StopAll()
 		ip6tunnel.GetManager().StopAll()
 		tunnel.GetManager().StopAll()
 		// END LUCX-HOOK

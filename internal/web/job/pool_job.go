@@ -12,6 +12,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
@@ -25,6 +26,7 @@ type PoolJob struct {
 // NewPoolJob creates the job and routes tunnel state changes to the event bus.
 func NewPoolJob() *PoolJob {
 	ip6tunnel.GetManager().OnChange = publishTunnelChange
+	sprayclient.GetManager().Start()
 	return new(PoolJob)
 }
 
@@ -55,4 +57,5 @@ func (j *PoolJob) Run() {
 		return
 	}
 	spraynft.GetManager().Reconcile(tables)
+	sprayclient.GetManager().Reconcile(service.SprayClientEntries(time.Now().Unix()))
 }

@@ -44,6 +44,7 @@ type Params struct {
 	IntervalSec  int
 	S4           int
 	Table        string
+	Slot         int
 	FetchURL     string
 }
 
@@ -60,6 +61,14 @@ type Bundle struct {
 	Fallback string   `json:"fallback"`
 	Files    []File   `json:"files"`
 	Notes    []string `json:"notes"`
+}
+
+// off is where the one-element tables of an interval pick start in the derived lists.
+func (p Params) off(mode addrpool.Mode) int {
+	if mode == addrpool.PickInterval {
+		return p.Slot
+	}
+	return 0
 }
 
 func (p Params) table() string {

@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -179,5 +180,67 @@ func TestNftParses(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func runRotate(t *testing.T, p Params, now int) string {
+	t.Helper()
+	b, err := Render(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var script string
+	for _, f := range b.Files {
+		if strings.HasSuffix(f.Path, "rotate.sh") {
+			script = f.Content
+		}
+	}
+	if script == "" {
+		t.Fatal("interval pick must ship a rotate script")
+	}
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(dir+"/"+name, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("nft", "#!/bin/sh\ncat\n")
+	write("date", "#!/bin/sh\necho "+strconv.Itoa(now)+"\n")
+	write("rotate.sh", script)
+	cmd := exec.Command("/bin/sh", dir+"/rotate.sh")
+	cmd.Env = []string{"PATH=" + dir + ":/usr/bin:/bin"}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return string(out)
+}
+
+func TestRotateScriptWalksTheDerivedLists(t *testing.T) {
+	p := params(addrpool.LaneCanonical, addrpool.PickInterval, FormatNft)
+	ft := p.tables()
+	for slot := 0; slot < 4; slot++ {
+		out := runRotate(t, p, slot*p.IntervalSec+3)
+		wantA := ft.Addrs[slot%len(ft.Addrs)].String()
+		wantP := strconv.Itoa(int(ft.Ports[slot%len(ft.Ports)]))
+		if !strings.Contains(out, "dst_addrs { 0 : "+wantA+" }") || !strings.Contains(out, "dst_ports { 0 : "+wantP+" }") {
+			t.Fatalf("slot %d: want %s and %s in\n%s", slot, wantA, wantP, out)
+		}
+		q := p
+		q.Slot = slot
+		b, _ := Render(q)
+		if !strings.Contains(b.Nft, "0 : "+wantA) {
+			t.Fatalf("slot %d: the loaded table must start at the same address", slot)
+		}
+	}
+}
+
+func TestRotateScriptForHop(t *testing.T) {
+	p := params(addrpool.LaneHop, addrpool.PickInterval, FormatOpenWrt)
+	ft := p.tables()
+	out := runRotate(t, p, 2*p.IntervalSec)
+	want := ft.Addrs[2%len(ft.Addrs)].String() + " . "
+	if !strings.Contains(out, "targets { 0 : "+want) {
+		t.Fatalf("want %s in\n%s", want, out)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
 type LucxController struct {
@@ -17,6 +18,7 @@ type LucxController struct {
 }
 
 func NewLucxController(g *gin.RouterGroup) *LucxController {
+	nodetype.HelloExtras = service.HelloSpray
 	a := &LucxController{}
 	a.initRouter(g)
 	return a

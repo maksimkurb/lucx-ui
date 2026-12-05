@@ -129,7 +129,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		w.l(2, "typeof %s : %s daddr . udp dport", p.keyExpr(mode, n), ip)
 		var items []string
 		for i := 0; i < n; i++ {
-			items = append(items, fmt.Sprintf("%s . %d", ft.Addrs[i%len(ft.Addrs)], hopPort(ft, p, i)))
+			items = append(items, fmt.Sprintf("%s . %d", ft.Addrs[(i+p.off(mode))%len(ft.Addrs)], hopPort(ft, p, i+p.off(mode))))
 		}
 		elems(&w, items)
 		w.l(1, "}")
@@ -140,7 +140,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		w.l(2, "typeof %s : %s daddr", p.keyExpr(mode, na), ip)
 		items := make([]string, na)
 		for i := range items {
-			items[i] = ft.Addrs[i%len(ft.Addrs)].String()
+			items[i] = ft.Addrs[(i+p.off(mode))%len(ft.Addrs)].String()
 		}
 		elems(&w, items)
 		w.l(1, "}")
@@ -148,7 +148,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		w.l(2, "typeof %s : udp dport", p.keyExpr(mode, nd))
 		items = make([]string, nd)
 		for i := range items {
-			items[i] = fmt.Sprint(ft.Ports[i%len(ft.Ports)])
+			items[i] = fmt.Sprint(ft.Ports[(i+p.off(mode))%len(ft.Ports)])
 		}
 		elems(&w, items)
 		w.l(1, "}")

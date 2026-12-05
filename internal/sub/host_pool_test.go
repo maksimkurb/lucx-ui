@@ -18,6 +18,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -200,6 +201,37 @@ func TestPoolHostEndpointsOfAnAwgInboundAreFamilyVariantsWithoutFinalMask(t *tes
 		}
 		if _, has := ep["finalMask"]; has {
 			t.Fatalf("endpoint %d must carry no finalmask: %v", i, ep["finalMask"])
+		}
+	}
+}
+
+func TestPoolHostOnANodeInboundUsesTheNodesPool(t *testing.T) {
+	seedSubDB(t)
+	ib := seedSubInbound(t, "s1", "udp", 4440, 1, kcpStream)
+	info := &nodetype.NodeInfo{
+		NodeType: nodetype.TypeLucX, Features: []string{"awg"},
+		Pools: []nodetype.HelloPool{{Id: 9, Name: "n", Prefixes: []string{"2001:db8:77::/48"}, Ban6: 64, Ban4: 32, Canonical6: "2001:db8:77::1"}},
+		Lanes: []nodetype.HelloLane{{InboundId: 5, Port: 4440, Lane: "hop", PoolId: 9, PortStart: 45000, PortEnd: 45099, PlanAddrs: 8, PlanPorts: 8, Epoch: 1}},
+	}
+	node := &model.Node{Name: "n1", Address: "node.example.com", Port: 2053, Enable: true, Features: info.ToJSON()}
+	if err := database.GetDB().Create(node).Error; err != nil {
+		t.Fatal(err)
+	}
+	database.GetDB().Model(&model.Inbound{}).Where("id = ?", ib.Id).Update("node_id", node.Id)
+	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "hop", Lane: "hop", Pick: "session", N: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedHost(t, &model.Host{InboundId: ib.Id, SortOrder: 1, Remark: "pool", SprayProfileId: prof.Id})
+	links := linksOf(t, "req.example.com")
+	if len(links) != 3 {
+		t.Fatalf("3 IPv6 entries from the node's v6-only pool, got %d: %v", len(links), links)
+	}
+	pfx := netip.MustParsePrefix("2001:db8:77::/48")
+	for _, l := range links {
+		a, port := linkAddr(t, l)
+		if !pfx.Contains(a) || port < 45000 || port > 45099 {
+			t.Fatalf("entry %s must sit in the node pool and lane: %s %d", l, a, port)
 		}
 	}
 }

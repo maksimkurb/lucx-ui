@@ -20,6 +20,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -63,6 +64,18 @@ func loadHostPool(h *model.Host) *hostPool {
 	if err != nil || addrpool.ValidatePickLane(addrpool.Lane(profile.Lane), addrpool.Mode(profile.Pick)) != nil || !addrpool.ClassALane(addrpool.Lane(profile.Lane)) {
 		return nil
 	}
+	var ib model.Inbound
+	if err := database.GetDB().First(&ib, h.InboundId).Error; err != nil {
+		return nil
+	}
+	if ib.NodeID != nil {
+		// The lane lives on the node: its pool and lane come from the node's hello.
+		rl, err := service.ResolveNodeLane(*ib.NodeID, func(l nodetype.HelloLane) bool { return l.Port == ib.Port && l.Lane == profile.Lane })
+		if err != nil || len(rl.Spec.Prefixes) == 0 {
+			return nil
+		}
+		return &hostPool{spec: rl.Spec, lane: rl.Lane, profile: profile, udp: inboundUsesUDP(&ib)}
+	}
 	lanes, err := (&service.InboundLaneService{}).List(h.InboundId)
 	if err != nil {
 		return nil
@@ -78,10 +91,6 @@ func loadHostPool(h *model.Host) *hostPool {
 	}
 	spec, err := (&service.AddressPoolService{}).Resolve(lane.PoolId)
 	if err != nil || len(spec.Prefixes) == 0 {
-		return nil
-	}
-	var ib model.Inbound
-	if err := database.GetDB().First(&ib, h.InboundId).Error; err != nil {
 		return nil
 	}
 	return &hostPool{spec: spec, lane: lane, profile: profile, udp: inboundUsesUDP(&ib)}

@@ -52,10 +52,18 @@ uci commit firewall
 			b.Files = append(b.Files, File{Path: "/etc/crontabs/root.lucx", Content: fmt.Sprintf("*/10 * * * * wget -qO /etc/lucx/spray.nft '%s' && nft -f /etc/lucx/spray.nft\n", p.FetchURL)})
 		}
 		if p.Pick == addrpool.PickInterval {
-			b.Files = append(b.Files, File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
+			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
+				File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
 		}
 	case FormatNft:
 		b.Files = append(b.Files, File{Path: "/etc/lucx/spray.nft", Content: b.Nft})
+		if p.Pick == addrpool.PickInterval {
+			b.Files = append(b.Files,
+				File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
+				File{Path: "/etc/systemd/system/lucx-rotate.service", Content: "[Unit]\nDescription=Rotate lucx spray path\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/rotate.sh\n"},
+				File{Path: "/etc/systemd/system/lucx-rotate.timer", Content: fmt.Sprintf("[Unit]\nDescription=Rotate lucx spray path\n\n[Timer]\nOnBootSec=5\nOnUnitActiveSec=%ds\nAccuracySec=1s\n\n[Install]\nWantedBy=timers.target\n", p.IntervalSec)},
+			)
+		}
 		if p.FetchURL != "" {
 			b.Files = append(b.Files,
 				File{Path: "/etc/systemd/system/lucx-spray.service", Content: fmt.Sprintf("[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/bin/sh -c \"curl -fsS '%s' -o /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft\"\n", p.FetchURL)},
@@ -72,7 +80,7 @@ START=99
 USE_PROCD=1
 start_service() {
     procd_open_instance
-    procd_set_param command /bin/sh -c 'while true; do nft -f /etc/lucx/spray.nft; sleep %d; done'
+    procd_set_param command /bin/sh -c '/etc/lucx/rotate.sh; while sleep %d; do /etc/lucx/rotate.sh; done'
     procd_set_param respawn
     procd_close_instance
 }
@@ -111,4 +119,42 @@ func dest(p Params, addr string, port uint16) string {
 		return fmt.Sprintf("[%s]:%d", addr, port)
 	}
 	return fmt.Sprintf("%s:%d", addr, port)
+}
+
+// rotateScript swaps the one-element maps of an interval pick atomically, one list index per time slot.
+func rotateScript(p Params) string {
+	ft := p.tables()
+	ip := p.ip()
+	t := p.table()
+	var addrs, ports, pairs []string
+	for i := range ft.Addrs {
+		addrs = append(addrs, ft.Addrs[i].String())
+	}
+	for _, x := range ft.Ports {
+		ports = append(ports, fmt.Sprint(x))
+	}
+	for i := range ft.Addrs {
+		pairs = append(pairs, fmt.Sprintf("%s . %d", ft.Addrs[i], hopPort(ft, p, i)))
+	}
+	var w strings.Builder
+	fmt.Fprintf(&w, "#!/bin/sh\n# lucx-ui: rotate the path every %d seconds (epoch %d).\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.Epoch, p.IntervalSec)
+	w.WriteString("pick() { n=$1; shift; shift $(( slot % n )); echo \"$1\"; }\n")
+	fmt.Fprintf(&w, "nft -f - <<EOF\n")
+	if p.Lane == addrpool.LaneHop {
+		fmt.Fprintf(&w, "flush map inet %s targets\nadd element inet %s targets { 0 : $(pick %d %s) }\n", t, t, len(pairs), strings.Join(quoteAll(pairs), " "))
+	} else {
+		fmt.Fprintf(&w, "flush map inet %s dst_addrs\nadd element inet %s dst_addrs { 0 : $(pick %d %s) }\n", t, t, len(addrs), strings.Join(addrs, " "))
+		fmt.Fprintf(&w, "flush map inet %s dst_ports\nadd element inet %s dst_ports { 0 : $(pick %d %s) }\n", t, t, len(ports), strings.Join(ports, " "))
+	}
+	w.WriteString("EOF\n")
+	_ = ip
+	return w.String()
+}
+
+func quoteAll(s []string) []string {
+	out := make([]string, len(s))
+	for i, v := range s {
+		out[i] = "'" + v + "'"
+	}
+	return out
 }
