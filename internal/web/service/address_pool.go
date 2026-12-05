@@ -540,3 +540,14 @@ func validateHostSprayProfile(id int) error {
 	}
 	return nil
 }
+
+// checkOutboundSprayProfile refuses a profile id that does not exist.
+func checkOutboundSprayProfile(o *model.AwgOutbound) error {
+	if o.SprayProfileId == 0 {
+		return nil
+	}
+	if _, err := (&SprayProfileService{}).Get(o.SprayProfileId); err != nil {
+		return fmt.Errorf("spray profile %d does not exist", o.SprayProfileId)
+	}
+	return nil
+}

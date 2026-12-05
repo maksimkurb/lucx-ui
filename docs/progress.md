@@ -8743,3 +8743,32 @@ TestProcLogWriterQwdttRingKeepsAllEchoKeepsErrors (go test
 
 lucxVersion: lucx.345
 
+
+## Feat: address pools, IPv6 tunnels and path spraying (branch feat/address-pools-spray)
+
+Pools of addresses and ports per inbound, vendor-agnostic IPv6 tunnels, and
+four lanes (hop for class A clients that only fetch a subscription; mirror,
+canonical, spray for class B clients with their own nftables). Server side:
+`internal/lucx/spraynft` generates one owned nft table per inbound (checked
+with `nft -c`, atomically replaced, orphans swept). Tables are deterministic
+(`internal/lucx/addrpool`: ban-unit `Pick`, dynamic sizing, epoch tables), so
+servers and clients never exchange them. Class A: a host with a hop profile
+expands over pool addresses (IPv6 first) with a `udphop` final mask, in the Go
+subscription server and the frontend link builder. Class B:
+`internal/lucx/spraysnippet` renders OpenWrt fw4 / nftables / iptables rules
+(POST `/panel/api/spray/rules`, `<sub path>/<subId>/spray.nft`); interval pick
+rotates by a time slot (rotate.sh / systemd timer). Nodes publish pools and
+lanes in the lucx hello; a master hands out the node pool addresses; AWG
+outbounds with a profile apply the rules themselves
+(`internal/lucx/sprayclient`, interval goroutine). UI: `/pools` (tunnels,
+pools, lanes, profiles, router rules), profile selects on the host and AWG
+outbound forms, inline help in all 14 locales. Docs: `docs/content/docs/en/pools/`.
+
+Tests: golden files for every lane and format, a fake-nft manager, netns test
+of the tunnel backend and an opt-in `nft -c` parse check
+(`LUCX_NFT_CHECK_TEST=1`, `LUCX_IP6TUNNEL_NETNS_TEST=1`). The conntrack
+behaviour (hop NAT, stateless fold-back, epoch switch) could not be tested in
+a netns here: the nf expression modules are unavailable to an unprivileged
+user namespace.
+
+lucxVersion: unchanged (not tagged).

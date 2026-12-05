@@ -271,6 +271,7 @@ body.dark .ant-dropdown-menu-item-divider {
 /* END LUCX-HOOK */
 
 /* LUCX-HOOK: scanguard + cleanip page shells (same as hosts) */
+.pools-page,
 .scanguard-page,
 .cleanip-page {
   --bg-page: #e6e8ec;
@@ -280,20 +281,25 @@ body.dark .ant-dropdown-menu-item-divider {
   background: var(--bg-page);
 }
 
+.pools-page.is-dark,
 .scanguard-page.is-dark,
 .cleanip-page.is-dark {
   --bg-page: #1a1b1f;
   --bg-card: #23252b;
 }
 
+.pools-page.is-dark.is-ultra,
 .scanguard-page.is-dark.is-ultra,
 .cleanip-page.is-dark.is-ultra {
   --bg-page: #000;
   --bg-card: #101013;
 }
 
+.pools-page .ant-layout,
 .scanguard-page .ant-layout,
+.pools-page .ant-layout-content,
 .scanguard-page .ant-layout-content,
+.pools-page .content-shell,
 .scanguard-page .content-shell,
 .cleanip-page .ant-layout,
 .cleanip-page .ant-layout-content,
@@ -301,12 +307,14 @@ body.dark .ant-dropdown-menu-item-divider {
   background: transparent;
 }
 
+.pools-page .content-area,
 .scanguard-page .content-area,
 .cleanip-page .content-area {
   padding: 24px;
 }
 
 @media (max-width: 768px) {
+  .pools-page .content-area,
   .scanguard-page .content-area,
   .cleanip-page .content-area {
     padding: 8px;
@@ -325,6 +333,7 @@ html[data-palette='warm'] .groups-page,
 html[data-palette='warm'] .api-docs-page,
 html[data-palette='warm'] .hosts-page,
 html[data-palette='warm'] .masking-page,
+html[data-palette='warm'] .pools-page,
 html[data-palette='warm'] .scanguard-page,
 html[data-palette='warm'] .cleanip-page {
   --bg-page: #f6f2ea;
@@ -341,6 +350,7 @@ html[data-palette='warm'] .groups-page.is-dark,
 html[data-palette='warm'] .api-docs-page.is-dark,
 html[data-palette='warm'] .hosts-page.is-dark,
 html[data-palette='warm'] .masking-page.is-dark,
+html[data-palette='warm'] .pools-page.is-dark,
 html[data-palette='warm'] .scanguard-page.is-dark,
 html[data-palette='warm'] .cleanip-page.is-dark {
   --bg-page: #17181a;
@@ -357,6 +367,7 @@ html[data-palette='warm'] .groups-page.is-dark.is-ultra,
 html[data-palette='warm'] .api-docs-page.is-dark.is-ultra,
 html[data-palette='warm'] .hosts-page.is-dark.is-ultra,
 html[data-palette='warm'] .masking-page.is-dark.is-ultra,
+html[data-palette='warm'] .pools-page.is-dark.is-ultra,
 html[data-palette='warm'] .scanguard-page.is-dark.is-ultra,
 html[data-palette='warm'] .cleanip-page.is-dark.is-ultra {
   --bg-page: #0e0e10;

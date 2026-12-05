@@ -240,6 +240,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 	if err := s.checkSubnetConflict(o); err != nil {
 		return nil, err
 	}
+	if err := checkOutboundSprayProfile(o); err != nil {
+		return nil, err
+	}
 	db := database.GetDB()
 	if err := db.Create(o).Error; err != nil {
 		return nil, err
@@ -278,6 +281,9 @@ func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
 		return err
 	}
 	if err := s.checkSubnetConflict(o); err != nil {
+		return err
+	}
+	if err := checkOutboundSprayProfile(o); err != nil {
 		return err
 	}
 	db := database.GetDB()

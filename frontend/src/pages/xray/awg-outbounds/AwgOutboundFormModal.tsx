@@ -22,9 +22,12 @@ import {
   message,
 } from 'antd';
 import { FormProvider, useForm } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
 
 import { FormField } from '@/components/form/rhf';
 import { awgOutboundsApi } from '@/api/awg-outbounds';
+import { keys } from '@/api/queryKeys';
+import { poolsApi } from '@/api/pools';
 import type { AwgOutbound, AwgOutboundSettings } from '@/schemas/awg-outbound';
 import type { AwgVersion } from '@/lib/xray/inbound-link';
 import { Wireguard } from '@/utils';
@@ -40,6 +43,7 @@ interface AwgOutboundFormValues {
   tag: string;
   remark: string;
   enable: boolean;
+  sprayProfileId: number;
   // Settings fields, flattened for the form (re-packed into a JSON-string
   // settings object on submit, re-flattened on edit-load).
   privateKey: string;
@@ -124,6 +128,7 @@ function buildDefaultValues(): AwgOutboundFormValues {
     tag: '',
     remark: '',
     enable: true,
+    sprayProfileId: 0,
     ...DEFAULT_SETTINGS,
   };
 }
@@ -145,6 +150,7 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     tag: initial.tag ?? '',
     remark: initial.remark ?? '',
     enable: initial.enable ?? true,
+    sprayProfileId: initial.sprayProfileId ?? 0,
     privateKey: parsed.privateKey ?? DEFAULT_SETTINGS.privateKey,
     address: parsed.address ?? DEFAULT_SETTINGS.address,
     mtu: parsed.mtu ?? DEFAULT_SETTINGS.mtu,
@@ -238,6 +244,12 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
   const [messageApi, messageContextHolder] = message.useMessage();
   const isEdit = !!initial;
 
+  const { data: profilesMsg } = useQuery({
+    queryKey: keys.pools('profiles'),
+    queryFn: () => poolsApi.profiles.list(),
+  });
+  const profiles = profilesMsg?.success ? (profilesMsg.obj ?? []) : [];
+
   const methods = useForm<AwgOutboundFormValues>({ defaultValues: buildDefaultValues() });
 
   const defaultValues = useMemo(() => {
@@ -273,6 +285,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         tag: values.tag.trim(),
         remark: values.remark ?? '',
         enable: values.enable ?? true,
+        sprayProfileId: values.sprayProfileId ?? 0,
         settings: JSON.stringify(settings),
       };
       if (isEdit && initial) {
@@ -372,6 +385,19 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
 
             <FormField label={t('pages.xray.awgOutbound.enable')} name="enable" valueProp="checked">
               <Switch />
+            </FormField>
+
+            <FormField
+              label={t('pages.hosts.fields.sprayProfile')}
+              name="sprayProfileId"
+              tooltip={t('pages.xray.awgOutbound.sprayProfileTip')}
+            >
+              <Select
+                options={[
+                  { value: 0, label: t('none') },
+                  ...profiles.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
             </FormField>
 
             <Row gutter={16}>

@@ -138,7 +138,8 @@
     "themeLight": "Sáng",
     "themeDark": "Tối",
     "themeUltraDark": "Siêu tối",
-    "themeSystem": "Hệ thống"
+    "themeSystem": "Hệ thống",
+    "pools": "Nhóm địa chỉ"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "Kiểm tra",
         "testOk": "Tunnel hoạt động tốt",
         "deleteConfirm": "Xóa AWG outbound này?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Áp dụng quy tắc đường đi của hồ sơ trên máy này cho outbound; điểm cuối phải là địa chỉ chuẩn của nhóm."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "tags": "Tag",
         "nodeGuids": "Nút",
         "excludeFromSubTypes": "Loại trừ khỏi định dạng",
-        "inheritAddress": "Kế thừa địa chỉ"
+        "inheritAddress": "Kế thừa địa chỉ",
+        "sprayProfile": "Hồ sơ nhóm địa chỉ"
       },
       "hints": {
         "address": "Để trống để kế thừa địa chỉ của chính inbound.",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "Bỏ qua xác minh chứng chỉ TLS (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Một giá trị định tuyến VLESS (0-65535) được nhúng vào UUID, ví dụ 443. Để trống nếu không dùng.",
         "mihomoX25519": "Chỉ Mihomo: dùng bắt tay REALITY với X25519 thường, không có ML-KEM (support-x25519mlkem768: false). Dành cho máy chủ chạy Xray-core cũ hơn 26.9.8, không yêu cầu ML-KEM.",
-        "remark": "Nhãn đơn giản cho host này. Chèn {{HOST}} vào Mẫu ghi chú để đưa nó vào tên cấu hình."
+        "remark": "Nhãn đơn giản cho host này. Chèn {{HOST}} vào Mẫu ghi chú để đưa nó vào tên cấu hình.",
+        "sprayProfile": "Mở rộng host này thành các địa chỉ trong nhóm với làn hop. Để trống để giữ một địa chỉ."
       },
       "remarkVars": {
         "title": "Biến mẫu",
@@ -3796,6 +3800,106 @@
           "deleted": "Đã xóa nhị phân AIVPN"
         }
       }
+    },
+    "pools": {
+      "title": "Nhóm địa chỉ và phân tán đường đi",
+      "subtitle": "Cấp cho máy khách nhiều địa chỉ thay vì một, để việc chặn một địa chỉ hoặc một đường không làm gián đoạn dịch vụ.",
+      "guide": "Máy khách loại A (điện thoại, ứng dụng) chỉ tải đăng ký: chúng nhận nhiều địa chỉ trong nhóm và nhảy giữa các địa chỉ đó (lane hop). Máy khách loại B (router, máy chủ có nftables) tự viết lại gói tin: chúng dùng mirror, canonical hoặc spray và cần quy tắc cho router.",
+      "tabs": {
+        "tunnels": "Đường hầm",
+        "pools": "Nhóm",
+        "lanes": "Làn đầu vào",
+        "profiles": "Hồ sơ",
+        "rules": "Quy tắc router"
+      },
+      "intro": {
+        "tunnels": "Đường hầm IPv6 đưa một tiền tố được định tuyến từ bất kỳ nhà cung cấp nào (6in4, GRE hoặc WireGuard) về máy này. Các nhóm có thể dùng tiền tố của nó.",
+        "pools": "Nhóm là tập hợp các tiền tố mà máy chủ này phản hồi, với một địa chỉ chuẩn mà máy khách ghi vào cấu hình.",
+        "lanes": "Làn khiến một đầu vào phản hồi trên toàn nhóm trong một dải cổng. Hop dành cho máy khách đăng ký; mirror, canonical và spray dành cho máy khách có quy tắc riêng.",
+        "profiles": "Hồ sơ là chính sách của máy khách: làn nào, chọn đường ra sao và cấp bao nhiêu địa chỉ. Gắn nó vào một host hoặc một AWG outbound.",
+        "rules": "Tạo các quy tắc tường lửa mà router hoặc máy chủ cần cho một làn. Router cũng có thể lấy chúng bằng cron từ máy chủ đăng ký tại <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Tên",
+        "type": "Loại",
+        "remote": "Điểm cuối nhà cung cấp",
+        "local": "Địa chỉ cục bộ",
+        "innerLocal": "Địa chỉ cục bộ bên trong",
+        "innerRemote": "Địa chỉ từ xa bên trong",
+        "prefixes": "Tiền tố được định tuyến",
+        "wgPrivateKey": "Khóa riêng WireGuard (để trống để giữ)",
+        "wgPeerPublicKey": "Khóa công khai peer WireGuard",
+        "updateUrl": "URL cập nhật điểm cuối",
+        "updateSecret": "Bí mật cập nhật (để trống để giữ)",
+        "items": "Tiền tố",
+        "ban6": "Đơn vị chặn IPv6",
+        "ban4": "Đơn vị chặn IPv4",
+        "canonical6": "IPv6 chuẩn",
+        "canonical4": "IPv4 chuẩn",
+        "inbound": "ID đầu vào",
+        "pool": "Nhóm",
+        "lane": "Làn",
+        "portStart": "Cổng máy chủ đầu tiên",
+        "portEnd": "Cổng máy chủ cuối cùng",
+        "clientPortStart": "Cổng máy khách đầu tiên",
+        "clientPortEnd": "Cổng máy khách cuối cùng",
+        "addrs": "Địa chỉ",
+        "ports": "Cổng máy chủ",
+        "clientPorts": "Cổng máy khách",
+        "clients": "Máy khách",
+        "epochPeriod": "Chu kỳ epoch (giây)",
+        "pick": "Cách chọn đường",
+        "interval": "Khoảng (giây)",
+        "n": "Địa chỉ mỗi host",
+        "node": "ID nút",
+        "format": "Tường lửa",
+        "v6": "IPv6",
+        "wan": "Giao diện WAN",
+        "clientListen": "Cổng lắng nghe của máy khách",
+        "s4": "Đệm S4 của AWG",
+        "fetchUrl": "URL quy tắc trên máy chủ đăng ký (tùy chọn, cho cron)"
+      },
+      "tip": {
+        "type": "sit là 6in4 (giao thức 41), gre và ip6gre là GRE, wireguard cần khóa, none chỉ định tuyến một giao diện đã tồn tại.",
+        "remote": "IPv4 của nhà cung cấp (sit, gre), IPv6 của nó (ip6gre) hoặc host:port (wireguard).",
+        "prefixes": "Mỗi dòng một tiền tố, đúng như nhà cung cấp định tuyến cho bạn, ví dụ 2001:db8:1::/48.",
+        "updateUrl": "Được gọi khi IPv4 của máy này thay đổi. {ip} và {secret} được thay thế. Để trống nếu IPv4 tĩnh.",
+        "items": "Mỗi dòng một mục: tiền tố như 2001:db8:1::/48 hoặc 198.51.100.0/28, hoặc tunnel:ID cho mọi tiền tố của một đường hầm.",
+        "ban": "Kích thước một khối mà bên kiểm duyệt có thể chặn. Địa chỉ được chọn từ các khối khác nhau trước.",
+        "canonical": "Địa chỉ máy khách ghi vào cấu hình. Để trống nghĩa là địa chỉ đầu tiên của tiền tố đầu tiên.",
+        "lane": "hop: NAT kết nối, cho máy khách đăng ký. mirror: không trạng thái, cổng cho biết đường đi. canonical: phản hồi đến từ địa chỉ chuẩn. spray: phản hồi đến từ các địa chỉ ngẫu nhiên trong nhóm; không thể dùng chung đầu vào.",
+        "portRange": "Cổng máy chủ của làn này. Các làn của cùng một đầu vào không được chồng lấn.",
+        "clientPortRange": "Cổng nguồn của máy khách. Mỗi epoch dùng một nửa dải.",
+        "sizing": "0 nghĩa là suy ra từ nhóm, dải cổng và số máy khách.",
+        "epochPeriod": "0 giữ các bảng cho đến khi nhóm hoặc làn thay đổi. Một giá trị sẽ xoay bảng theo bộ hẹn giờ; máy khách và máy chủ suy ra cùng bảng.",
+        "pick": "packet: mỗi gói. interval: theo bộ hẹn giờ. session: mỗi phiên WireGuard. mirror: cổng nguồn chọn đường.",
+        "interval": "Giây, tối thiểu 5. Với hop có thể dùng dải như 20-40.",
+        "n": "Một mục host mở rộng thành bao nhiêu địa chỉ của họ chính.",
+        "node": "Đặt khi làn nằm trên nút khác; khi đó ID đầu vào là ID của chính nút.",
+        "wan": "Giao diện nhận phản hồi. Để trống là khớp mọi giao diện.",
+        "clientListen": "Cổng cục bộ cố định của máy khách WireGuard. Để trống hoặc 0 nếu ngẫu nhiên.",
+        "s4": "Giá trị S4 của cấu hình AWG 2.0; nó dịch vị trí đọc băm phiên."
+      },
+      "state": {
+        "up": "Hoạt động",
+        "waiting": "Đang chờ",
+        "error": "Lỗi",
+        "off": "Tắt"
+      },
+      "lane": {
+        "hop": "Hop (loại A)",
+        "mirror": "Mirror (loại B)",
+        "canonical": "Canonical (loại B)",
+        "spray": "Spray (loại B)"
+      },
+      "pick": {
+        "packet": "Mỗi gói",
+        "interval": "Theo khoảng",
+        "session": "Mỗi phiên",
+        "mirror": "Theo cổng nguồn"
+      },
+      "rotate": "Epoch mới",
+      "generate": "Tạo quy tắc"
     }
   },
   "tgbot": {

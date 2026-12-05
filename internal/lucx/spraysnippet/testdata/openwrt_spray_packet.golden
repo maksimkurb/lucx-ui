@@ -83,12 +83,14 @@ table inet lucx_spray {
         iifname "wan" ip6 saddr @pool meta l4proto udp notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
     }
 }
-### /etc/nftables.d/lucx-spray.sh
-#!/bin/sh
-nft -f /etc/lucx/spray.nft
 ### /etc/lucx/uci.sh
 #!/bin/sh
-# Accept untracked pool replies on the WAN zone.
+# Load the rules in their own table after fw4, and accept the untracked pool replies on the WAN zone.
+uci -q delete firewall.lucx_spray_inc
+uci set firewall.lucx_spray_inc=include
+uci set firewall.lucx_spray_inc.type='nftables'
+uci set firewall.lucx_spray_inc.path='/etc/lucx/spray.nft'
+uci set firewall.lucx_spray_inc.position='ruleset-post'
 uci -q delete firewall.lucx_spray
 uci set firewall.lucx_spray=rule
 uci set firewall.lucx_spray.name='lucx-spray-replies'
@@ -98,8 +100,9 @@ uci set firewall.lucx_spray.src_port='51820'
 uci set firewall.lucx_spray.target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall reload
-### /etc/crontabs/root.lucx
-*/10 * * * * wget -qO /etc/lucx/spray.nft 'https://example.com/sub/abc/spray.nft' && nft -f /etc/lucx/spray.nft
+( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * wget -qO /etc/lucx/spray.nft 'https://example.com/sub/abc/spray.nft' && nft -f /etc/lucx/spray.nft # lucx-spray" ) | crontab -
+/etc/init.d/cron enable
+/etc/init.d/cron restart
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

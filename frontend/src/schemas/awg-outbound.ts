@@ -70,6 +70,7 @@ export const AwgOutboundSchema = z.object({
   remark: z.string().default(''),
   enable: z.boolean().default(true),
   settings: z.string().default(''),
+  sprayProfileId: z.number().int().default(0),
   created_at: z.number(),
   updated_at: z.number(),
 });

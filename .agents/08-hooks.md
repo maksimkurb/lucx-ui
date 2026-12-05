@@ -250,6 +250,8 @@ Keep the directory. Origin will not have these.
 | `.agents/` `docs/progress.md` `docs/LICENSING.md` | fork docs |
 | `sponsors/` | panel sponsor list (Boosty supporters), fed to `panel/sponsor.go` |
 | `LICENSE-PolyForm-Noncommercial.txt` | LucX license |
+| Address pools / path spraying hooks | `internal/database/db.go` (AutoMigrate), `internal/database/model/model.go` (`Host.SprayProfileId`), `internal/web/controller/api.go` (`NewPoolController`), `internal/web/web.go` (cadence, `StopAll` of ip6tunnel/spraynft/sprayclient), `internal/sub/{controller,host_sub}.go` (requester family, pool expansion, `:subid/spray.nft`), `frontend/src/pages/hosts/HostFormModal.tsx` (profile select), `frontend/src/{routes/panelRoutes.tsx,api/queryKeys.ts,styles/page-shell.css}` (`/pools`) |
+| Address pools LucX files | `internal/lucx/{addrpool,ip6tunnel,spraynft,spraysnippet,sprayclient}/`, `internal/lucx/nodetype/spray.go`, `internal/web/service/{address_pool,ip6tunnel,spray_rules,spray_hello}.go`, `internal/web/controller/address_pool.go`, `internal/web/job/pool_job.go`, `internal/sub/{host_pool,spray_nft}.go`, `frontend/src/pages/pools/`, `frontend/src/api/pools.ts`, `docs/content/docs/en/pools/` |
 
 PolyForm vs GPL split: Rule 10 / `docs/LICENSING.md`.
 

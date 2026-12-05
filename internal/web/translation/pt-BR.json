@@ -138,7 +138,8 @@
     "themeLight": "Claro",
     "themeDark": "Escuro",
     "themeUltraDark": "Ultra escuro",
-    "themeSystem": "Sistema"
+    "themeSystem": "Sistema",
+    "pools": "Pools de endereços"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "Testar",
         "testOk": "Túnel OK",
         "deleteConfirm": "Excluir este outbound AWG?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Aplica as regras de caminho do perfil nesta máquina para o outbound; o endpoint deve ser o endereço canônico do pool."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "tags": "Tags",
         "nodeGuids": "Nós",
         "excludeFromSubTypes": "Excluir dos formatos",
-        "inheritAddress": "Herda endereço"
+        "inheritAddress": "Herda endereço",
+        "sprayProfile": "Perfil de pool de endereços"
       },
       "hints": {
         "address": "Deixe em branco para herdar o próprio endereço da entrada.",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "Ignorar a verificação do certificado TLS (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Um único valor de rota VLESS (0-65535) embutido no UUID, ex.: 443. Deixe em branco para nenhum.",
         "mihomoX25519": "Somente Mihomo: usa um handshake REALITY com X25519 simples, sem ML-KEM (support-x25519mlkem768: false). Para servidores com Xray-core anterior à 26.9.8, que não exigem ML-KEM.",
-        "remark": "Um rótulo simples para este host. Insira {{HOST}} no modelo de observação para incluí-lo nos nomes de configuração."
+        "remark": "Um rótulo simples para este host. Insira {{HOST}} no modelo de observação para incluí-lo nos nomes de configuração.",
+        "sprayProfile": "Expande este host nos endereços do pool com uma faixa hop. Deixe vazio para manter um único endereço."
       },
       "remarkVars": {
         "title": "Variáveis de Modelo",
@@ -3796,6 +3800,106 @@
           "deleted": "Binário AIVPN removido"
         }
       }
+    },
+    "pools": {
+      "title": "Pools de endereços e dispersão de caminhos",
+      "subtitle": "Dê aos clientes muitos endereços em vez de um, para que bloquear um endereço ou um caminho não derrube o serviço.",
+      "guide": "Clientes da classe A (celulares, apps) apenas baixam uma assinatura: recebem vários endereços do pool e saltam entre eles (lane hop). Clientes da classe B (roteadores, servidores com nftables) reescrevem os pacotes por conta própria: usam mirror, canonical ou spray e precisam das regras do roteador.",
+      "tabs": {
+        "tunnels": "Túneis",
+        "pools": "Pools",
+        "lanes": "Faixas de entrada",
+        "profiles": "Perfis",
+        "rules": "Regras do roteador"
+      },
+      "intro": {
+        "tunnels": "Um túnel IPv6 traz para esta máquina um prefixo roteado de qualquer provedor (6in4, GRE ou WireGuard). Os pools podem usar seus prefixos.",
+        "pools": "Um pool é um conjunto de prefixos nos quais este servidor responde, com um endereço canônico que os clientes colocam na configuração.",
+        "lanes": "Uma faixa faz uma entrada responder em todo o pool dentro de um intervalo de portas. Hop é para clientes de assinatura; mirror, canonical e spray são para clientes com regras próprias.",
+        "profiles": "Um perfil é a política do cliente: qual faixa, como escolher o caminho e quantos endereços entregar. Associe-o a um host ou a um outbound AWG.",
+        "rules": "Gere as regras de firewall de que um roteador ou servidor precisa para uma faixa. O roteador também pode buscá-las por cron no servidor de assinatura em <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Nome",
+        "type": "Tipo",
+        "remote": "Endpoint do provedor",
+        "local": "Endereço local",
+        "innerLocal": "Endereço local interno",
+        "innerRemote": "Endereço remoto interno",
+        "prefixes": "Prefixos roteados",
+        "wgPrivateKey": "Chave privada do WireGuard (vazio mantém)",
+        "wgPeerPublicKey": "Chave pública do par WireGuard",
+        "updateUrl": "URL de atualização do endpoint",
+        "updateSecret": "Segredo de atualização (vazio mantém)",
+        "items": "Prefixos",
+        "ban6": "Unidade de banimento IPv6",
+        "ban4": "Unidade de banimento IPv4",
+        "canonical6": "IPv6 canônico",
+        "canonical4": "IPv4 canônico",
+        "inbound": "ID da entrada",
+        "pool": "Pool",
+        "lane": "Faixa",
+        "portStart": "Primeira porta do servidor",
+        "portEnd": "Última porta do servidor",
+        "clientPortStart": "Primeira porta do cliente",
+        "clientPortEnd": "Última porta do cliente",
+        "addrs": "Endereços",
+        "ports": "Portas do servidor",
+        "clientPorts": "Portas do cliente",
+        "clients": "Clientes",
+        "epochPeriod": "Período da época (s)",
+        "pick": "Escolha do caminho",
+        "interval": "Intervalo (s)",
+        "n": "Endereços por host",
+        "node": "ID do nó",
+        "format": "Firewall",
+        "v6": "IPv6",
+        "wan": "Interface WAN",
+        "clientListen": "Porta de escuta do cliente",
+        "s4": "Preenchimento S4 do AWG",
+        "fetchUrl": "URL das regras no servidor de assinatura (opcional, para cron)"
+      },
+      "tip": {
+        "type": "sit é 6in4 (protocolo 41), gre e ip6gre são GRE, wireguard exige chaves, none apenas roteia uma interface que já existe.",
+        "remote": "IPv4 do provedor (sit, gre), seu IPv6 (ip6gre) ou host:porta (wireguard).",
+        "prefixes": "Um prefixo por linha, como o provedor roteou para você, por exemplo 2001:db8:1::/48.",
+        "updateUrl": "Solicitada quando o IPv4 desta máquina muda. {ip} e {secret} são substituídos. Deixe vazio com IPv4 estático.",
+        "items": "Um por linha: um prefixo como 2001:db8:1::/48 ou 198.51.100.0/28, ou tunnel:ID para todos os prefixos de um túnel.",
+        "ban": "O tamanho de um bloco que um censor pode banir. Os endereços são escolhidos primeiro de blocos diferentes.",
+        "canonical": "O endereço que os clientes colocam na configuração. Vazio significa o primeiro endereço do primeiro prefixo.",
+        "lane": "hop: NAT de conexão, para clientes de assinatura. mirror: sem estado, a porta indica o caminho. canonical: as respostas vêm do endereço canônico. spray: as respostas vêm de endereços aleatórios do pool; não pode dividir a entrada.",
+        "portRange": "Portas do servidor desta faixa. Faixas de uma mesma entrada não podem se sobrepor.",
+        "clientPortRange": "Portas de origem do cliente. Cada época usa uma metade do intervalo.",
+        "sizing": "0 significa derivado do pool, do intervalo de portas e do número de clientes.",
+        "epochPeriod": "0 mantém as tabelas até o pool ou a faixa mudar. Um valor gira as tabelas por temporizador; clientes e servidores derivam as mesmas.",
+        "pick": "packet: cada pacote. interval: por temporizador. session: por sessão WireGuard. mirror: a porta de origem escolhe o caminho.",
+        "interval": "Segundos, no mínimo 5. Para hop é aceito um intervalo como 20-40.",
+        "n": "Em quantos endereços da família principal uma entrada de host se expande.",
+        "node": "Definido quando a faixa está em outro nó; o ID da entrada é então o do próprio nó.",
+        "wan": "A interface em que as respostas chegam. Vazio aceita qualquer uma.",
+        "clientListen": "A porta local fixa do cliente WireGuard. Vazio ou 0 quando é aleatória.",
+        "s4": "O valor S4 da configuração AWG 2.0; ele desloca onde o hash da sessão é lido."
+      },
+      "state": {
+        "up": "Ativo",
+        "waiting": "Aguardando",
+        "error": "Erro",
+        "off": "Desligado"
+      },
+      "lane": {
+        "hop": "Hop (classe A)",
+        "mirror": "Mirror (classe B)",
+        "canonical": "Canonical (classe B)",
+        "spray": "Spray (classe B)"
+      },
+      "pick": {
+        "packet": "Por pacote",
+        "interval": "Por intervalo",
+        "session": "Por sessão",
+        "mirror": "Por porta de origem"
+      },
+      "rotate": "Nova época",
+      "generate": "Gerar regras"
     }
   },
   "tgbot": {

@@ -34,9 +34,13 @@ func addGlue(b *Bundle, p Params) {
 	case FormatOpenWrt:
 		b.Files = append(b.Files,
 			File{Path: "/etc/lucx/spray.nft", Content: b.Nft},
-			File{Path: "/etc/nftables.d/lucx-spray.sh", Content: "#!/bin/sh\nnft -f /etc/lucx/spray.nft\n", Exec: true},
 			File{Path: "/etc/lucx/uci.sh", Content: fmt.Sprintf(`#!/bin/sh
-# Accept untracked pool replies on the WAN zone.
+# Load the rules in their own table after fw4, and accept the untracked pool replies on the WAN zone.
+uci -q delete firewall.lucx_spray_inc
+uci set firewall.lucx_spray_inc=include
+uci set firewall.lucx_spray_inc.type='nftables'
+uci set firewall.lucx_spray_inc.path='/etc/lucx/spray.nft'
+uci set firewall.lucx_spray_inc.position='ruleset-post'
 uci -q delete firewall.lucx_spray
 uci set firewall.lucx_spray=rule
 uci set firewall.lucx_spray.name='lucx-spray-replies'
@@ -46,11 +50,8 @@ uci set firewall.lucx_spray.src_port='%d'
 uci set firewall.lucx_spray.target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall reload
-`, p.ServerPort), Exec: true},
+%s`, p.ServerPort, cronLines(p)), Exec: true},
 		)
-		if p.FetchURL != "" {
-			b.Files = append(b.Files, File{Path: "/etc/crontabs/root.lucx", Content: fmt.Sprintf("*/10 * * * * wget -qO /etc/lucx/spray.nft '%s' && nft -f /etc/lucx/spray.nft\n", p.FetchURL)})
-		}
 		if p.Pick == addrpool.PickInterval {
 			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
 				File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
@@ -157,4 +158,15 @@ func quoteAll(s []string) []string {
 		out[i] = "'" + v + "'"
 	}
 	return out
+}
+
+// cronLines makes a router refetch the rules from the subscription server, which tracks pool and epoch changes.
+func cronLines(p Params) string {
+	if p.FetchURL == "" {
+		return ""
+	}
+	return fmt.Sprintf(`( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * wget -qO /etc/lucx/spray.nft '%s' && nft -f /etc/lucx/spray.nft # lucx-spray" ) | crontab -
+/etc/init.d/cron enable
+/etc/init.d/cron restart
+`, p.FetchURL)
 }

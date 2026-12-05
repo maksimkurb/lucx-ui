@@ -92,3 +92,15 @@ func renderEntry(e sprayclient.Entry) (string, error) {
 	b, err := spraysnippet.Render(e.Params)
 	return b.Nft, err
 }
+
+func TestAwgOutboundRefusesAnUnknownSprayProfile(t *testing.T) {
+	poolTestDB(t)
+	o := &model.AwgOutbound{Tag: "awgo-x", Enable: true, SprayProfileId: 99}
+	if err := checkOutboundSprayProfile(o); err == nil {
+		t.Fatal("an unknown profile must be refused")
+	}
+	o.SprayProfileId = 0
+	if err := checkOutboundSprayProfile(o); err != nil {
+		t.Fatal(err)
+	}
+}

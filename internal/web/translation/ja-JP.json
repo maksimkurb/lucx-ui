@@ -138,7 +138,8 @@
     "themeLight": "ライト",
     "themeDark": "ダーク",
     "themeUltraDark": "ウルトラダーク",
-    "themeSystem": "システム"
+    "themeSystem": "システム",
+    "pools": "アドレスプール"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "テスト",
         "testOk": "トンネル正常",
         "deleteConfirm": "この AWG outbound を削除しますか？",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "このマシンでアウトバウンドにプロファイルの経路ルールを適用します。エンドポイントはプールの正規アドレスにしてください。"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "tags": "タグ",
         "nodeGuids": "ノード",
         "excludeFromSubTypes": "形式から除外",
-        "inheritAddress": "アドレス継承"
+        "inheritAddress": "アドレス継承",
+        "sprayProfile": "アドレスプールのプロファイル"
       },
       "hints": {
         "address": "空欄にするとインバウンド自身のアドレスを継承します。",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "TLS 証明書の検証をスキップします（allowInsecure / skip-cert-verify）。",
         "vlessRoute": "UUID に埋め込まれる単一の VLESS ルート値（0〜65535）。例: 443。なしの場合は空欄にします。",
         "mihomoX25519": "Mihomo のみ: ML-KEM を使わず通常の X25519 で REALITY ハンドシェイクを行います (support-x25519mlkem768: false)。ML-KEM を必要としない Xray-core 26.9.8 未満のサーバー向けです。",
-        "remark": "このホストのプレーンなラベル。設定名に含めるには、備考テンプレートに {{HOST}} を挿入します。"
+        "remark": "このホストのプレーンなラベル。設定名に含めるには、備考テンプレートに {{HOST}} を挿入します。",
+        "sprayProfile": "このホストを hop レーンでプールのアドレスに展開します。1つのアドレスのままにするには空欄にします。"
       },
       "remarkVars": {
         "title": "テンプレート変数",
@@ -3796,6 +3800,106 @@
           "deleted": "AIVPN バイナリを削除しました"
         }
       }
+    },
+    "pools": {
+      "title": "アドレスプールとパス分散",
+      "subtitle": "クライアントに1つではなく多数のアドレスを割り当て、1つのアドレスや経路がブロックされてもサービスが途切れないようにします。",
+      "guide": "クラスA（スマートフォン、アプリ）は購読を取得するだけです。プールの複数のアドレスを受け取り、その間を切り替えます（レーン hop）。クラスB（ルーター、nftables のサーバー）はパケットを自分で書き換え、mirror、canonical または spray を使い、ルーター用ルールが必要です。",
+      "tabs": {
+        "tunnels": "トンネル",
+        "pools": "プール",
+        "lanes": "受信レーン",
+        "profiles": "プロファイル",
+        "rules": "ルーター用ルール"
+      },
+      "intro": {
+        "tunnels": "IPv6 トンネルは、任意のブローカー（6in4、GRE、WireGuard）からルーティングされたプレフィックスをこのマシンに運びます。プールはそのプレフィックスを使えます。",
+        "pools": "プールは、このサーバーが応答するプレフィックスの集合で、クライアントが設定に書く正規アドレスを1つ持ちます。",
+        "lanes": "レーンは、受信を指定ポート範囲でプール全体に応答させます。hop は購読クライアント向け、mirror、canonical、spray は独自ルールを持つクライアント向けです。",
+        "profiles": "プロファイルはクライアントのポリシーです。どのレーンか、経路の選び方、配布するアドレス数を決めます。ホストまたは AWG アウトバウンドに紐付けます。",
+        "rules": "ルーターやサーバーがレーンに必要とするファイアウォールルールを生成します。ルーターは購読サーバーの <subscription path>/<subId>/spray.nft から cron で取得することもできます。"
+      },
+      "f": {
+        "name": "名前",
+        "type": "種類",
+        "remote": "ブローカーのエンドポイント",
+        "local": "ローカルアドレス",
+        "innerLocal": "内側のローカルアドレス",
+        "innerRemote": "内側のリモートアドレス",
+        "prefixes": "ルーティングされたプレフィックス",
+        "wgPrivateKey": "WireGuard 秘密鍵（空欄で維持）",
+        "wgPeerPublicKey": "WireGuard ピアの公開鍵",
+        "updateUrl": "エンドポイント更新 URL",
+        "updateSecret": "更新シークレット（空欄で維持）",
+        "items": "プレフィックス",
+        "ban6": "IPv6 の BAN 単位",
+        "ban4": "IPv4 の BAN 単位",
+        "canonical6": "正規 IPv6",
+        "canonical4": "正規 IPv4",
+        "inbound": "受信 ID",
+        "pool": "プール",
+        "lane": "レーン",
+        "portStart": "サーバーの先頭ポート",
+        "portEnd": "サーバーの末尾ポート",
+        "clientPortStart": "クライアントの先頭ポート",
+        "clientPortEnd": "クライアントの末尾ポート",
+        "addrs": "アドレス",
+        "ports": "サーバーポート",
+        "clientPorts": "クライアントポート",
+        "clients": "クライアント",
+        "epochPeriod": "エポック周期（秒）",
+        "pick": "経路の選択",
+        "interval": "間隔（秒）",
+        "n": "ホストあたりのアドレス数",
+        "node": "ノード ID",
+        "format": "ファイアウォール",
+        "v6": "IPv6",
+        "wan": "WAN インターフェース",
+        "clientListen": "クライアントの待受ポート",
+        "s4": "AWG の S4 パディング",
+        "fetchUrl": "購読サーバー上のルール URL（任意、cron 用）"
+      },
+      "tip": {
+        "type": "sit は 6in4（プロトコル 41）、gre と ip6gre は GRE、wireguard は鍵が必要、none は既存のインターフェースをルーティングするだけです。",
+        "remote": "ブローカーの IPv4（sit、gre）、その IPv6（ip6gre）、または host:port（wireguard）。",
+        "prefixes": "1行に1つ、ブローカーから割り当てられたとおりのプレフィックス。例: 2001:db8:1::/48。",
+        "updateUrl": "このマシンの IPv4 が変わると呼び出されます。{ip} と {secret} は置換されます。固定 IPv4 なら空欄にします。",
+        "items": "1行に1つ。2001:db8:1::/48 や 198.51.100.0/28 のようなプレフィックス、またはトンネルの全プレフィックスを表す tunnel:ID。",
+        "ban": "検閲側が BAN し得る1ブロックの大きさ。アドレスはまず異なるブロックから選ばれます。",
+        "canonical": "クライアントが設定に書くアドレス。空欄なら最初のプレフィックスの最初のアドレスです。",
+        "lane": "hop: 接続 NAT、購読クライアント向け。mirror: ステートレスで、ポートが経路を決めます。canonical: 応答は正規アドレスから返ります。spray: 応答はプールのランダムなアドレスから返り、受信を他と共有できません。",
+        "portRange": "このレーンのサーバーポート。同じ受信のレーンは重複できません。",
+        "clientPortRange": "クライアントの送信元ポート。各エポックは範囲の半分を使います。",
+        "sizing": "0 はプール、ポート範囲、クライアント数から導出します。",
+        "epochPeriod": "0 はプールかレーンが変わるまでテーブルを保持します。値を指定するとタイマーでテーブルを回し、クライアントとサーバーは同じものを導出します。",
+        "pick": "packet: 全パケット。interval: タイマー。session: WireGuard セッションごと。mirror: 送信元ポートが経路を選びます。",
+        "interval": "秒、5 以上。hop では 20-40 のような範囲も使えます。",
+        "n": "1つのホスト項目が展開される、主なファミリーのアドレス数。",
+        "node": "レーンが別のノードにある場合に設定します。その場合の受信 ID はノード自身のものです。",
+        "wan": "応答が届くインターフェース。空欄ならどれでも一致します。",
+        "clientListen": "WireGuard クライアントの固定ローカルポート。ランダムなら空欄または 0。",
+        "s4": "AWG 2.0 設定の S4 値。セッションハッシュを読む位置をずらします。"
+      },
+      "state": {
+        "up": "稼働中",
+        "waiting": "待機中",
+        "error": "エラー",
+        "off": "オフ"
+      },
+      "lane": {
+        "hop": "Hop（クラスA）",
+        "mirror": "Mirror（クラスB）",
+        "canonical": "Canonical（クラスB）",
+        "spray": "Spray（クラスB）"
+      },
+      "pick": {
+        "packet": "パケットごと",
+        "interval": "間隔ごと",
+        "session": "セッションごと",
+        "mirror": "送信元ポートごと"
+      },
+      "rotate": "新しいエポック",
+      "generate": "ルールを生成"
     }
   },
   "tgbot": {

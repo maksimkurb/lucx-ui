@@ -1,0 +1,60 @@
+---
+title: Pools, lanes and profiles
+description: Reference for the fields of address pools, inbound lanes and spray profiles.
+icon: ListTree
+---
+
+## Pools
+
+| Field | Meaning |
+| --- | --- |
+| Prefixes | One per line: a prefix such as `2001:db8:1::/48` or `198.51.100.0/28`, or `tunnel:<id>` for all prefixes of a tunnel. |
+| IPv6 / IPv4 ban unit | The block a censor may ban (`/64`, `/56`, `/48`; `/32`, `/24`). |
+| Canonical IPv6 / IPv4 | The address clients put in their config. Empty means `<prefix>::1` of the first IPv6 prefix and the first host of the first IPv4 prefix. |
+
+The canonical address is also assigned to the local interface, so the panel host
+accepts traffic to it.
+
+## Inbound lanes
+
+A lane binds a **local** inbound to a pool. To use a lane on another node,
+configure it on that node: the node publishes its pools and lanes, and the
+master builds subscriptions from them.
+
+| Field | Meaning |
+| --- | --- |
+| Lane | `hop`, `mirror`, `canonical` or `spray` ([what they are](/docs/pools)). |
+| First / last server port | The server ports of this lane. Lanes of one inbound must not overlap. |
+| First / last client port | Mirror and spray only: client source ports. Each epoch uses one half of the range, even epochs one half and odd epochs the other. |
+| Addresses, ports, client ports, clients | Sizing overrides; `0` derives them. |
+| Epoch period | Seconds; `0` keeps the tables until something changes. |
+
+The server side is a dedicated nftables table per inbound (`lucx_pool_<id>`).
+The panel only ever replaces or removes tables it created, and it checks the
+rules with `nft -c` before loading them. **New epoch** rotates immediately.
+
+## Profiles
+
+A profile is the client policy, attached to a host (class A) or an AWG
+outbound.
+
+| Field | Meaning |
+| --- | --- |
+| Lane, path choice | The pair is validated: `packet` is refused for `hop`, `mirror` goes with the mirror lane. |
+| Interval | Seconds, at least 5. `hop` accepts a range such as `20-40`. |
+| Addresses per host | How many addresses of the main family a host entry expands to (the other family gets up to two as a fallback). |
+| Pool, inbound, node | Which lane the profile points at. Set **node** when the lane lives on another node. |
+
+### On a host
+
+In the host form, pick an **Address pool profile** (hop profiles only). The
+subscription then lists several pool addresses for that host, IPv6 first or
+IPv4 first depending on the requester, each on a lane port. UDP transports also
+get a `udphop` final mask over the picked blocks. The Go subscription server and the web client
+build the same expansion, so the link list and the subscription agree.
+
+### On an AWG outbound
+
+An AWG outbound with a profile applies the client rules on the panel machine
+itself, and rotates the interval pick with a timer. The outbound endpoint must
+be the pool's canonical address.

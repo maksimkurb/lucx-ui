@@ -23,6 +23,12 @@ import {
   RocketOutlined,
 } from '@ant-design/icons';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+// LUCX-HOOK: spray profile select
+import { useQuery } from '@tanstack/react-query';
+
+import { keys } from '@/api/queryKeys';
+import { poolsApi } from '@/api/pools';
+// END LUCX-HOOK
 
 import type { HostRecord } from '@/api/queries/useHostsQuery';
 import { BulkAddHostSchema, type BulkAddHostValues } from '@/schemas/api/host';
@@ -97,7 +103,9 @@ function defaultsFor(host: HostRecord | null): FormShape {
     mihomoX25519: host?.mihomoX25519 ?? false,
     shuffleHost: host?.shuffleHost ?? false,
     randomCount: host?.randomCount ?? 1,
+    // LUCX-HOOK: spray profile select
     sprayProfileId: host?.sprayProfileId ?? 0,
+    // END LUCX-HOOK
   };
 }
 
@@ -111,6 +119,15 @@ export default function HostFormModal({
   onOpenChange,
 }: HostFormModalProps) {
   const { t } = useTranslation();
+  // LUCX-HOOK: spray profile select
+  const { data: profilesMsg } = useQuery({
+    queryKey: keys.pools('profiles'),
+    queryFn: () => poolsApi.profiles.list(),
+  });
+  const hopProfiles = (profilesMsg?.success ? (profilesMsg.obj ?? []) : []).filter(
+    (p) => p.lane === 'hop',
+  );
+  // END LUCX-HOOK
   const { isMobile } = useMediaQuery();
   const methods = useForm<FormShape>({ defaultValues: defaultsFor(host) });
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -655,6 +672,20 @@ export default function HostFormModal({
                     >
                       <Switch />
                     </FormField>
+                    {/* LUCX-HOOK: spray profile select */}
+                    <FormField
+                      name="sprayProfileId"
+                      label={t('pages.hosts.fields.sprayProfile')}
+                      tooltip={t('pages.hosts.hints.sprayProfile')}
+                    >
+                      <Select
+                        options={[
+                          { value: 0, label: t('none') },
+                          ...hopProfiles.map((p) => ({ value: p.id, label: p.name })),
+                        ]}
+                      />
+                    </FormField>
+                    {/* END LUCX-HOOK */}
                   </>
                 ),
               },

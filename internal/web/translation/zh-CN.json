@@ -138,7 +138,8 @@
     "themeLight": "浅色",
     "themeDark": "深色",
     "themeUltraDark": "极致深色",
-    "themeSystem": "跟随系统"
+    "themeSystem": "跟随系统",
+    "pools": "地址池"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "测试",
         "testOk": "隧道正常",
         "deleteConfirm": "确定删除此 AWG outbound？",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "在本机为该出站应用档案的路径规则；端点必须是地址池的规范地址。"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "tags": "标签",
         "nodeGuids": "节点",
         "excludeFromSubTypes": "从格式中排除",
-        "inheritAddress": "继承地址"
+        "inheritAddress": "继承地址",
+        "sprayProfile": "地址池配置档案"
       },
       "hints": {
         "address": "留空则继承入站自身的地址。",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "跳过 TLS 证书验证（allowInsecure / skip-cert-verify）。",
         "vlessRoute": "嵌入 UUID 的单个 VLESS 路由值（0-65535），例如 443。留空表示不路由。",
         "mihomoX25519": "仅 Mihomo：REALITY 握手只使用普通 X25519，不带 ML-KEM（support-x25519mlkem768: false）。适用于运行 Xray-core 26.9.8 以下、不要求 ML-KEM 的服务器。",
-        "remark": "此主机的纯文本标签。在备注模板中使用 {{HOST}} 可将其包含在配置名称中。"
+        "remark": "此主机的纯文本标签。在备注模板中使用 {{HOST}} 可将其包含在配置名称中。",
+        "sprayProfile": "用 hop 通道把此主机展开为池中的地址。留空则保持单个地址。"
       },
       "remarkVars": {
         "title": "模板变量",
@@ -3796,6 +3800,106 @@
           "deleted": "AIVPN 二进制已删除"
         }
       }
+    },
+    "pools": {
+      "title": "地址池与路径分散",
+      "subtitle": "给客户端多个地址而不是一个，这样封锁某个地址或某条路径不会中断服务。",
+      "guide": "A 类客户端（手机、应用）只拉取订阅：它们获得池中的多个地址并在其间跳转（lane hop）。B 类客户端（路由器、带 nftables 的服务器）自己改写数据包：使用 mirror、canonical 或 spray，并需要路由器规则。",
+      "tabs": {
+        "tunnels": "隧道",
+        "pools": "地址池",
+        "lanes": "入站通道",
+        "profiles": "配置档案",
+        "rules": "路由器规则"
+      },
+      "intro": {
+        "tunnels": "IPv6 隧道把任意提供商（6in4、GRE 或 WireGuard）路由的前缀带到本机。地址池可以使用它的前缀。",
+        "pools": "地址池是本服务器应答的一组前缀，带有一个客户端写入配置的规范地址。",
+        "lanes": "通道让入站在一个端口范围内应答整个地址池。hop 用于订阅客户端；mirror、canonical 和 spray 用于有自有规则的客户端。",
+        "profiles": "配置档案是客户端策略：用哪个通道、如何选路径、分发多少个地址。把它绑定到主机或 AWG 出站。",
+        "rules": "生成路由器或服务器为通道所需的防火墙规则。路由器也可以用 cron 从订阅服务器获取：<subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "名称",
+        "type": "类型",
+        "remote": "提供商端点",
+        "local": "本地地址",
+        "innerLocal": "内部本地地址",
+        "innerRemote": "内部远端地址",
+        "prefixes": "路由前缀",
+        "wgPrivateKey": "WireGuard 私钥（留空保持不变）",
+        "wgPeerPublicKey": "WireGuard 对端公钥",
+        "updateUrl": "端点更新 URL",
+        "updateSecret": "更新密钥（留空保持不变）",
+        "items": "前缀",
+        "ban6": "IPv6 封禁单位",
+        "ban4": "IPv4 封禁单位",
+        "canonical6": "规范 IPv6",
+        "canonical4": "规范 IPv4",
+        "inbound": "入站 ID",
+        "pool": "地址池",
+        "lane": "通道",
+        "portStart": "服务器起始端口",
+        "portEnd": "服务器结束端口",
+        "clientPortStart": "客户端起始端口",
+        "clientPortEnd": "客户端结束端口",
+        "addrs": "地址数",
+        "ports": "服务器端口数",
+        "clientPorts": "客户端端口数",
+        "clients": "客户端数",
+        "epochPeriod": "纪元周期（秒）",
+        "pick": "路径选择",
+        "interval": "间隔（秒）",
+        "n": "每主机地址数",
+        "node": "节点 ID",
+        "format": "防火墙",
+        "v6": "IPv6",
+        "wan": "WAN 接口",
+        "clientListen": "客户端监听端口",
+        "s4": "AWG S4 填充",
+        "fetchUrl": "订阅服务器上的规则 URL（可选，用于 cron）"
+      },
+      "tip": {
+        "type": "sit 是 6in4（协议 41），gre 和 ip6gre 是 GRE，wireguard 需要密钥，none 只路由已存在的接口。",
+        "remote": "提供商的 IPv4（sit、gre）、其 IPv6（ip6gre）或 host:port（wireguard）。",
+        "prefixes": "每行一个前缀，与提供商路由给你的一致，例如 2001:db8:1::/48。",
+        "updateUrl": "本机 IPv4 变化时请求。{ip} 和 {secret} 会被替换。静态 IPv4 请留空。",
+        "items": "每行一个：如 2001:db8:1::/48 或 198.51.100.0/28 的前缀，或 tunnel:ID 表示某隧道的全部前缀。",
+        "ban": "审查方可能封禁的一个块的大小。地址优先从不同的块中选取。",
+        "canonical": "客户端写入配置的地址。留空表示第一个前缀的第一个地址。",
+        "lane": "hop：连接 NAT，用于订阅客户端。mirror：无状态，端口决定路径。canonical：回复来自规范地址。spray：回复来自池中随机地址；不能与其他通道共用入站。",
+        "portRange": "此通道的服务器端口。同一入站的通道不能重叠。",
+        "clientPortRange": "客户端源端口。每个纪元使用范围的一半。",
+        "sizing": "0 表示由地址池、端口范围和客户端数量推导。",
+        "epochPeriod": "0 表示在地址池或通道变化前保持表不变。设置数值则按定时器轮换；客户端与服务器推导出相同的表。",
+        "pick": "packet：每个包。interval：按定时器。session：每个 WireGuard 会话。mirror：由源端口选路径。",
+        "interval": "秒，至少 5。hop 允许 20-40 这样的范围。",
+        "n": "一个主机条目展开为主要地址族的多少个地址。",
+        "node": "通道位于另一节点时设置；此时入站 ID 为该节点自己的 ID。",
+        "wan": "回复到达的接口。留空匹配任意接口。",
+        "clientListen": "WireGuard 客户端固定的本地端口。随机时留空或填 0。",
+        "s4": "AWG 2.0 配置中的 S4 值；它会移动会话哈希的读取位置。"
+      },
+      "state": {
+        "up": "运行中",
+        "waiting": "等待中",
+        "error": "错误",
+        "off": "关闭"
+      },
+      "lane": {
+        "hop": "Hop（A 类）",
+        "mirror": "Mirror（B 类）",
+        "canonical": "Canonical（B 类）",
+        "spray": "Spray（B 类）"
+      },
+      "pick": {
+        "packet": "按包",
+        "interval": "按间隔",
+        "session": "按会话",
+        "mirror": "按源端口"
+      },
+      "rotate": "新纪元",
+      "generate": "生成规则"
     }
   },
   "tgbot": {

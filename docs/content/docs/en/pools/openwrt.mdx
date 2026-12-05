@@ -1,0 +1,64 @@
+---
+title: OpenWrt step by step
+description: Apply the generated client rules on an OpenWrt router to spray a WireGuard or AmneziaWG link over an address pool.
+icon: Router
+---
+
+This guide sets up a class B client: an OpenWrt router whose WireGuard/AWG link
+goes to the panel through a `mirror`, `canonical` or `spray` lane.
+
+## Before you start
+
+- The panel has a **pool** and an enabled **lane** on the inbound that the
+  router connects to.
+- The router's WireGuard/AWG peer uses the pool's **canonical address** and the
+  inbound's port as its endpoint.
+- The router runs OpenWrt 22.03 or newer with firewall4 (`nft`).
+
+## 1. Generate the rules
+
+1. In the panel, open **Address pools**, tab **Router rules**.
+2. Choose the lane, format **OpenWrt (fw4)** and the path choice. `session`
+   (one path per WireGuard session) and `mirror` are good defaults for a site-to-site
+   link.
+3. Fill the optional fields:
+   - **WAN interface**: where replies arrive (for example `wan`).
+   - **Client listen port**: the fixed local port of the WireGuard client; leave it empty if it is random.
+   - **AWG S4 pad**: the `S4` of the AWG 2.0 config, needed for the `session` pick.
+   - **Rules URL on the subscription server**: the full URL
+     `https://<panel>/<sub path>/<subId>/spray.nft`, if you want the router to refetch rules.
+4. Press **Generate rules**. Copy or download each file.
+
+## 2. Copy the files to the router
+
+| File | Purpose |
+| --- | --- |
+| `/etc/lucx/spray.nft` | The nftables table (`lucx_spray`), separate from the fw4 table. |
+| `/etc/lucx/uci.sh` | Registers the table as an fw4 include (`ruleset-post`) and adds a firewall rule that accepts the untracked pool replies. Also sets a cron refetch when you gave a URL. |
+| `/etc/lucx/rotate.sh`, `/etc/init.d/lucx-spray` | Only for the `interval` pick: swaps the path on a timer. |
+
+Run `sh /etc/lucx/uci.sh`. For the interval pick, also run
+`/etc/init.d/lucx-spray enable && /etc/init.d/lucx-spray start`.
+
+`session` pick: if `nft` on the router refuses the session hash expression, use
+the generated `spray.fallback.nft` (interval pick) instead.
+
+## 3. Verify
+
+```sh
+nft list table inet lucx_spray        # the table is loaded
+nft list table inet lucx_spray | grep counter
+```
+
+Generate traffic over the link (`ping` through the tunnel). The counters on the
+rules grow, and `wg show` (or `awg show`) shows a recent handshake. On the panel,
+**Inbound lanes** shows the lane as up; a rule error from the server table is
+shown as an error badge.
+
+## iptables and plain nftables
+
+- **nftables host**: choose format `nftables`; load the file with
+  `nft -f spray.nft`. An interval pick comes with a systemd timer.
+- **iptables**: only lane `hop` and only a path per **connection**. iptables
+  cannot rewrite packets one by one or keep replies stateless, so `mirror`,
+  `canonical` and `spray` need nftables.

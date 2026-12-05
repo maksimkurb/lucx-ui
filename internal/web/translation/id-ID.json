@@ -138,7 +138,8 @@
     "themeLight": "Terang",
     "themeDark": "Gelap",
     "themeUltraDark": "Gelap Ultra",
-    "themeSystem": "Sistem"
+    "themeSystem": "Sistem",
+    "pools": "Pool alamat"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "Tes",
         "testOk": "Tunnel OK",
         "deleteConfirm": "Hapus AWG outbound ini?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Menerapkan aturan jalur profil di mesin ini untuk outbound; endpoint harus alamat kanonik pool."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "nodeGuids": "Node",
         "excludeFromSubTypes": "Kecualikan dari format",
         "verifyPeerCertByName": "Verifikasi sertifikat peer berdasarkan nama",
-        "inheritAddress": "Warisi alamat"
+        "inheritAddress": "Warisi alamat",
+        "sprayProfile": "Profil pool alamat"
       },
       "hints": {
         "address": "Biarkan kosong untuk mewarisi alamat inbound itu sendiri.",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "Lewati verifikasi sertifikat TLS (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Satu nilai rute VLESS (0-65535) yang disisipkan ke UUID, mis. 443. Biarkan kosong jika tidak ada.",
         "mihomoX25519": "Hanya Mihomo: gunakan handshake REALITY dengan X25519 biasa tanpa ML-KEM (support-x25519mlkem768: false). Untuk server dengan Xray-core lebih lama dari 26.9.8 yang tidak mewajibkan ML-KEM.",
-        "remark": "Label sederhana untuk host ini. Masukkan {{HOST}} di Templat Remark untuk menyertakannya dalam nama konfigurasi."
+        "remark": "Label sederhana untuk host ini. Masukkan {{HOST}} di Templat Remark untuk menyertakannya dalam nama konfigurasi.",
+        "sprayProfile": "Memperluas host ini ke alamat pool dengan lane hop. Kosongkan untuk tetap satu alamat."
       },
       "remarkVars": {
         "title": "Variabel Templat",
@@ -3796,6 +3800,106 @@
           "deleted": "Binari AIVPN dihapus"
         }
       }
+    },
+    "pools": {
+      "title": "Pool alamat dan penyebaran jalur",
+      "subtitle": "Beri klien banyak alamat, bukan satu, agar pemblokiran satu alamat atau satu jalur tidak memutus layanan.",
+      "guide": "Klien kelas A (ponsel, aplikasi) hanya mengambil langganan: mereka mendapat beberapa alamat pool dan berpindah di antaranya (lane hop). Klien kelas B (router, server dengan nftables) menulis ulang paket sendiri: mereka memakai mirror, canonical atau spray dan butuh aturan router.",
+      "tabs": {
+        "tunnels": "Tunnel",
+        "pools": "Pool",
+        "lanes": "Lane inbound",
+        "profiles": "Profil",
+        "rules": "Aturan router"
+      },
+      "intro": {
+        "tunnels": "Tunnel IPv6 membawa prefiks yang dirutekan dari broker mana pun (6in4, GRE atau WireGuard) ke mesin ini. Pool dapat memakai prefiksnya.",
+        "pools": "Pool adalah kumpulan prefiks tempat server ini menjawab, dengan satu alamat kanonik yang ditulis klien di konfigurasinya.",
+        "lanes": "Lane membuat sebuah inbound menjawab di seluruh pool pada rentang port. Hop untuk klien langganan; mirror, canonical dan spray untuk klien dengan aturan sendiri.",
+        "profiles": "Profil adalah kebijakan klien: lane mana, cara memilih jalur, dan berapa alamat yang diberikan. Kaitkan ke host atau AWG outbound.",
+        "rules": "Buat aturan firewall yang dibutuhkan router atau server untuk sebuah lane. Router juga dapat mengambilnya lewat cron dari server langganan di <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Nama",
+        "type": "Jenis",
+        "remote": "Endpoint broker",
+        "local": "Alamat lokal",
+        "innerLocal": "Alamat lokal internal",
+        "innerRemote": "Alamat jarak jauh internal",
+        "prefixes": "Prefiks yang dirutekan",
+        "wgPrivateKey": "Kunci privat WireGuard (kosong = tetap)",
+        "wgPeerPublicKey": "Kunci publik peer WireGuard",
+        "updateUrl": "URL pembaruan endpoint",
+        "updateSecret": "Rahasia pembaruan (kosong = tetap)",
+        "items": "Prefiks",
+        "ban6": "Unit ban IPv6",
+        "ban4": "Unit ban IPv4",
+        "canonical6": "IPv6 kanonik",
+        "canonical4": "IPv4 kanonik",
+        "inbound": "ID inbound",
+        "pool": "Pool",
+        "lane": "Lane",
+        "portStart": "Port server pertama",
+        "portEnd": "Port server terakhir",
+        "clientPortStart": "Port klien pertama",
+        "clientPortEnd": "Port klien terakhir",
+        "addrs": "Alamat",
+        "ports": "Port server",
+        "clientPorts": "Port klien",
+        "clients": "Klien",
+        "epochPeriod": "Periode epoch (dtk)",
+        "pick": "Pilihan jalur",
+        "interval": "Interval (dtk)",
+        "n": "Alamat per host",
+        "node": "ID node",
+        "format": "Firewall",
+        "v6": "IPv6",
+        "wan": "Antarmuka WAN",
+        "clientListen": "Port dengar klien",
+        "s4": "Padding S4 AWG",
+        "fetchUrl": "URL aturan di server langganan (opsional, untuk cron)"
+      },
+      "tip": {
+        "type": "sit adalah 6in4 (protokol 41), gre dan ip6gre adalah GRE, wireguard butuh kunci, none hanya merutekan antarmuka yang sudah ada.",
+        "remote": "IPv4 broker (sit, gre), IPv6-nya (ip6gre) atau host:port (wireguard).",
+        "prefixes": "Satu prefiks per baris, seperti yang dirutekan broker untuk Anda, misalnya 2001:db8:1::/48.",
+        "updateUrl": "Dipanggil saat IPv4 mesin ini berubah. {ip} dan {secret} diganti. Kosongkan untuk IPv4 statis.",
+        "items": "Satu per baris: prefiks seperti 2001:db8:1::/48 atau 198.51.100.0/28, atau tunnel:ID untuk semua prefiks sebuah tunnel.",
+        "ban": "Ukuran satu blok yang dapat diblokir sensor. Alamat dipilih lebih dulu dari blok yang berbeda.",
+        "canonical": "Alamat yang ditulis klien di konfigurasi. Kosong berarti alamat pertama dari prefiks pertama.",
+        "lane": "hop: NAT koneksi, untuk klien langganan. mirror: tanpa status, port menentukan jalur. canonical: balasan datang dari alamat kanonik. spray: balasan datang dari alamat pool acak; tidak dapat berbagi inbound.",
+        "portRange": "Port server lane ini. Lane pada satu inbound tidak boleh tumpang tindih.",
+        "clientPortRange": "Port sumber klien. Setiap epoch memakai separuh rentang.",
+        "sizing": "0 berarti diturunkan dari pool, rentang port, dan jumlah klien.",
+        "epochPeriod": "0 menyimpan tabel sampai pool atau lane berubah. Nilai memutar tabel dengan timer; klien dan server menurunkan tabel yang sama.",
+        "pick": "packet: setiap paket. interval: dengan timer. session: per sesi WireGuard. mirror: port sumber memilih jalur.",
+        "interval": "Detik, minimal 5. Untuk hop boleh rentang seperti 20-40.",
+        "n": "Berapa alamat keluarga utama yang diperluas dari satu entri host.",
+        "node": "Diisi bila lane ada di node lain; ID inbound lalu adalah milik node itu.",
+        "wan": "Antarmuka tempat balasan tiba. Kosong cocok dengan antarmuka apa pun.",
+        "clientListen": "Port lokal tetap klien WireGuard. Kosong atau 0 bila acak.",
+        "s4": "Nilai S4 dari konfigurasi AWG 2.0; menggeser tempat hash sesi dibaca."
+      },
+      "state": {
+        "up": "Aktif",
+        "waiting": "Menunggu",
+        "error": "Galat",
+        "off": "Mati"
+      },
+      "lane": {
+        "hop": "Hop (kelas A)",
+        "mirror": "Mirror (kelas B)",
+        "canonical": "Canonical (kelas B)",
+        "spray": "Spray (kelas B)"
+      },
+      "pick": {
+        "packet": "Per paket",
+        "interval": "Per interval",
+        "session": "Per sesi",
+        "mirror": "Per port sumber"
+      },
+      "rotate": "Epoch baru",
+      "generate": "Buat aturan"
     }
   },
   "tgbot": {
