@@ -172,9 +172,12 @@ func SprayClientEntries(now int64) []sprayclient.Entry {
 	}
 	var entries []sprayclient.Entry
 	for _, o := range outs {
-		if e, err := awgSprayEntry(o, now); err == nil {
-			entries = append(entries, e)
+		e, err := awgSprayEntry(o, now)
+		if err != nil {
+			logger.Warningf("spray: awg outbound %d: %v", o.Id, err)
+			continue
 		}
+		entries = append(entries, e)
 	}
 	return entries
 }
@@ -201,6 +204,9 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 		return sprayclient.Entry{}, fmt.Errorf("endpoint %q: %w", st.Endpoint, err)
 	}
 	port, _ := strconv.Atoi(portStr)
+	if rl.Port != 0 && port != rl.Port {
+		return sprayclient.Entry{}, fmt.Errorf("endpoint port %d is not the port %d of the lane inbound", port, rl.Port)
+	}
 	v6 := rl.Spec.Canonical6.IsValid()
 	if a, err := netip.ParseAddr(host); err == nil {
 		v6 = a.Is6()

@@ -86,6 +86,9 @@ func TestAwgOutboundAppliesTheNodesLane(t *testing.T) {
 	if _, err := awgSprayEntry(mk("[2001:db8:9::77]:10001"), 0); err == nil {
 		t.Fatal("an endpoint that is not the pool's canonical address must be refused")
 	}
+	if _, err := awgSprayEntry(mk("[2001:db8:9::1]:12345"), 0); err == nil || !strings.Contains(err.Error(), "lane inbound") {
+		t.Fatalf("an endpoint port other than the inbound's must be refused, got %v", err)
+	}
 	database.GetDB().Create(mk("[2001:db8:9::1]:10001"))
 	if got := SprayClientEntries(0); len(got) != 1 || got[0].Key != "awgo-3" {
 		t.Fatalf("one entry per outbound with a profile: %+v", got)

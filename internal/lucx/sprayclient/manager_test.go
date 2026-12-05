@@ -21,11 +21,24 @@ type fakeNft struct {
 	loads []string
 	cmds  []string
 	fail  bool
+	// tables is what "list tables" reports; noJhash makes loads of text with jhash fail.
+	tables  []string
+	noJhash bool
 }
 
 func (f *fakeNft) run(stdin string, args ...string) (string, error) {
 	if f.fail {
 		return "boom", errors.New("exit 1")
+	}
+	if len(args) == 2 && args[0] == "list" {
+		var b strings.Builder
+		for _, n := range f.tables {
+			b.WriteString("table inet " + n + "\n")
+		}
+		return b.String(), nil
+	}
+	if f.noJhash && len(args) > 0 && args[0] == "-f" && strings.Contains(stdin, "jhash") {
+		return "Error: jhash expression is not supported", errors.New("exit 1")
 	}
 	if len(args) > 0 && args[0] == "-f" {
 		f.loads = append(f.loads, stdin)
@@ -111,5 +124,31 @@ func TestInvalidParamsAreReportedNotLoaded(t *testing.T) {
 	m.Reconcile([]Entry{e})
 	if len(f.loads) != 0 || m.Errors()["awgo-3"] == "" {
 		t.Fatal("invalid params must not reach nft")
+	}
+}
+
+func TestReconcileSweepsOrphanTablesOfThisPackageOnly(t *testing.T) {
+	f := &fakeNft{tables: []string{"lucx_spray_awgo_9", "lucx_spray", "lucx_pool_3", "filter"}}
+	m := newManager(f.run, time.Now)
+	m.Reconcile(nil)
+	if len(f.cmds) != 1 || f.cmds[0] != "delete table inet lucx_spray_awgo_9" {
+		t.Fatalf("only the orphan with our prefix goes: %v", f.cmds)
+	}
+}
+
+func TestSessionPickFallsBackWhenTheKernelHasNoJhash(t *testing.T) {
+	f := &fakeNft{noJhash: true}
+	m := newManager(f.run, time.Now)
+	m.Reconcile([]Entry{entry(addrpool.PickSession)})
+	if len(m.Errors()) != 0 || len(f.loads) != 1 || strings.Contains(f.loads[0], "jhash") {
+		t.Fatalf("want the fallback loaded, errors %v loads %d", m.Errors(), len(f.loads))
+	}
+}
+
+func TestSessionEntryRendersJhashAndAFallback(t *testing.T) {
+	m := newManager((&fakeNft{}).run, time.Now)
+	main, fb, err := m.render(entry(addrpool.PickSession), time.Unix(0, 0))
+	if err != nil || !strings.Contains(main, "jhash") || fb == "" || strings.Contains(fb, "jhash") {
+		t.Fatalf("main has jhash %v, fallback %q, err %v", strings.Contains(main, "jhash"), fb, err)
 	}
 }

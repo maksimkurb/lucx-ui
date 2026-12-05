@@ -82,7 +82,7 @@ func tableName(key string) string {
 	return TablePrefix + b.String()
 }
 
-func (m *Manager) render(e Entry, now time.Time) (string, error) {
+func (m *Manager) render(e Entry, now time.Time) (string, string, error) {
 	p := e.Params
 	p.Format = spraysnippet.FormatNft
 	p.Table = tableName(e.Key)
@@ -91,9 +91,9 @@ func (m *Manager) render(e Entry, now time.Time) (string, error) {
 	}
 	b, err := spraysnippet.Render(p)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return b.Nft, nil
+	return b.Nft, b.Fallback, nil
 }
 
 // Reconcile makes the loaded tables match entries: changed ones are replaced atomically, removed ones deleted.
@@ -109,10 +109,31 @@ func (m *Manager) Reconcile(entries []Entry) {
 			m.drop(k)
 		}
 	}
+	m.sweep(next)
 	m.entries = next
 	now := m.now()
 	for _, e := range entries {
 		m.apply(e, now)
+	}
+}
+
+// sweep removes tables of this package that no entry wants, such as the ones a crashed panel left behind.
+func (m *Manager) sweep(want map[string]Entry) {
+	out, err := m.run("", "list", "tables")
+	if err != nil {
+		return
+	}
+	keep := map[string]bool{}
+	for k := range want {
+		keep[tableName(k)] = true
+	}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 3 && f[0] == "table" && f[1] == "inet" && strings.HasPrefix(f[2], TablePrefix) && !keep[f[2]] {
+			if o, err := m.run("", "delete", "table", "inet", f[2]); err != nil {
+				logger.Warningf("spray client: delete %s: %v %s", f[2], err, strings.TrimSpace(o))
+			}
+		}
 	}
 }
 
@@ -125,17 +146,27 @@ func (m *Manager) drop(key string) {
 }
 
 func (m *Manager) apply(e Entry, now time.Time) {
-	text, err := m.render(e, now)
+	text, fallback, err := m.render(e, now)
 	if err != nil {
 		m.errs[e.Key] = err.Error()
 		return
 	}
-	if m.applied[e.Key] == text {
+	if m.applied[e.Key] == text || (fallback != "" && m.applied[e.Key] == fallback) {
 		return
 	}
 	if out, err := m.run(text, "-f", "-"); err != nil {
-		m.errs[e.Key] = fmt.Sprintf("%v: %s", err, strings.TrimSpace(out))
-		logger.Warningf("spray client: apply %s: %s", e.Key, m.errs[e.Key])
+		if fallback == "" || !strings.Contains(out, "jhash") {
+			m.errs[e.Key] = fmt.Sprintf("%v: %s", err, strings.TrimSpace(out))
+			logger.Warningf("spray client: apply %s: %s", e.Key, m.errs[e.Key])
+			return
+		}
+		// The kernel has no jhash on the transport header: load the variant that picks by address only.
+		if out, err := m.run(fallback, "-f", "-"); err != nil {
+			m.errs[e.Key] = fmt.Sprintf("%v: %s", err, strings.TrimSpace(out))
+			return
+		}
+		delete(m.errs, e.Key)
+		m.applied[e.Key] = fallback
 		return
 	}
 	delete(m.errs, e.Key)

@@ -10,16 +10,22 @@ package ip6tunnel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/config"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv6"
@@ -30,17 +36,49 @@ import (
 var ProbeTarget = netip.MustParseAddr("2606:4700:4700::1111")
 
 type linuxBackend struct {
-	mu     sync.Mutex
-	fps    map[int]string
-	cfgs   map[int]Config
-	lo     map[netip.Addr]bool
-	mkLink func(c Config) (netlink.Link, error)
+	mu   sync.Mutex
+	fps  map[int]string
+	cfgs map[int]Config
+	lo   map[netip.Addr]bool
+	// statePath remembers the addresses this process put on lo, so a restart removes only those.
+	statePath string
+	mkLink    func(c Config) (netlink.Link, error)
 }
 
 func newBackend() backend {
 	b := &linuxBackend{fps: map[int]string{}, cfgs: map[int]Config{}, lo: map[netip.Addr]bool{}}
 	b.mkLink = createLink
+	b.statePath = filepath.Join(config.GetDBFolderPath(), "ip6tunnel-lo.json")
+	b.loadLo()
 	return b
+}
+
+func (b *linuxBackend) loadLo() {
+	raw, err := os.ReadFile(b.statePath)
+	if err != nil {
+		return
+	}
+	var list []string
+	if json.Unmarshal(raw, &list) != nil {
+		return
+	}
+	for _, s := range list {
+		if a, err := netip.ParseAddr(s); err == nil {
+			b.lo[a] = true
+		}
+	}
+}
+
+func (b *linuxBackend) saveLo() {
+	list := make([]string, 0, len(b.lo))
+	for a := range b.lo {
+		list = append(list, a.String())
+	}
+	sort.Strings(list)
+	raw, _ := json.Marshal(list)
+	if err := os.WriteFile(b.statePath, raw, 0o600); err != nil {
+		logger.Warningf("ip6tunnel: remember lo addresses: %v", err)
+	}
 }
 
 func ipOf(s string) net.IP {
@@ -170,10 +208,20 @@ func (b *linuxBackend) ensureAddrs(link netlink.Link, c Config) error {
 	for _, a := range c.Canonicals {
 		want = append(want, netip.PrefixFrom(a, a.BitLen()))
 	}
+	keep := map[netip.Addr]bool{}
 	for _, p := range want {
+		keep[p.Addr()] = true
 		addr := &netlink.Addr{IPNet: &net.IPNet{IP: net.IP(p.Addr().AsSlice()), Mask: net.CIDRMask(p.Bits(), p.Addr().BitLen())}, Flags: unix.IFA_F_NODAD}
 		if err := netlink.AddrReplace(link, addr); err != nil {
 			return fmt.Errorf("address %s: %w", p, err)
+		}
+	}
+	// The link belongs to the panel: a canonical address of an earlier config must not stay on it.
+	have, _ := netlink.AddrList(link, netlink.FAMILY_V6)
+	for _, a := range have {
+		ip, ok := netip.AddrFromSlice(a.IP)
+		if ok && ip.IsGlobalUnicast() && !keep[ip] {
+			_ = netlink.AddrDel(link, &a)
 		}
 	}
 	return nil
@@ -310,8 +358,13 @@ func (b *linuxBackend) ensureLocal(addrs []netip.Addr) error {
 	want := map[netip.Addr]bool{}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	existing, _ := netlink.AddrList(lo, netlink.FAMILY_ALL)
 	for _, a := range addrs {
 		want[a] = true
+		if !b.lo[a] && hasAddr(existing, a) {
+			// Put there by the administrator: use it, but never remove it.
+			continue
+		}
 		addr := &netlink.Addr{IPNet: &net.IPNet{IP: net.IP(a.AsSlice()), Mask: net.CIDRMask(a.BitLen(), a.BitLen())}, Flags: unix.IFA_F_NODAD}
 		if err := netlink.AddrReplace(lo, addr); err != nil {
 			return fmt.Errorf("address %s on lo: %w", a, err)
@@ -324,7 +377,17 @@ func (b *linuxBackend) ensureLocal(addrs []netip.Addr) error {
 			delete(b.lo, a)
 		}
 	}
+	b.saveLo()
 	return nil
+}
+
+func hasAddr(list []netlink.Addr, a netip.Addr) bool {
+	for _, x := range list {
+		if ip, ok := netip.AddrFromSlice(x.IP); ok && ip.Unmap() == a {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *linuxBackend) probe(c Config) ProbeResult {

@@ -68,22 +68,3 @@ func TestAddressPoolMigrationKeepsLegacyRows(t *testing.T) {
 		}
 	}
 }
-
-func TestInboundLaneIsUniquePerInboundAndLane(t *testing.T) {
-	if err := InitDB(filepath.Join(t.TempDir(), "x-ui.db")); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = CloseDB() })
-	first := &model.InboundLane{InboundId: 5, Lane: "hop", PoolId: 1, PortStart: 40000, PortEnd: 40100}
-	if err := db.Create(first).Error; err != nil {
-		t.Fatal(err)
-	}
-	dup := &model.InboundLane{InboundId: 5, Lane: "hop", PoolId: 1, PortStart: 41000, PortEnd: 41100}
-	if err := db.Create(dup).Error; err == nil {
-		t.Fatal("a second hop lane on the same inbound must be rejected")
-	}
-	other := &model.InboundLane{InboundId: 5, Lane: "mirror", PoolId: 1, PortStart: 42000, PortEnd: 42100}
-	if err := db.Create(other).Error; err != nil {
-		t.Fatalf("a different lane on the same inbound must be allowed: %v", err)
-	}
-}

@@ -198,16 +198,19 @@ func TestInboundLanePortRules(t *testing.T) {
 	if _, err := ls.Add(mk(1, "hop", 40000, 40999)); err != nil {
 		t.Fatal(err)
 	}
-	for name, l := range map[string]*model.InboundLane{
-		"other inbound overlaps":     mk(2, "hop", 40500, 41500),
-		"same inbound overlaps":      mk(1, "spray", 40999, 41100),
-		"reversed range":             mk(3, "hop", 50000, 49000),
-		"mirror without clients":     {InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 42000, PortEnd: 42999, Enable: true},
-		"mirror range overlaps lane": {InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 20500, PortEnd: 20900, Enable: true, ClientPortStart: 20000, ClientPortEnd: 29999},
-		"unknown pool":               {InboundId: 5, Lane: "hop", PoolId: 999, PortStart: 43000, PortEnd: 43010, Enable: true},
+	for name, c := range map[string]struct {
+		lane *model.InboundLane
+		want string
+	}{
+		"other inbound overlaps":     {mk(2, "hop", 40500, 41500), "overlap lane hop of inbound 1"},
+		"same inbound overlaps":      {mk(1, "spray", 40999, 41100), "cannot share inbound 1 with lane hop"},
+		"reversed range":             {mk(3, "hop", 50000, 49000), "is invalid"},
+		"mirror without clients":     {&model.InboundLane{InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 42000, PortEnd: 42999, Enable: true}, "client source-port range of at least 2"},
+		"mirror range overlaps lane": {&model.InboundLane{InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 20500, PortEnd: 20900, Enable: true, ClientPortStart: 20000, ClientPortEnd: 29999}, "overlaps the server port range"},
+		"unknown pool":               {&model.InboundLane{InboundId: 5, Lane: "hop", PoolId: 999, PortStart: 43000, PortEnd: 43010, Enable: true}, "pool 999"},
 	} {
-		if _, err := ls.Add(l); err == nil {
-			t.Errorf("%s: expected an error", name)
+		if _, err := ls.Add(c.lane); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want an error containing %q, got %v", name, c.want, err)
 		}
 	}
 	if _, err := ls.Add(mk(2, "mirror", 41000, 41999)); err != nil {
@@ -413,5 +416,20 @@ func TestCanonicalRefusesAGatewayOrAUsedAddress(t *testing.T) {
 	}
 	if _, err := ps.Add(&model.AddressPool{Name: "ok", Items: []model.PoolItem{{Source: "static", Prefix: "198.51.100.0/29"}}, Canonical4: "198.51.100.3"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestInboundLaneIsUniquePerInboundAndLane(t *testing.T) {
+	poolTestDB(t)
+	db := database.GetDB()
+	if err := db.Create(&model.InboundLane{InboundId: 5, Lane: "hop", PoolId: 1, PortStart: 40000, PortEnd: 40100}).Error; err != nil {
+		t.Fatal(err)
+	}
+	err := db.Create(&model.InboundLane{InboundId: 5, Lane: "hop", PoolId: 1, PortStart: 41000, PortEnd: 41100}).Error
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "unique") {
+		t.Fatalf("a second hop lane on the same inbound must hit the unique index, got %v", err)
+	}
+	if err := db.Create(&model.InboundLane{InboundId: 5, Lane: "mirror", PoolId: 1, PortStart: 42000, PortEnd: 42100}).Error; err != nil {
+		t.Fatalf("a different lane on the same inbound must be allowed: %v", err)
 	}
 }

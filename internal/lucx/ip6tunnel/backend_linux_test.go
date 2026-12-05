@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/vishvananda/netlink"
@@ -56,6 +57,8 @@ func TestBackendNetnsChild(t *testing.T) {
 	lo, _ := netlink.LinkByName("lo")
 	_ = netlink.LinkSetUp(lo)
 	b := newBackend().(*linuxBackend)
+	b.statePath = filepath.Join(os.TempDir(), "lucx-lo-test.json")
+	_ = os.Remove(b.statePath)
 	b.mkLink = func(c Config) (netlink.Link, error) {
 		v := &netlink.Veth{LinkAttrs: netlink.LinkAttrs{Name: IfName(c.ID)}, PeerName: "peer7"}
 		if err := netlink.LinkAdd(v); err != nil {
@@ -127,7 +130,11 @@ func TestBackendNetnsChild(t *testing.T) {
 		t.Fatal("a foreign rule was removed")
 	}
 
-	if err := b.ensureLocal([]netip.Addr{netip.MustParseAddr("2001:db8:9::1")}); err != nil {
+	manual := &netlink.Addr{IPNet: &net.IPNet{IP: net.ParseIP("2001:db8:9::77"), Mask: net.CIDRMask(128, 128)}}
+	if err := netlink.AddrAdd(lo, manual); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ensureLocal([]netip.Addr{netip.MustParseAddr("2001:db8:9::1"), netip.MustParseAddr("2001:db8:9::77")}); err != nil {
 		t.Fatal(err)
 	}
 	loAddrs, _ := netlink.AddrList(lo, netlink.FAMILY_V6)
@@ -138,11 +145,20 @@ func TestBackendNetnsChild(t *testing.T) {
 	if !hasLo {
 		t.Fatal("canonical not added on lo")
 	}
-	_ = b.ensureLocal(nil)
+	// A restart keeps knowing what it added, and an address added by hand stays.
+	b2 := newBackend().(*linuxBackend)
+	b2.statePath = b.statePath
+	b2.loadLo()
+	_ = b2.ensureLocal(nil)
 	loAddrs, _ = netlink.AddrList(lo, netlink.FAMILY_V6)
+	manualLeft := false
 	for _, a := range loAddrs {
 		if a.IP.String() == "2001:db8:9::1" {
 			t.Fatal("canonical not removed from lo")
 		}
+		manualLeft = manualLeft || a.IP.String() == "2001:db8:9::77"
+	}
+	if !manualLeft {
+		t.Fatal("an address added by hand was removed")
 	}
 }

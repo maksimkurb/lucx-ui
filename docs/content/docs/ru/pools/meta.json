@@ -1,0 +1,5 @@
+{
+  "title": "Пулы адресов",
+  "icon": "Shuffle",
+  "pages": ["index", "tunnels", "lanes", "openwrt", "troubleshooting"]
+}
