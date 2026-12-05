@@ -3866,7 +3866,7 @@
         "updateUrl": "本機 IPv4 變更時請求。{ip} 和 {secret} 會被取代。靜態 IPv4 請留空。",
         "items": "每行一個：如 2001:db8:1::/48 或 198.51.100.0/28 的前綴，或 tunnel:ID 表示某通道的全部前綴。",
         "ban": "審查方可能封鎖的一個區塊的大小。位址優先從不同的區塊中選取。",
-        "canonical": "用戶端寫入設定的位址。留空表示第一個前綴的第一個位址。",
+        "canonical": "用戶端寫入設定的位址。靜態前綴必填;隧道位址池預設使用前綴的第一個位址。不能是 next hop 或已被占用的位址。",
         "lane": "hop：連線 NAT，用於訂閱用戶端。mirror：無狀態，連接埠決定路徑。canonical：回覆來自正規位址。spray：回覆來自池中隨機位址；不能與其他通道共用入站。",
         "portRange": "此通道的伺服器連接埠。同一入站的通道不能重疊。",
         "clientPortRange": "用戶端來源連接埠。每個紀元使用範圍的一半。",
@@ -3877,8 +3877,10 @@
         "n": "一個主機項目展開為主要位址族的多少個位址。",
         "node": "通道位於另一節點時設定；此時入站 ID 為該節點自己的 ID。",
         "wan": "回覆到達的介面。留空則符合任何介面。",
-        "clientListen": "WireGuard 用戶端固定的本機連接埠。隨機時留空或填 0。",
-        "s4": "AWG 2.0 設定中的 S4 值；它會移動工作階段雜湊的讀取位置。"
+        "clientListen": "WireGuard 用戶端的固定本機連接埠。mirror 與 spray 會改寫來源連接埠,因此必填。",
+        "s4": "AWG 2.0 設定中的 S4 值；它會移動工作階段雜湊的讀取位置。",
+        "conntrack": "最多 {{n}} 筆 conntrack 記錄。",
+        "conntrackMax": "最多 {{n}} 筆 conntrack 記錄;此主機上限為 {{max}}。"
       },
       "state": {
         "up": "執行中",
@@ -3899,7 +3901,15 @@
         "mirror": "依來源連接埠"
       },
       "rotate": "新紀元",
-      "generate": "產生規則"
+      "generate": "產生規則",
+      "routerRules": "路由器規則",
+      "routerRulesFor": "{{name}} 的路由器規則",
+      "col": {
+        "packets": "封包",
+        "bytes": "流量",
+        "epochNow": "目前紀元",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

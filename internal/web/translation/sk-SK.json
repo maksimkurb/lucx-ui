@@ -3866,7 +3866,7 @@
         "updateUrl": "Žiada sa pri zmene IPv4 tohto stroja. {ip} a {secret} sa nahradia. Pre statickú IPv4 nechajte prázdne.",
         "items": "Po jednom na riadok: prefix ako 2001:db8:1::/48 alebo 198.51.100.0/28, alebo tunnel:ID pre všetky prefixy tunela.",
         "ban": "Veľkosť bloku, ktorý môže cenzor zablokovať. Adresy sa najprv vyberajú z rôznych blokov.",
-        "canonical": "Adresa, ktorú klienti zapíšu do konfigurácie. Prázdne znamená prvú adresu prvého prefixu.",
+        "canonical": "Adresa, ktorú klienti zapíšu do konfigurácie. Povinná pre statické prefixy; pool z tunela predvolene použije prvú adresu prefixu. Nesmie byť next hop ani používaná adresa.",
         "lane": "hop: NAT spojení, pre klientov odberu. mirror: bez stavu, cestu určuje port. canonical: odpovede idú z kanonickej adresy. spray: odpovede idú z náhodných adries poolu; nemožno zdieľať príchodzie s inými pruhmi.",
         "portRange": "Porty servera tohto pruhu. Pruhy jedného príchodzieho sa nesmú prekrývať.",
         "clientPortRange": "Zdrojové porty klienta. Každá epocha používa jednu polovicu rozsahu.",
@@ -3877,8 +3877,10 @@
         "n": "Na koľko adries hlavnej rodiny sa rozvinie jeden záznam hostiteľa.",
         "node": "Nastavuje sa, keď pruh žije na inom uzle; ID príchodzieho je potom vlastné ID uzla.",
         "wan": "Rozhranie, na ktoré prichádzajú odpovede. Prázdne vyhovuje každému.",
-        "clientListen": "Pevný lokálny port klienta WireGuard. Prázdne alebo 0, ak je náhodný.",
-        "s4": "Hodnota S4 z konfigurácie AWG 2.0; posúva miesto, odkiaľ sa číta hash relácie."
+        "clientListen": "Pevný lokálny port klienta WireGuard. Povinný pre mirror a spray, ktoré prepisujú zdrojový port.",
+        "s4": "Hodnota S4 z konfigurácie AWG 2.0; posúva miesto, odkiaľ sa číta hash relácie.",
+        "conntrack": "Najviac {{n}} záznamov conntrack.",
+        "conntrackMax": "Najviac {{n}} záznamov conntrack; tento hostiteľ povoľuje {{max}}."
       },
       "state": {
         "up": "Beží",
@@ -3899,7 +3901,15 @@
         "mirror": "Podľa zdrojového portu"
       },
       "rotate": "Nová epocha",
-      "generate": "Generovať pravidlá"
+      "generate": "Generovať pravidlá",
+      "routerRules": "Pravidlá pre router",
+      "routerRulesFor": "Pravidlá routera pre {{name}}",
+      "col": {
+        "packets": "Pakety",
+        "bytes": "Prenos",
+        "epochNow": "Aktuálna epocha",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

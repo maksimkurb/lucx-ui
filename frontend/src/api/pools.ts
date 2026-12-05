@@ -57,6 +57,7 @@ export interface SprayRulesRequest {
   clientListen: number;
   s4: number;
   fetchUrl: string;
+  subId?: string;
 }
 
 export interface SprayRulesBundle {
@@ -64,6 +65,16 @@ export interface SprayRulesBundle {
   fallback: string;
   files: { path: string; content: string; exec: boolean }[];
   notes: string[];
+}
+
+export interface LaneStat {
+  state: 'up' | 'error' | 'off';
+  error?: string;
+  packets: number;
+  bytes: number;
+  epoch: number;
+  conntrackEstimate?: number;
+  conntrackMax?: number;
 }
 
 export interface HostPlanRow {
@@ -88,6 +99,8 @@ export const poolsApi = {
   profiles: resource<SprayProfile>('/panel/api/spray-profiles', SprayProfileSchema),
   tunnelStatus: (): Promise<Msg<Record<string, TunnelStatus>>> =>
     HttpUtil.get('/panel/api/ip6tunnels/status', undefined, { silent: true }),
+  laneStats: (): Promise<Msg<Record<string, LaneStat>>> =>
+    HttpUtil.get('/panel/api/inbound-lanes/stats', undefined, { silent: true }),
   laneErrors: (): Promise<Msg<Record<string, string>>> =>
     HttpUtil.get('/panel/api/inbound-lanes/status', undefined, {
       silent: true,

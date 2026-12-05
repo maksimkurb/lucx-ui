@@ -9,6 +9,7 @@ package spraynft
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -154,6 +155,54 @@ func (m *Manager) LastErrors() map[int]string {
 		out[id] = e
 	}
 	return out
+}
+
+// Counter is what the rules of one lane have matched since the table was loaded.
+type Counter struct {
+	Packets uint64 `json:"packets"`
+	Bytes   uint64 `json:"bytes"`
+}
+
+// Counters sums the rule counters of the inbound's table per lane name. A missing table gives no entries.
+func (m *Manager) Counters(inboundId int) map[string]Counter {
+	m.mu.Lock()
+	out, err := m.run("", "-j", "list", "table", "inet", TableName(inboundId))
+	m.mu.Unlock()
+	res := map[string]Counter{}
+	if err != nil {
+		return res
+	}
+	var doc struct {
+		Nftables []struct {
+			Rule *struct {
+				Comment string `json:"comment"`
+				Expr    []struct {
+					Counter *Counter `json:"counter"`
+				} `json:"expr"`
+			} `json:"rule"`
+		} `json:"nftables"`
+	}
+	if json.Unmarshal([]byte(out), &doc) != nil {
+		return res
+	}
+	for _, it := range doc.Nftables {
+		if it.Rule == nil {
+			continue
+		}
+		f := strings.Fields(it.Rule.Comment)
+		if len(f) < 2 || f[0] != "lucx" {
+			continue
+		}
+		for _, e := range it.Rule.Expr {
+			if e.Counter != nil {
+				c := res[f[1]]
+				c.Packets += e.Counter.Packets
+				c.Bytes += e.Counter.Bytes
+				res[f[1]] = c
+			}
+		}
+	}
+	return res
 }
 
 // StopAll removes every owned table.

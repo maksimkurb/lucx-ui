@@ -36,7 +36,7 @@ function download(name: string, text: string) {
 }
 
 // RulesTab renders the client firewall rules of one lane, with copy and download per file.
-export default function RulesTab() {
+export default function RulesTab({ subId }: { subId?: string }) {
   const { t } = useTranslation();
   const p = (k: string) => t(`pages.pools.${k}`);
   const [msg, holder] = message.useMessage();
@@ -48,6 +48,8 @@ export default function RulesTab() {
     queryFn: () => poolsApi.lanes.list(),
   });
   const lanes = (data?.success ? (data.obj ?? []) : []).filter((l) => l.lane !== 'hop');
+  // With a subscription the server picks the lane of its inbounds and builds the fetch URL itself.
+  const bySub = Boolean(subId);
 
   const generate = async (v: SprayRulesRequest) => {
     const res = await poolsApi.rules({
@@ -56,7 +58,8 @@ export default function RulesTab() {
       clientListen: Number(v.clientListen ?? 0),
       s4: Number(v.s4 ?? 0),
       wanDev: v.wanDev ?? '',
-      fetchUrl: v.fetchUrl ?? '',
+      fetchUrl: bySub ? '' : (v.fetchUrl ?? ''),
+      subId: subId ?? '',
     });
     if (!res.success || !res.obj) {
       void msg.error(res.msg);
@@ -94,8 +97,9 @@ export default function RulesTab() {
         }}
         onFinish={(v) => void generate(v)}
       >
-        <Form.Item name="laneId" label={p('f.lane')} rules={[{ required: true }]}>
+        <Form.Item name="laneId" label={p('f.lane')} rules={[{ required: !bySub }]}>
           <Select
+            allowClear={bySub}
             options={lanes.map((l) => ({
               value: l.id,
               label: `#${l.inboundId} ${l.lane}`,
@@ -129,9 +133,11 @@ export default function RulesTab() {
         <Form.Item name="s4" label={p('f.s4')} tooltip={p('tip.s4')}>
           <InputNumber min={0} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="fetchUrl" label={p('f.fetchUrl')}>
-          <Input placeholder="https://panel.example.com/sub/<subId>/spray.nft" />
-        </Form.Item>
+        {!bySub && (
+          <Form.Item name="fetchUrl" label={p('f.fetchUrl')}>
+            <Input placeholder="https://panel.example.com/sub/<subId>/spray.nft" />
+          </Form.Item>
+        )}
         <Button type="primary" htmlType="submit">
           {p('generate')}
         </Button>

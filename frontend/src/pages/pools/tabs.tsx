@@ -6,9 +6,10 @@
 
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Tag, message } from 'antd';
+import { Button, Tag, Tooltip, message } from 'antd';
 
 import { keys } from '@/api/queryKeys';
+import { SizeFormatter } from '@/utils';
 import { poolsApi } from '@/api/pools';
 import type { AddressPool, InboundLane, Ipv6Tunnel, SprayProfile } from '@/generated/types';
 
@@ -239,11 +240,11 @@ export function LanesTab() {
   const laneOptions = useLaneOptions();
   const [msg, holder] = message.useMessage();
   const { data } = useQuery({
-    queryKey: keys.pools('lane-errors'),
-    queryFn: () => poolsApi.laneErrors(),
+    queryKey: keys.pools('lane-stats'),
+    queryFn: () => poolsApi.laneStats(),
     refetchInterval: 10000,
   });
-  const errors = data?.success ? (data.obj ?? {}) : {};
+  const stats = data?.success ? (data.obj ?? {}) : {};
   const clientRange = (v: Values) => v.lane === 'mirror' || v.lane === 'spray';
   const fields: FieldDef[] = [
     {
@@ -348,18 +349,65 @@ export function LanesTab() {
           },
           { title: 'Epoch', dataIndex: 'epoch' },
           {
+            title: p('col.epochNow'),
+            key: 'epochNow',
+            render: (_: unknown, r: InboundLane) => stats[String(r.id)]?.epoch ?? '',
+          },
+          {
             title: t('status'),
             key: 'state',
+            render: (_: unknown, r: InboundLane) => {
+              const st = stats[String(r.id)];
+              if (st?.state === 'error')
+                return (
+                  <Tag color="red" title={st.error}>
+                    {p('state.error')}
+                  </Tag>
+                );
+              return (
+                <Tag color={st?.state === 'up' ? 'green' : undefined}>
+                  {st?.state === 'up' ? p('state.up') : p('state.off')}
+                </Tag>
+              );
+            },
+          },
+          {
+            title: p('col.packets'),
+            key: 'packets',
+            render: (_: unknown, r: InboundLane) => stats[String(r.id)]?.packets ?? 0,
+          },
+          {
+            title: p('col.bytes'),
+            key: 'bytes',
             render: (_: unknown, r: InboundLane) =>
-              errors[String(r.inboundId)] ? (
-                <Tag color="red" title={errors[String(r.inboundId)]}>
-                  {p('state.error')}
-                </Tag>
-              ) : (
-                <Tag color={r.enable ? 'green' : undefined}>
-                  {r.enable ? p('state.up') : p('state.off')}
-                </Tag>
-              ),
+              SizeFormatter.sizeFormat(stats[String(r.id)]?.bytes ?? 0),
+          },
+          {
+            title: p('col.conntrack'),
+            key: 'conntrack',
+            render: (_: unknown, r: InboundLane) => {
+              const st = stats[String(r.id)];
+              if (!st?.conntrackEstimate) return '';
+              const tip = st.conntrackMax
+                ? t('pages.pools.tip.conntrackMax', {
+                    n: st.conntrackEstimate,
+                    max: st.conntrackMax,
+                  })
+                : t('pages.pools.tip.conntrack', { n: st.conntrackEstimate });
+              return (
+                <Tooltip title={tip}>
+                  <Tag
+                    color={
+                      st.conntrackMax && st.conntrackEstimate > st.conntrackMax / 2
+                        ? 'orange'
+                        : undefined
+                    }
+                  >
+                    {`~${st.conntrackEstimate}`}
+                  </Tag>
+                </Tooltip>
+              );
+            },
           },
         ]}
         rowActions={(r, reload) => (

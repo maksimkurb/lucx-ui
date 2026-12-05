@@ -7,6 +7,7 @@
 package service
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -64,5 +65,29 @@ func TestSprayRulesForSubId(t *testing.T) {
 	}
 	if _, err := s.ForSubId("sub1", id+99, SprayRulesRequest{Format: "nft", V6: true}); err == nil {
 		t.Fatal("a lane of another inbound must not be served")
+	}
+}
+
+func TestSprayRulesBuildsTheFetchURLFromTheSubscription(t *testing.T) {
+	id := sprayRulesFixture(t)
+	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{
+		SubId: "sub1", Format: "nft", V6: true, Pick: "packet", IntervalSec: 30, WanDev: "wan", ClientListen: 51821, S4: 2, Host: "panel.example.com",
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refresh string
+	for _, f := range b.Files {
+		if strings.HasSuffix(f.Path, "refresh.sh") {
+			refresh = f.Content
+		}
+	}
+	for _, want := range []string{"/sub1/spray.nft?", "format=nft", "lane=" + strconv.Itoa(id), "listen=51821", "wan=wan", "s4=2", "pick=packet"} {
+		if !strings.Contains(refresh, want) {
+			t.Fatalf("fetch URL misses %q in\n%s", want, refresh)
+		}
+	}
+	if _, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "nope", Format: "nft", V6: true}, 0); err == nil {
+		t.Fatal("an unknown subscription must be refused")
 	}
 }

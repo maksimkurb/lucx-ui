@@ -15,6 +15,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 )
 
 func staticPool(t *testing.T, name string) *model.AddressPool {
@@ -181,5 +182,30 @@ func TestHostPlansListHopLanesOfLocalInbounds(t *testing.T) {
 	}
 	if len(plans[0].Prefixes) != 1 || plans[0].Prefixes[0] != "2001:db8:9::/48" || plans[0].Canonical6 != "2001:db8:9::1" {
 		t.Fatalf("pool not resolved: %+v", plans[0])
+	}
+}
+
+func TestLaneStatsShowStateCountersAndConntrackEstimate(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool := staticPool(t, "st")
+	l, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999, Clients: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	counters := func(int) map[string]spraynft.Counter {
+		return map[string]spraynft.Counter{"hop": {Packets: 12, Bytes: 3400}}
+	}
+	st, err := (&InboundLaneService{}).Stats(nil, counters, time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := st[l.Id]
+	if got.State != "up" || got.Packets != 12 || got.Bytes != 3400 || got.Epoch < 1 || got.ConntrackEstimate != 200 {
+		t.Fatalf("stat: %+v", got)
+	}
+	st, _ = (&InboundLaneService{}).Stats(map[int]string{1: "boom"}, counters, time.Now().Unix())
+	if st[l.Id].State != "error" || st[l.Id].Error != "boom" {
+		t.Fatalf("error not shown: %+v", st[l.Id])
 	}
 }

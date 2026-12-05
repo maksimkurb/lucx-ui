@@ -48,6 +48,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	l.POST("/del/:id", p.laneDel)
 	l.POST("/rotate/:id", p.laneRotate)
 	l.GET("/status", p.laneStatus)
+	l.GET("/stats", p.laneStats)
 	s := api.Group("/spray-profiles")
 	s.GET("/list", p.profileList)
 	s.GET("/host-plans", p.profileHostPlans)
@@ -193,6 +194,12 @@ func (p *PoolController) laneStatus(c *gin.Context) {
 	jsonObj(c, spraynft.GetManager().LastErrors(), nil)
 }
 
+func (p *PoolController) laneStats(c *gin.Context) {
+	m := spraynft.GetManager()
+	out, err := p.lanes.Stats(m.LastErrors(), m.Counters, time.Now().Unix())
+	jsonObj(c, out, err)
+}
+
 func (p *PoolController) profileList(c *gin.Context) {
 	rows, err := p.profiles.List()
 	jsonObj(c, rows, err)
@@ -225,6 +232,7 @@ func (p *PoolController) profileDel(c *gin.Context) {
 
 func (p *PoolController) sprayRules(c *gin.Context) {
 	if v, ok := bodyOf[service.SprayRulesRequest](c); ok {
+		v.Host = c.Request.Host
 		out, err := p.rules.Build(*v, time.Now().Unix())
 		jsonObj(c, out, err)
 	}

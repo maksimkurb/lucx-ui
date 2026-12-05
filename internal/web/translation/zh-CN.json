@@ -3866,7 +3866,7 @@
         "updateUrl": "本机 IPv4 变化时请求。{ip} 和 {secret} 会被替换。静态 IPv4 请留空。",
         "items": "每行一个：如 2001:db8:1::/48 或 198.51.100.0/28 的前缀，或 tunnel:ID 表示某隧道的全部前缀。",
         "ban": "审查方可能封禁的一个块的大小。地址优先从不同的块中选取。",
-        "canonical": "客户端写入配置的地址。留空表示第一个前缀的第一个地址。",
+        "canonical": "客户端写入配置的地址。静态前缀必填;隧道地址池默认使用前缀的第一个地址。不能是 next hop 或已被占用的地址。",
         "lane": "hop：连接 NAT，用于订阅客户端。mirror：无状态，端口决定路径。canonical：回复来自规范地址。spray：回复来自池中随机地址；不能与其他通道共用入站。",
         "portRange": "此通道的服务器端口。同一入站的通道不能重叠。",
         "clientPortRange": "客户端源端口。每个纪元使用范围的一半。",
@@ -3877,8 +3877,10 @@
         "n": "一个主机条目展开为主要地址族的多少个地址。",
         "node": "通道位于另一节点时设置；此时入站 ID 为该节点自己的 ID。",
         "wan": "回复到达的接口。留空匹配任意接口。",
-        "clientListen": "WireGuard 客户端固定的本地端口。随机时留空或填 0。",
-        "s4": "AWG 2.0 配置中的 S4 值；它会移动会话哈希的读取位置。"
+        "clientListen": "WireGuard 客户端的固定本地端口。mirror 和 spray 会改写源端口,因此必填。",
+        "s4": "AWG 2.0 配置中的 S4 值；它会移动会话哈希的读取位置。",
+        "conntrack": "最多 {{n}} 条 conntrack 记录。",
+        "conntrackMax": "最多 {{n}} 条 conntrack 记录;此主机上限为 {{max}}。"
       },
       "state": {
         "up": "运行中",
@@ -3899,7 +3901,15 @@
         "mirror": "按源端口"
       },
       "rotate": "新纪元",
-      "generate": "生成规则"
+      "generate": "生成规则",
+      "routerRules": "路由器规则",
+      "routerRulesFor": "{{name}} 的路由器规则",
+      "col": {
+        "packets": "数据包",
+        "bytes": "流量",
+        "epochNow": "当前纪元",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

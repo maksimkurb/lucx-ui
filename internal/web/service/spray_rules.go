@@ -8,6 +8,9 @@ package service
 
 import (
 	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
@@ -27,6 +30,10 @@ type SprayRulesRequest struct {
 	ClientListen int    `json:"clientListen" form:"clientListen" example:"51821"`
 	S4           int    `json:"s4" form:"s4" example:"0"`
 	FetchURL     string `json:"fetchUrl" form:"fetchUrl" example:""`
+	// SubId makes the server build the fetch URL of the subscription from the other fields.
+	SubId string `json:"subId" form:"subId" example:""`
+	// Host is the host the panel was reached on; it is only a fallback for the subscription base URL.
+	Host string `json:"-" form:"-"`
 }
 
 // SprayRulesService renders client rule bundles from the stored lanes.
@@ -34,6 +41,11 @@ type SprayRulesService struct{}
 
 // Build renders the bundle for req at time now (unix seconds).
 func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippet.Bundle, error) {
+	if req.SubId != "" {
+		if err := s.checkSubLane(&req); err != nil {
+			return spraysnippet.Bundle{}, err
+		}
+	}
 	var l model.InboundLane
 	if err := database.GetDB().First(&l, req.LaneId).Error; err != nil {
 		return spraysnippet.Bundle{}, fmt.Errorf("lane %d does not exist", req.LaneId)
@@ -53,6 +65,9 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 	if req.IntervalSec == 0 {
 		req.IntervalSec = 30
 	}
+	if req.SubId != "" && req.FetchURL == "" {
+		req.FetchURL = s.fetchURL(req)
+	}
 	return spraysnippet.Render(spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
 		Spec: spec, Cfg: laneConfig(&l), Plan: lanePlan(&l, spec),
@@ -69,14 +84,23 @@ func defaultPick(l addrpool.Lane) addrpool.Mode {
 	return addrpool.PickPacket
 }
 
-// ForSubId finds the first enabled class B lane (optionally laneId) on the inbounds of the client with subId.
-func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesRequest) (spraysnippet.Bundle, error) {
+// subInbounds lists the inbounds of the enabled, unexpired clients that share subId.
+func subInbounds(subId string) ([]int, error) {
 	var ids []int
 	err := database.GetDB().Table("client_inbounds").
 		Joins("JOIN clients ON clients.id = client_inbounds.client_id").
 		Where("clients.sub_id = ? AND clients.sub_id <> '' AND clients.enable = ? AND (clients.expiry_time <= 0 OR clients.expiry_time > ?)", subId, true, time.Now().UnixMilli()).Pluck("client_inbounds.inbound_id", &ids).Error
 	if err != nil || len(ids) == 0 {
-		return spraysnippet.Bundle{}, fmt.Errorf("subscription not found")
+		return nil, fmt.Errorf("subscription not found")
+	}
+	return ids, nil
+}
+
+// subLanes lists the enabled class B lanes on the inbounds of subId, narrowed to laneId when set.
+func subLanes(subId string, laneId int) ([]*model.InboundLane, error) {
+	ids, err := subInbounds(subId)
+	if err != nil {
+		return nil, err
 	}
 	var lanes []*model.InboundLane
 	q := database.GetDB().Where("enable = ? AND inbound_id IN ? AND lane <> ?", true, ids, string(addrpool.LaneHop)).Order("id")
@@ -84,7 +108,61 @@ func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesReq
 		q = q.Where("id = ?", laneId)
 	}
 	if err := q.Find(&lanes).Error; err != nil || len(lanes) == 0 {
-		return spraysnippet.Bundle{}, fmt.Errorf("no router rules for this subscription")
+		return nil, fmt.Errorf("no router rules for this subscription")
+	}
+	return lanes, nil
+}
+
+// checkSubLane picks the lane of the subscription when none is named and refuses a lane it does not own.
+func (s *SprayRulesService) checkSubLane(req *SprayRulesRequest) error {
+	lanes, err := subLanes(req.SubId, req.LaneId)
+	if err != nil {
+		return err
+	}
+	req.LaneId = lanes[0].Id
+	return nil
+}
+
+// fetchURL is the address a router refetches its rules from: the subscription of subId with every parameter.
+func (s *SprayRulesService) fetchURL(req SprayRulesRequest) string {
+	ss := &SettingService{}
+	base, _ := ss.GetSubURI()
+	if base == "" {
+		path, _ := ss.GetSubPath()
+		base = ss.BuildSubURIBase(req.Host) + path
+	}
+	if !strings.HasSuffix(base, "/") {
+		base += "/"
+	}
+	v := url.Values{}
+	v.Set("format", req.Format)
+	if !req.V6 {
+		v.Set("v6", "0")
+	}
+	v.Set("lane", strconv.Itoa(req.LaneId))
+	if req.Pick != "" {
+		v.Set("pick", req.Pick)
+	}
+	if req.IntervalSec > 0 {
+		v.Set("interval", strconv.Itoa(req.IntervalSec))
+	}
+	if req.WanDev != "" {
+		v.Set("wan", req.WanDev)
+	}
+	if req.ClientListen > 0 {
+		v.Set("listen", strconv.Itoa(req.ClientListen))
+	}
+	if req.S4 > 0 {
+		v.Set("s4", strconv.Itoa(req.S4))
+	}
+	return base + url.PathEscape(req.SubId) + "/spray.nft?" + v.Encode()
+}
+
+// ForSubId finds the first enabled class B lane (optionally laneId) on the inbounds of the client with subId.
+func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesRequest) (spraysnippet.Bundle, error) {
+	lanes, err := subLanes(subId, laneId)
+	if err != nil {
+		return spraysnippet.Bundle{}, err
 	}
 	req.LaneId = lanes[0].Id
 	return s.Build(req, time.Now().Unix())

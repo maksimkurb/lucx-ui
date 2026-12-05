@@ -93,4 +93,23 @@ describe('address pool UI', () => {
     expect(body.laneId).toBe(9);
     expect(body.format).toBe('openwrt');
   });
+
+  it('sends the subscription id and no hand-typed URL for a client', async () => {
+    const post = mockApi({
+      '/panel/api/inbound-lanes/list': [{ id: 9, inboundId: 3, lane: 'spray', poolId: 4 }],
+    });
+    post.mockResolvedValue({
+      success: true,
+      obj: { nft: 'table inet lucx_spray {}', fallback: '', files: [], notes: [] },
+    } as never);
+    renderWithProviders(<RulesTab subId="abc123" />);
+    expect(
+      screen.queryByText('Rules URL on the subscription server (optional, for cron)'),
+    ).toBeNull();
+    fireEvent.click(screen.getByText('Generate rules'));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    const [, body] = post.mock.calls[0] as [string, { subId: string; fetchUrl: string }];
+    expect(body.subId).toBe('abc123');
+    expect(body.fetchUrl).toBe('');
+  });
 });

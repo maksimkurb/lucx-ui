@@ -33,6 +33,12 @@ _openapi:
         that loaded cleanly is absent. The panel reconciles every 10 seconds, so
         a fixed config clears its entry on the next tick. LucX-UI only.
       url: '#error-text-of-the-last-nftables-apply-keyed-by-inbound-id-an-inbound-that-loaded-cleanly-is-absent-the-panel-reconciles-every-10-seconds-so-a-fixed-config-clears-its-entry-on-the-next-tick-lucx-ui-only'
+    - depth: 2
+      title: 'Status of every lane keyed by lane id: state (up, error, off), the apply
+        error, packets and bytes matched by its nftables rules, the epoch in
+        force, and for hop lanes the conntrack estimate with the host limit when
+        known. LucX-UI only.'
+      url: '#status-of-every-lane-keyed-by-lane-id-state-up-error-off-the-apply-error-packets-and-bytes-matched-by-its-nftables-rules-the-epoch-in-force-and-for-hop-lanes-the-conntrack-estimate-with-the-host-limit-when-known-lucx-ui-only'
   structuredData:
     headings:
       - content: List lanes, optionally only those of one inbound. LucX-UI only.
@@ -52,6 +58,11 @@ _openapi:
           that loaded cleanly is absent. The panel reconciles every 10 seconds,
           so a fixed config clears its entry on the next tick. LucX-UI only.
         id: error-text-of-the-last-nftables-apply-keyed-by-inbound-id-an-inbound-that-loaded-cleanly-is-absent-the-panel-reconciles-every-10-seconds-so-a-fixed-config-clears-its-entry-on-the-next-tick-lucx-ui-only
+      - content: 'Status of every lane keyed by lane id: state (up, error, off), the
+          apply error, packets and bytes matched by its nftables rules, the
+          epoch in force, and for hop lanes the conntrack estimate with the host
+          limit when known. LucX-UI only.'
+        id: status-of-every-lane-keyed-by-lane-id-state-up-error-off-the-apply-error-packets-and-bytes-matched-by-its-nftables-rules-the-epoch-in-force-and-for-hop-lanes-the-conntrack-estimate-with-the-host-limit-when-known-lucx-ui-only
     contents: []
 ---
 
@@ -62,7 +73,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/status","method":"get"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/status","method":"get"},{"path":"/panel/api/inbound-lanes/stats","method":"get"}]} showTitle />
     </>
   );
 }

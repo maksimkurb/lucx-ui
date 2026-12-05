@@ -3866,7 +3866,7 @@
         "updateUrl": "Bu makinenin IPv4'ü değiştiğinde istenir. {ip} ve {secret} yerine konur. Sabit IPv4 için boş bırakın.",
         "items": "Satır başına bir tane: 2001:db8:1::/48 veya 198.51.100.0/28 gibi bir önek ya da bir tünelin tüm önekleri için tunnel:ID.",
         "ban": "Bir sansürcünün yasaklayabileceği bir bloğun boyutu. Adresler önce farklı bloklardan seçilir.",
-        "canonical": "İstemcilerin yapılandırmaya yazdığı adres. Boşsa ilk önekin ilk adresi.",
+        "canonical": "İstemcilerin yapılandırmalarına yazdığı adres. Statik önekler için zorunludur; tünel havuzu varsayılan olarak önekin ilk adresini kullanır. Bir next hop ya da kullanımdaki bir adres olamaz.",
         "lane": "hop: bağlantı NAT'ı, abonelik istemcileri için. mirror: durumsuz, yolu port belirler. canonical: yanıtlar kanonik adresten gelir. spray: yanıtlar rastgele havuz adreslerinden gelir; gelen bağlantıyı paylaşamaz.",
         "portRange": "Bu şeridin sunucu portları. Aynı gelen bağlantının şeritleri çakışmamalıdır.",
         "clientPortRange": "İstemci kaynak portları. Her dönem aralığın bir yarısını kullanır.",
@@ -3877,8 +3877,10 @@
         "n": "Bir ana bilgisayar girdisinin ana ailenin kaç adresine genişlediği.",
         "node": "Şerit başka bir düğümdeyse ayarlanır; gelen ID o zaman düğümün kendi ID'sidir.",
         "wan": "Yanıtların geldiği arayüz. Boşsa herhangi bir arayüz.",
-        "clientListen": "WireGuard istemcisinin sabit yerel portu. Rastgeleyse boş veya 0.",
-        "s4": "AWG 2.0 yapılandırmasındaki S4 değeri; oturum özetinin okunduğu yeri kaydırır."
+        "clientListen": "WireGuard istemcisinin sabit yerel portu. Kaynak portunu yeniden yazan mirror ve spray için zorunludur.",
+        "s4": "AWG 2.0 yapılandırmasındaki S4 değeri; oturum özetinin okunduğu yeri kaydırır.",
+        "conntrack": "En fazla {{n}} conntrack girdisi.",
+        "conntrackMax": "En fazla {{n}} conntrack girdisi; bu ana makine {{max}} girdiye izin veriyor."
       },
       "state": {
         "up": "Çalışıyor",
@@ -3899,7 +3901,15 @@
         "mirror": "Kaynak porta göre"
       },
       "rotate": "Yeni dönem",
-      "generate": "Kuralları üret"
+      "generate": "Kuralları üret",
+      "routerRules": "Yönlendirici kuralları",
+      "routerRulesFor": "{{name}} için yönlendirici kuralları",
+      "col": {
+        "packets": "Paketler",
+        "bytes": "Trafik",
+        "epochNow": "Geçerli dönem",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

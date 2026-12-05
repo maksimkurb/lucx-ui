@@ -3866,7 +3866,7 @@
         "updateUrl": "Requested when this machine's IPv4 changes. {ip} and {secret} are substituted. Leave empty for a static IPv4.",
         "items": "One per line: a prefix such as 2001:db8:1::/48 or 198.51.100.0/28, or tunnel:ID for all prefixes of a tunnel.",
         "ban": "The size of one block a censor may ban. Addresses are picked from different blocks first.",
-        "canonical": "The address clients put in their config. Empty means the first address of the first prefix.",
+        "canonical": "The address clients put in their config. Required for static prefixes; a tunnel pool defaults to the first address of its prefix. It must not be a next hop or an address already in use.",
         "lane": "hop: connection NAT, for subscription clients. mirror: stateless, the port tells the path. canonical: replies come from the canonical address. spray: replies come from random pool addresses; it cannot share an inbound.",
         "portRange": "Server ports of this lane. Lanes of one inbound must not overlap.",
         "clientPortRange": "Client source ports. Each epoch uses one half of the range.",
@@ -3877,8 +3877,10 @@
         "n": "How many addresses of the main family a host entry expands to.",
         "node": "Set when the lane lives on another node; the inbound ID is then the node's own.",
         "wan": "The interface replies arrive on. Empty matches any interface.",
-        "clientListen": "The fixed local port of the WireGuard client. Empty or 0 when it is random.",
-        "s4": "The S4 value of the AWG 2.0 config; it shifts where the session hash is read."
+        "clientListen": "The fixed local port of the WireGuard client. Required for mirror and spray, which rewrite the source port.",
+        "s4": "The S4 value of the AWG 2.0 config; it shifts where the session hash is read.",
+        "conntrack": "About {{n}} conntrack entries at most.",
+        "conntrackMax": "About {{n}} conntrack entries at most; this host allows {{max}}."
       },
       "state": {
         "up": "Up",
@@ -3899,7 +3901,15 @@
         "mirror": "By source port"
       },
       "rotate": "New epoch",
-      "generate": "Generate rules"
+      "generate": "Generate rules",
+      "routerRules": "Router rules",
+      "routerRulesFor": "Router rules for {{name}}",
+      "col": {
+        "packets": "Packets",
+        "bytes": "Traffic",
+        "epochNow": "Epoch now",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

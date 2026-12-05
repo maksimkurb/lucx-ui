@@ -20,6 +20,7 @@ type fakeNft struct {
 	loads   int
 	deleted []string
 	failC   func(text string) string
+	json    string
 }
 
 func (f *fakeNft) run(stdin string, args ...string) (string, error) {
@@ -36,6 +37,8 @@ func (f *fakeNft) run(stdin string, args ...string) (string, error) {
 			return "", errors.New("no such table")
 		}
 		return body, nil
+	case len(args) == 5 && args[0] == "-j":
+		return f.json, nil
 	case len(args) == 4 && args[0] == "delete":
 		f.deleted = append(f.deleted, args[3])
 		delete(f.tables, args[3])
@@ -143,5 +146,17 @@ func TestManagerReportsInvalidTablesPerInbound(t *testing.T) {
 	}
 	if _, ok := f.tables["lucx_pool_6"]; !ok {
 		t.Fatal("a bad inbound must not block the others")
+	}
+}
+
+func TestCountersSumRulesPerLane(t *testing.T) {
+	f := &fakeNft{tables: map[string]string{}, json: `{"nftables":[{"metainfo":{}},
+	{"rule":{"comment":"lucx mirror lucx-ui:address-pool","expr":[{"match":{}},{"counter":{"packets":3,"bytes":300}}]}},
+	{"rule":{"comment":"lucx mirror lucx-ui:address-pool","expr":[{"counter":{"packets":2,"bytes":100}}]}},
+	{"rule":{"comment":"lucx flowlabel lucx-ui:address-pool","expr":[{"counter":{"packets":9,"bytes":9}}]}},
+	{"rule":{"comment":"foreign","expr":[{"counter":{"packets":7,"bytes":7}}]}}]}`}
+	got := newManager(f.run).Counters(4)
+	if got["mirror"] != (Counter{Packets: 5, Bytes: 400}) || got["foreign"].Packets != 0 {
+		t.Fatalf("counters: %+v", got)
 	}
 }

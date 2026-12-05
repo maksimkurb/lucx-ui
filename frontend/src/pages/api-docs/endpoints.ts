@@ -1169,6 +1169,14 @@ export const sections: readonly Section[] = [
           'Error text of the last nftables apply, keyed by inbound id; an inbound that loaded cleanly is absent. The panel reconciles every 10 seconds, so a fixed config clears its entry on the next tick. LucX-UI only.',
         response: '{\n  "success": true,\n  "obj": { "3": "nft rejected the table: ..." }\n}',
       },
+      {
+        method: 'GET',
+        path: '/panel/api/inbound-lanes/stats',
+        summary:
+          'Status of every lane keyed by lane id: state (up, error, off), the apply error, packets and bytes matched by its nftables rules, the epoch in force, and for hop lanes the conntrack estimate with the host limit when known. LucX-UI only.',
+        response:
+          '{\n  "success": true,\n  "obj": { "7": { "state": "up", "packets": 120, "bytes": 18000, "epoch": 3, "conntrackEstimate": 200, "conntrackMax": 262144 } }\n}',
+      },
     ],
   },
   {
@@ -1177,6 +1185,12 @@ export const sections: readonly Section[] = [
     description:
       'A spray profile is the client-side path policy (pool, lane, pick mode, interval, number of addresses and sizing overrides) attached to a host, an AWG outbound or a peer. Impossible combinations, such as pick packet on lane hop, are rejected. All endpoints live under /panel/api/spray-profiles. LucX-UI only.',
     endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/spray-profiles/host-plans',
+        summary:
+          'Every hop profile paired with each enabled local hop lane: resolved pool prefixes, ban units, canonical addresses, lane port range and addresses per host. The panel uses it to expand hosts with a profile into pool addresses. Lanes that live on a node are not listed. LucX-UI only.',
+      },
       {
         method: 'GET',
         path: '/panel/api/spray-profiles/list',
@@ -1219,8 +1233,8 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/spray/rules',
         summary:
-          'Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd) and operator notes. iptables supports lane hop only and states that it picks a path per connection, never per packet. LucX-UI only.',
-        body: '{\n  "laneId": 1,\n  "format": "openwrt",\n  "v6": true,\n  "pick": "packet",\n  "intervalSec": 30,\n  "wanDev": "wan",\n  "clientListen": 51821,\n  "s4": 0,\n  "fetchUrl": ""\n}',
+          'Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd) and operator notes. iptables supports lane hop only and states that it picks a path per connection, never per packet. With subId the server picks the lane of the inbounds of that subscription (laneId optional) and builds the fetch URL of the router with every parameter. LucX-UI only.',
+        body: '{\n  "laneId": 1,\n  "format": "openwrt",\n  "v6": true,\n  "pick": "packet",\n  "intervalSec": 30,\n  "wanDev": "wan",\n  "clientListen": 51821,\n  "s4": 0,\n  "fetchUrl": "",\n  "subId": ""\n}',
         response:
           '{\n  "success": true,\n  "obj": {\n    "nft": "add table inet lucx_spray\\n...",\n    "fallback": "",\n    "files": [{ "path": "/etc/lucx/spray.nft", "content": "...", "exec": false }],\n    "notes": ["..."]\n  }\n}',
       },

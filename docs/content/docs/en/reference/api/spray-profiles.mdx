@@ -11,6 +11,12 @@ _openapi:
     - ./public/openapi.json
   toc:
     - depth: 2
+      title: 'Every hop profile paired with each enabled local hop lane: resolved pool
+        prefixes, ban units, canonical addresses, lane port range and addresses
+        per host. The panel uses it to expand hosts with a profile into pool
+        addresses. Lanes that live on a node are not listed. LucX-UI only.'
+      url: '#every-hop-profile-paired-with-each-enabled-local-hop-lane-resolved-pool-prefixes-ban-units-canonical-addresses-lane-port-range-and-addresses-per-host-the-panel-uses-it-to-expand-hosts-with-a-profile-into-pool-addresses-lanes-that-live-on-a-node-are-not-listed-lucx-ui-only'
+    - depth: 2
       title: List every spray profile. LucX-UI only.
       url: '#list-every-spray-profile-lucx-ui-only'
     - depth: 2
@@ -26,6 +32,12 @@ _openapi:
       url: '#delete-a-spray-profile-refused-while-something-still-references-it-lucx-ui-only'
   structuredData:
     headings:
+      - content: 'Every hop profile paired with each enabled local hop lane: resolved
+          pool prefixes, ban units, canonical addresses, lane port range and
+          addresses per host. The panel uses it to expand hosts with a profile
+          into pool addresses. Lanes that live on a node are not listed. LucX-UI
+          only.'
+        id: every-hop-profile-paired-with-each-enabled-local-hop-lane-resolved-pool-prefixes-ban-units-canonical-addresses-lane-port-range-and-addresses-per-host-the-panel-uses-it-to-expand-hosts-with-a-profile-into-pool-addresses-lanes-that-live-on-a-node-are-not-listed-lucx-ui-only
       - content: List every spray profile. LucX-UI only.
         id: list-every-spray-profile-lucx-ui-only
       - content: Create a spray profile; the JSON body is the object returned by list
@@ -47,7 +59,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/spray-profiles/list","method":"get"},{"path":"/panel/api/spray-profiles/add","method":"post"},{"path":"/panel/api/spray-profiles/update/{id}","method":"post"},{"path":"/panel/api/spray-profiles/del/{id}","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/spray-profiles/host-plans","method":"get"},{"path":"/panel/api/spray-profiles/list","method":"get"},{"path":"/panel/api/spray-profiles/add","method":"post"},{"path":"/panel/api/spray-profiles/update/{id}","method":"post"},{"path":"/panel/api/spray-profiles/del/{id}","method":"post"}]} showTitle />
     </>
   );
 }

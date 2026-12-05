@@ -1107,6 +1107,7 @@ export default function ClientsPage() {
         render: (_v, record) => (
           <ClientRowActions
             email={record.email}
+            subId={record.subId}
             onShowQr={onShowQr}
             onShowInfo={onShowInfo}
             onResetTraffic={onResetTraffic}

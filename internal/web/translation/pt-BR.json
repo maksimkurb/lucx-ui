@@ -3866,7 +3866,7 @@
         "updateUrl": "Solicitada quando o IPv4 desta máquina muda. {ip} e {secret} são substituídos. Deixe vazio com IPv4 estático.",
         "items": "Um por linha: um prefixo como 2001:db8:1::/48 ou 198.51.100.0/28, ou tunnel:ID para todos os prefixos de um túnel.",
         "ban": "O tamanho de um bloco que um censor pode banir. Os endereços são escolhidos primeiro de blocos diferentes.",
-        "canonical": "O endereço que os clientes colocam na configuração. Vazio significa o primeiro endereço do primeiro prefixo.",
+        "canonical": "O endereço que os clientes colocam na configuração. Obrigatório para prefixos estáticos; um pool de túnel usa por padrão o primeiro endereço do prefixo. Não pode ser um next hop nem um endereço em uso.",
         "lane": "hop: NAT de conexão, para clientes de assinatura. mirror: sem estado, a porta indica o caminho. canonical: as respostas vêm do endereço canônico. spray: as respostas vêm de endereços aleatórios do pool; não pode dividir a entrada.",
         "portRange": "Portas do servidor desta faixa. Faixas de uma mesma entrada não podem se sobrepor.",
         "clientPortRange": "Portas de origem do cliente. Cada época usa uma metade do intervalo.",
@@ -3877,8 +3877,10 @@
         "n": "Em quantos endereços da família principal uma entrada de host se expande.",
         "node": "Definido quando a faixa está em outro nó; o ID da entrada é então o do próprio nó.",
         "wan": "A interface em que as respostas chegam. Vazio aceita qualquer uma.",
-        "clientListen": "A porta local fixa do cliente WireGuard. Vazio ou 0 quando é aleatória.",
-        "s4": "O valor S4 da configuração AWG 2.0; ele desloca onde o hash da sessão é lido."
+        "clientListen": "A porta local fixa do cliente WireGuard. Obrigatória para mirror e spray, que reescrevem a porta de origem.",
+        "s4": "O valor S4 da configuração AWG 2.0; ele desloca onde o hash da sessão é lido.",
+        "conntrack": "No máximo {{n}} entradas de conntrack.",
+        "conntrackMax": "No máximo {{n}} entradas de conntrack; este host permite {{max}}."
       },
       "state": {
         "up": "Ativo",
@@ -3899,7 +3901,15 @@
         "mirror": "Por porta de origem"
       },
       "rotate": "Nova época",
-      "generate": "Gerar regras"
+      "generate": "Gerar regras",
+      "routerRules": "Regras do roteador",
+      "routerRulesFor": "Regras do roteador para {{name}}",
+      "col": {
+        "packets": "Pacotes",
+        "bytes": "Tráfego",
+        "epochNow": "Época atual",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

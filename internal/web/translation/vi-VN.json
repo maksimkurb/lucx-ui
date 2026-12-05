@@ -3866,7 +3866,7 @@
         "updateUrl": "Được gọi khi IPv4 của máy này thay đổi. {ip} và {secret} được thay thế. Để trống nếu IPv4 tĩnh.",
         "items": "Mỗi dòng một mục: tiền tố như 2001:db8:1::/48 hoặc 198.51.100.0/28, hoặc tunnel:ID cho mọi tiền tố của một đường hầm.",
         "ban": "Kích thước một khối mà bên kiểm duyệt có thể chặn. Địa chỉ được chọn từ các khối khác nhau trước.",
-        "canonical": "Địa chỉ máy khách ghi vào cấu hình. Để trống nghĩa là địa chỉ đầu tiên của tiền tố đầu tiên.",
+        "canonical": "Địa chỉ khách đặt trong cấu hình. Bắt buộc với tiền tố tĩnh; pool từ đường hầm mặc định lấy địa chỉ đầu tiên của tiền tố. Không được là next hop hoặc địa chỉ đang dùng.",
         "lane": "hop: NAT kết nối, cho máy khách đăng ký. mirror: không trạng thái, cổng cho biết đường đi. canonical: phản hồi đến từ địa chỉ chuẩn. spray: phản hồi đến từ các địa chỉ ngẫu nhiên trong nhóm; không thể dùng chung đầu vào.",
         "portRange": "Cổng máy chủ của làn này. Các làn của cùng một đầu vào không được chồng lấn.",
         "clientPortRange": "Cổng nguồn của máy khách. Mỗi epoch dùng một nửa dải.",
@@ -3877,8 +3877,10 @@
         "n": "Một mục host mở rộng thành bao nhiêu địa chỉ của họ chính.",
         "node": "Đặt khi làn nằm trên nút khác; khi đó ID đầu vào là ID của chính nút.",
         "wan": "Giao diện nhận phản hồi. Để trống là khớp mọi giao diện.",
-        "clientListen": "Cổng cục bộ cố định của máy khách WireGuard. Để trống hoặc 0 nếu ngẫu nhiên.",
-        "s4": "Giá trị S4 của cấu hình AWG 2.0; nó dịch vị trí đọc băm phiên."
+        "clientListen": "Cổng cục bộ cố định của máy khách WireGuard. Bắt buộc với mirror và spray vì chúng ghi lại cổng nguồn.",
+        "s4": "Giá trị S4 của cấu hình AWG 2.0; nó dịch vị trí đọc băm phiên.",
+        "conntrack": "Tối đa {{n}} mục conntrack.",
+        "conntrackMax": "Tối đa {{n}} mục conntrack; máy chủ này cho phép {{max}}."
       },
       "state": {
         "up": "Hoạt động",
@@ -3899,7 +3901,15 @@
         "mirror": "Theo cổng nguồn"
       },
       "rotate": "Epoch mới",
-      "generate": "Tạo quy tắc"
+      "generate": "Tạo quy tắc",
+      "routerRules": "Quy tắc cho router",
+      "routerRulesFor": "Quy tắc router cho {{name}}",
+      "col": {
+        "packets": "Gói tin",
+        "bytes": "Lưu lượng",
+        "epochNow": "Epoch hiện tại",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

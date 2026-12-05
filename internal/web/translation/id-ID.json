@@ -3866,7 +3866,7 @@
         "updateUrl": "Dipanggil saat IPv4 mesin ini berubah. {ip} dan {secret} diganti. Kosongkan untuk IPv4 statis.",
         "items": "Satu per baris: prefiks seperti 2001:db8:1::/48 atau 198.51.100.0/28, atau tunnel:ID untuk semua prefiks sebuah tunnel.",
         "ban": "Ukuran satu blok yang dapat diblokir sensor. Alamat dipilih lebih dulu dari blok yang berbeda.",
-        "canonical": "Alamat yang ditulis klien di konfigurasi. Kosong berarti alamat pertama dari prefiks pertama.",
+        "canonical": "Alamat yang dimasukkan klien ke konfigurasinya. Wajib untuk prefiks statis; pool terowongan memakai alamat pertama prefiks secara default. Tidak boleh berupa next hop atau alamat yang sudah dipakai.",
         "lane": "hop: NAT koneksi, untuk klien langganan. mirror: tanpa status, port menentukan jalur. canonical: balasan datang dari alamat kanonik. spray: balasan datang dari alamat pool acak; tidak dapat berbagi inbound.",
         "portRange": "Port server lane ini. Lane pada satu inbound tidak boleh tumpang tindih.",
         "clientPortRange": "Port sumber klien. Setiap epoch memakai separuh rentang.",
@@ -3877,8 +3877,10 @@
         "n": "Berapa alamat keluarga utama yang diperluas dari satu entri host.",
         "node": "Diisi bila lane ada di node lain; ID inbound lalu adalah milik node itu.",
         "wan": "Antarmuka tempat balasan tiba. Kosong cocok dengan antarmuka apa pun.",
-        "clientListen": "Port lokal tetap klien WireGuard. Kosong atau 0 bila acak.",
-        "s4": "Nilai S4 dari konfigurasi AWG 2.0; menggeser tempat hash sesi dibaca."
+        "clientListen": "Port lokal tetap klien WireGuard. Wajib untuk mirror dan spray, yang menulis ulang port sumber.",
+        "s4": "Nilai S4 dari konfigurasi AWG 2.0; menggeser tempat hash sesi dibaca.",
+        "conntrack": "Paling banyak {{n}} entri conntrack.",
+        "conntrackMax": "Paling banyak {{n}} entri conntrack; host ini mengizinkan {{max}}."
       },
       "state": {
         "up": "Aktif",
@@ -3899,7 +3901,15 @@
         "mirror": "Per port sumber"
       },
       "rotate": "Epoch baru",
-      "generate": "Buat aturan"
+      "generate": "Buat aturan",
+      "routerRules": "Aturan router",
+      "routerRulesFor": "Aturan router untuk {{name}}",
+      "col": {
+        "packets": "Paket",
+        "bytes": "Trafik",
+        "epochNow": "Epoch saat ini",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

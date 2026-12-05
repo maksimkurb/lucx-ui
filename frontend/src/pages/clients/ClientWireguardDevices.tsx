@@ -1,3 +1,6 @@
+// LUCX-HOOK: router rules of a client's subscription
+import RouterRulesButton from '@/pages/pools/RouterRulesButton';
+// END LUCX-HOOK
 import { useState } from 'react';
 import { Alert, Button, Divider, Dropdown, Modal, Popover, Tag, Tooltip, message } from 'antd';
 import {
@@ -22,11 +25,13 @@ export default function ClientWireguardDevices({
   state,
   subLink,
   clientEmail,
+  subId,
   configs,
 }: {
   state: DevicesState;
   subLink: string;
   clientEmail: string;
+  subId?: string;
   configs: ReturnType<typeof buildWireguardDeviceConfigs>;
 }) {
   const { t } = useTranslation();
@@ -131,6 +136,9 @@ export default function ClientWireguardDevices({
                   />
                 </Tooltip>
               </Popover>
+              {/* LUCX-HOOK: router rules for this peer's subscription */}
+              {subId && <RouterRulesButton subId={subId} name={`${clientEmail} ${name}`} compact />}
+              {/* END LUCX-HOOK */}
               {items.length > 0 && (
                 <Dropdown
                   trigger={['click']}
