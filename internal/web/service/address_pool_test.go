@@ -7,9 +7,13 @@
 package service
 
 import (
+	"fmt"
+	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
@@ -109,6 +113,7 @@ func TestAddressPoolResolveAndEpochBump(t *testing.T) {
 			{Source: "static", Prefix: "2001:db8:b::5/56"},
 			{Source: "static", Prefix: "198.51.100.0/24"},
 		},
+		Canonical6: "2001:db8:a::1", Canonical4: "198.51.100.1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +138,7 @@ func TestAddressPoolResolveAndEpochBump(t *testing.T) {
 
 	addTestInbound(t, 1)
 	ls := &InboundLaneService{}
-	lane, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true})
+	lane, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "canonical", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +181,7 @@ func TestAddressPoolRejectsBadItems(t *testing.T) {
 func TestInboundLanePortRules(t *testing.T) {
 	poolTestDB(t)
 	ps := &AddressPoolService{}
-	pool, err := ps.Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	pool, err := ps.Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,14 +267,14 @@ func TestNftTablesFollowEnabledLocalLanesAndTheirEpoch(t *testing.T) {
 		addTestInbound(t, i)
 	}
 	database.GetDB().Model(&model.Inbound{}).Where("id = ?", 3).Update("enable", false)
-	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ls := &InboundLaneService{}
 	for _, l := range []*model.InboundLane{
 		{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true},
-		{InboundId: 1, Lane: "canonical", PoolId: pool.Id, PortStart: 41000, PortEnd: 41999, Enable: true, EpochPeriod: 600},
+		{InboundId: 1, Lane: "canonical", PoolId: pool.Id, PortStart: 41000, PortEnd: 41999, Enable: true, EpochPeriod: 1200},
 		{InboundId: 2, Lane: "spray", PoolId: pool.Id, PortStart: 42000, PortEnd: 42100, Enable: false},
 		{InboundId: 3, Lane: "hop", PoolId: pool.Id, PortStart: 43000, PortEnd: 43100, Enable: true},
 	} {
@@ -289,7 +294,7 @@ func TestNftTablesFollowEnabledLocalLanesAndTheirEpoch(t *testing.T) {
 	for _, lt := range tables[0].Lanes {
 		want := 1
 		if lt.Cfg.Lane == "canonical" {
-			want = 3
+			want = 2
 		}
 		if lt.Epoch != want {
 			t.Errorf("lane %s effective epoch %d, want %d", lt.Cfg.Lane, lt.Epoch, want)
@@ -300,7 +305,7 @@ func TestNftTablesFollowEnabledLocalLanesAndTheirEpoch(t *testing.T) {
 func TestLaneSprayCannotShareAnInbound(t *testing.T) {
 	poolTestDB(t)
 	addTestInbound(t, 1)
-	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
 	ls := &InboundLaneService{}
 	if _, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40100, Enable: true}); err != nil {
 		t.Fatal(err)
@@ -314,7 +319,7 @@ func TestHostGroupCarriesAHopSprayProfileOnly(t *testing.T) {
 	setupBulkDB(t)
 	svc := &HostService{}
 	ib := mkInbound(t, 46891, model.VLESS, `{"clients":[]}`)
-	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,5 +340,78 @@ func TestHostGroupCarriesAHopSprayProfileOnly(t *testing.T) {
 	}
 	if _, err := svc.AddHostGroup(&entity.HostGroup{InboundIds: []int{ib.Id}, Remark: "ghost", Hosts: []string{""}, SprayProfileId: 999}); err == nil {
 		t.Fatal("an unknown profile must be rejected")
+	}
+}
+
+func TestTunnelRefusesHostRoutingTablesAndBareInnerAddress(t *testing.T) {
+	poolTestDB(t)
+	file := t.TempDir() + "/rt_tables"
+	if err := os.WriteFile(file, []byte("255 local\n254 main\n4700 corp # custom\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := rtTablesFile
+	rtTablesFile = file
+	defer func() { rtTablesFile = old }()
+	base := func() *model.Ipv6Tunnel {
+		return &model.Ipv6Tunnel{Name: fmt.Sprintf("t%d", time.Now().UnixNano()), Type: "sit", Remote: "203.0.113.9", Prefixes: []string{"2001:db8:1::/48"}, Enable: true}
+	}
+	svc := &Ipv6TunnelService{}
+	for name, mut := range map[string]func(*model.Ipv6Tunnel){
+		"main table":  func(x *model.Ipv6Tunnel) { x.RouteTable = 254 },
+		"default":     func(x *model.Ipv6Tunnel) { x.RouteTable = 253 },
+		"named table": func(x *model.Ipv6Tunnel) { x.RouteTable = 4700 },
+		"priority 0":  func(x *model.Ipv6Tunnel) { x.RouteTable = 4650; x.RulePrio = 40000 },
+		"bare inner":  func(x *model.Ipv6Tunnel) { x.InnerLocal = "2001:db8:1::2" },
+		"negative":    func(x *model.Ipv6Tunnel) { x.RouteTable = -5 },
+	} {
+		x := base()
+		mut(x)
+		if _, err := svc.Add(x); err == nil {
+			t.Errorf("%s must be refused", name)
+		}
+	}
+	if _, err := svc.Add(base()); err != nil {
+		t.Fatalf("a default tunnel must still work: %v", err)
+	}
+}
+
+func TestCanonicalIsNeverGuessedForStaticPrefixes(t *testing.T) {
+	poolTestDB(t)
+	ps := &AddressPoolService{}
+	for name, items := range map[string][]model.PoolItem{
+		"static v6": {{Source: "static", Prefix: "2001:db8:1::/48"}},
+		"static v4": {{Source: "static", Prefix: "198.51.100.0/29"}},
+	} {
+		if _, err := ps.Add(&model.AddressPool{Name: name, Items: items}); err == nil || !strings.Contains(err.Error(), "canonical") {
+			t.Errorf("%s without a canonical address must be refused naming the canonical address: %v", name, err)
+		}
+	}
+	tun, _ := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{Name: "t", Type: "none", Prefixes: []string{"2001:db8:a::/48"}})
+	p, err := ps.Add(&model.AddressPool{Name: "tp", Items: []model.PoolItem{{Source: "tunnel", TunnelId: tun.Id}}})
+	if err != nil {
+		t.Fatalf("a tunnel prefix is routed here, so its ::1 is a safe default: %v", err)
+	}
+	if spec, _ := ps.Resolve(p.Id); spec.Canonical6.String() != "2001:db8:a::1" {
+		t.Fatalf("tunnel default: %v", spec.Canonical6)
+	}
+}
+
+func TestCanonicalRefusesAGatewayOrAUsedAddress(t *testing.T) {
+	poolTestDB(t)
+	old := addrConflict
+	addrConflict = func(a netip.Addr) error {
+		if a.String() == "198.51.100.1" {
+			return fmt.Errorf("canonical address %s is a next hop of this host", a)
+		}
+		return nil
+	}
+	defer func() { addrConflict = old }()
+	ps := &AddressPoolService{}
+	_, err := ps.Add(&model.AddressPool{Name: "gw", Items: []model.PoolItem{{Source: "static", Prefix: "198.51.100.0/29"}}, Canonical4: "198.51.100.1"})
+	if err == nil || !strings.Contains(err.Error(), "next hop") {
+		t.Fatalf("a gateway canonical must be refused: %v", err)
+	}
+	if _, err := ps.Add(&model.AddressPool{Name: "ok", Items: []model.PoolItem{{Source: "static", Prefix: "198.51.100.0/29"}}, Canonical4: "198.51.100.3"}); err != nil {
+		t.Fatal(err)
 	}
 }

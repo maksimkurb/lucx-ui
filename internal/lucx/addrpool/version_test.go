@@ -18,8 +18,8 @@ func TestConfigVersionChangesWithEveryInput(t *testing.T) {
 		Canonical6: netip.MustParseAddr("2001:db8::1"),
 	}
 	lc := LaneConfig{Lane: LaneSpray, PortStart: 40000, PortEnd: 40999}
-	base := ConfigVersion(spec, lc)
-	if base != ConfigVersion(spec, lc) {
+	base := ConfigVersion(spec, lc, Sizing{})
+	if base != ConfigVersion(spec, lc, Sizing{}) {
 		t.Fatal("version must be stable")
 	}
 	mut := map[string]func(*Spec, *LaneConfig){
@@ -36,8 +36,30 @@ func TestConfigVersionChangesWithEveryInput(t *testing.T) {
 		s, l := spec, lc
 		s.Prefixes = append([]netip.Prefix(nil), spec.Prefixes...)
 		f(&s, &l)
-		if ConfigVersion(s, l) == base {
+		if ConfigVersion(s, l, Sizing{}) == base {
 			t.Errorf("%s change did not change the version", name)
 		}
+	}
+}
+
+func TestVersionFollowsTheEffectivePlan(t *testing.T) {
+	spec := Spec{Ban6: 64, Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8::/48")}}
+	lc := LaneConfig{Lane: LaneMirror, PortStart: 40000, PortEnd: 40999}
+	a := ConfigVersion(spec, lc, Sizing{Addrs: 8, Ports: 8, ClientPorts: 8})
+	b := ConfigVersion(spec, lc, Sizing{Addrs: 8, Ports: 8, ClientPorts: 12})
+	if a == b {
+		t.Fatal("a changed client port count must change the version, or the server and the clients derive different tables")
+	}
+}
+
+func TestDigestIsStableAndSensitive(t *testing.T) {
+	spec := Spec{Ban6: 64, Canonical6: netip.MustParseAddr("2001:db8::1"), Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8::/48")}}
+	lc := LaneConfig{Lane: LaneMirror, PortStart: 40000, PortEnd: 40999, ClientPortStart: 20000, ClientPortEnd: 20063}
+	plan := Sizing{Addrs: 4, Ports: 4, ClientPorts: 8}
+	if Digest(spec, lc, plan, 1) != Digest(spec, lc, plan, 1) {
+		t.Fatal("digest must be deterministic")
+	}
+	if Digest(spec, lc, plan, 1) == Digest(spec, lc, plan, 2) {
+		t.Fatal("another epoch derives other tables")
 	}
 }

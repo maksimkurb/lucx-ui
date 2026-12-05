@@ -19,6 +19,9 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 )
 
+// addrConflict refuses a canonical address that is a gateway or already in use; tests replace it.
+var addrConflict = hostAddrConflict
+
 // AddressPoolService is CRUD for address pools; a change starts a new epoch on the lanes using it.
 type AddressPoolService struct{}
 
@@ -61,11 +64,22 @@ func validatePool(p *model.AddressPool) error {
 	if err != nil {
 		return err
 	}
+	static := map[bool]bool{}
+	for _, it := range p.Items {
+		if it.Source == addrpool.SourceStatic {
+			if pp, perr := netip.ParsePrefix(it.Prefix); perr == nil {
+				static[pp.Addr().Is6()] = true
+			}
+		}
+	}
 	for _, c := range []struct {
 		val string
 		v6  bool
 	}{{p.Canonical6, true}, {p.Canonical4, false}} {
 		if c.val == "" {
+			if static[c.v6] {
+				return fmt.Errorf("set the canonical %s address: a guessed one may be your provider's gateway. Use an address routed to this server, not the gateway", map[bool]string{true: "IPv6", false: "IPv4"}[c.v6])
+			}
 			continue
 		}
 		a, perr := netip.ParseAddr(strings.TrimSpace(c.val))
@@ -79,12 +93,16 @@ func validatePool(p *model.AddressPool) error {
 		if !inside {
 			return fmt.Errorf("canonical address %s is outside every pool prefix", a)
 		}
+		if err := addrConflict(a); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 	spec := addrpool.Spec{Ban6: p.Ban6, Ban4: p.Ban4}
+	var tunnelPrefixes []netip.Prefix
 	for _, it := range p.Items {
 		var raw []string
 		switch it.Source {
@@ -103,9 +121,12 @@ func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 				return spec, err
 			}
 			spec.Prefixes = append(spec.Prefixes, pp)
+			if it.Source == addrpool.SourceTunnel {
+				tunnelPrefixes = append(tunnelPrefixes, pp)
+			}
 		}
 	}
-	spec.Canonical6, spec.Canonical4 = defaultCanonical(spec.Prefixes)
+	spec.Canonical6, spec.Canonical4 = defaultCanonical(tunnelPrefixes)
 	if a, err := netip.ParseAddr(strings.TrimSpace(p.Canonical6)); err == nil {
 		spec.Canonical6 = a
 	}
@@ -115,7 +136,8 @@ func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 	return spec, nil
 }
 
-// defaultCanonical is prefix::1 of the first IPv6 prefix and the first host of the first IPv4 prefix.
+// defaultCanonical is prefix::1 of the first tunnel prefix: a tunnel prefix is routed to this machine,
+// so its first address is never the provider's gateway. Static prefixes get no guessed address.
 func defaultCanonical(prefixes []netip.Prefix) (c6, c4 netip.Addr) {
 	for _, p := range prefixes {
 		switch {
@@ -244,8 +266,13 @@ func (s *InboundLaneService) validate(l *model.InboundLane) (addrpool.Spec, erro
 			return zero, fmt.Errorf("sizing overrides cannot be negative")
 		}
 	}
-	if l.EpochPeriod != 0 && l.EpochPeriod < 60 {
-		return zero, fmt.Errorf("the epoch period must be at least 60 seconds")
+	if l.EpochPeriod != 0 && l.EpochPeriod < addrpool.MinEpochPeriod {
+		return zero, fmt.Errorf("the epoch period must be at least %d seconds: routers refetch their rules every 10 minutes and the server keeps only two epochs", addrpool.MinEpochPeriod)
+	}
+	if l.Lane != string(addrpool.LaneCanonical) {
+		if n, err := (&AddressPoolService{}).egressCount(l.PoolId); err == nil && n > 1 {
+			return zero, fmt.Errorf("lane %s rewrites the source address of replies, but pool %d spans %d egresses (tunnels or native prefixes): a reply would leave through the wrong one. Use one tunnel per pool, or lane canonical", l.Lane, l.PoolId, n)
+		}
 	}
 	if l.Lane == string(addrpool.LaneMirror) {
 		if l.ClientPortStart < 1 || l.ClientPortEnd > 65535 || l.ClientPortEnd-l.ClientPortStart < 1 {
@@ -279,7 +306,7 @@ func (s *InboundLaneService) validate(l *model.InboundLane) (addrpool.Spec, erro
 }
 
 func laneHash(spec addrpool.Spec, l *model.InboundLane) string {
-	return addrpool.ConfigVersion(spec, laneConfig(l))
+	return addrpool.ConfigVersion(spec, laneConfig(l), lanePlan(l, spec))
 }
 
 // Add validates and stores a lane at epoch 1.
@@ -356,8 +383,8 @@ type SprayProfileService struct{}
 func parseIntervalSec(s string) error {
 	lo, hi, found := strings.Cut(strings.TrimSpace(s), "-")
 	a, err := strconv.Atoi(lo)
-	if err != nil || a < 1 || a > 86400 {
-		return fmt.Errorf("interval %q must be seconds (1..86400) or a-b", s)
+	if err != nil || a < 5 || a > 86400 {
+		return fmt.Errorf("interval %q must be seconds (5..86400) or a-b: Xray rejects less than 5", s)
 	}
 	if found {
 		b, err := strconv.Atoi(hi)
@@ -426,6 +453,13 @@ func (s *SprayProfileService) Update(p *model.SprayProfile) (*model.SprayProfile
 	if err := s.validate(p); err != nil {
 		return nil, err
 	}
+	if !addrpool.ClassALane(addrpool.Lane(p.Lane)) {
+		var n int64
+		database.GetDB().Model(&model.Host{}).Where("spray_profile_id = ?", p.Id).Count(&n)
+		if n > 0 {
+			return nil, fmt.Errorf("profile %q is used by %d host(s), which serve class A clients: it must stay a hop profile", p.Name, n)
+		}
+	}
 	p.CreatedAt = old.CreatedAt
 	return p, database.GetDB().Save(p).Error
 }
@@ -480,6 +514,7 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 	byInbound := map[int]*spraynft.Table{}
 	var order []int
 	for _, l := range lanes {
+		s.syncPlan(l, now)
 		var ib model.Inbound
 		if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil || !ib.Enable || ib.NodeID != nil {
 			continue
@@ -502,6 +537,41 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 		out = append(out, *byInbound[id])
 	}
 	return out, nil
+}
+
+// syncPlan starts a new epoch when the effective sizing changed (a client was added), so the server and
+// every client keep deriving the same tables.
+func (s *InboundLaneService) syncPlan(l *model.InboundLane, now int64) {
+	spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+	if err != nil {
+		return
+	}
+	if h := laneHash(spec, l); h != l.ConfigHash {
+		l.Epoch, l.EpochStart, l.ConfigHash = l.Epoch+1, now, h
+		_ = database.GetDB().Save(l).Error
+	}
+}
+
+// egressCount is the largest number of distinct egresses within one address family of a pool: each
+// tunnel is one, all static prefixes of a family together one. Replies rewrite the source per family.
+func (s *AddressPoolService) egressCount(poolId int) (int, error) {
+	p, err := s.Get(poolId)
+	if err != nil {
+		return 0, err
+	}
+	seen := map[string]map[string]bool{"6": {}, "4": {}}
+	for _, it := range p.Items {
+		if it.Source == addrpool.SourceTunnel {
+			seen["6"][fmt.Sprintf("t%d", it.TunnelId)] = true
+			continue
+		}
+		fam := "6"
+		if pp, perr := netip.ParsePrefix(it.Prefix); perr == nil && pp.Addr().Is4() {
+			fam = "4"
+		}
+		seen[fam]["native"] = true
+	}
+	return max(len(seen["6"]), len(seen["4"])), nil
 }
 
 // lanePlan is the sizing every machine derives for a lane: the server and the clients must agree on it.

@@ -7,7 +7,12 @@
 package service
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +40,7 @@ func helloNode(t *testing.T) int {
 func TestNodeLaneDerivesTheSameTablesAsTheServer(t *testing.T) {
 	poolTestDB(t)
 	addTestInbound(t, 1)
-	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8:9::/48"}, {Source: "static", Prefix: "198.51.100.0/28"}}})
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8:9::/48"}, {Source: "static", Prefix: "198.51.100.0/28"}}, Canonical6: "2001:db8:9::1", Canonical4: "198.51.100.1"})
 	l, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "mirror", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, ClientPortStart: 20000, ClientPortEnd: 20999, Ports: 6, Enable: true})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +63,7 @@ func TestNodeLaneDerivesTheSameTablesAsTheServer(t *testing.T) {
 func TestAwgOutboundAppliesTheNodesLane(t *testing.T) {
 	poolTestDB(t)
 	addTestInbound(t, 1)
-	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8:9::/48"}}})
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8:9::/48"}}, Canonical6: "2001:db8:9::1"})
 	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "canonical", PoolId: pool.Id, PortStart: 41000, PortEnd: 41999, Enable: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -102,5 +107,24 @@ func TestAwgOutboundRefusesAnUnknownSprayProfile(t *testing.T) {
 	o.SprayProfileId = 0
 	if err := checkOutboundSprayProfile(o); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFailedHelloKeepsTheLastKnownPoolsAndLanes(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) }))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	port, _ := strconv.Atoi(u.Port())
+	prev := &nodetype.NodeInfo{
+		NodeType: nodetype.TypeLucX, Features: []string{"awg"},
+		Pools: []nodetype.HelloPool{{Id: 1, Name: "p"}}, Lanes: []nodetype.HelloLane{{InboundId: 3, Lane: "hop"}},
+	}
+	n := &model.Node{Port: port, Features: prev.ToJSON()}
+	var patch HeartbeatPatch
+	patch.PanelVersion = "3.6.0-lucx.1"
+	(&NodeService{}).fillNodeCapability(context.Background(), srv.Client(), n, "http", u.Hostname(), &patch)
+	got := nodetype.FromJSON(patch.Features)
+	if len(got.Pools) != 1 || len(got.Lanes) != 1 {
+		t.Fatalf("pools and lanes were lost on a failed hello: %+v", got)
 	}
 }

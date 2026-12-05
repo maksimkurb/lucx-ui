@@ -6,12 +6,18 @@ table inet lucx_pool_7 {
         flags interval
         elements = { 2001:db8:1::/48 }
     }
+    set peers6 {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 3m
+        size 65536
+    }
     map src_addrs6 {
         typeof numgen random mod 3 : ip6 saddr
         elements = {
-            0 : 2001:db8:1:16b8:99a1:11a5:dbee:b586,
-            1 : 2001:db8:1:162e:bdf8:42d2:b190:286c,
-            2 : 2001:db8:1:7a08:b37f:e20d:c1b3:bd61,
+            0 : 2001:db8:1:b2ab:89a2:4068:a4fe:6e74,
+            1 : 2001:db8:1:56d1:e68d:65f5:4a85:8ba,
+            2 : 2001:db8:1:1549:48bb:68c9:f12e:f65d,
         }
     }
     map src_ports6 {
@@ -23,10 +29,10 @@ table inet lucx_pool_7 {
     }
     chain prerouting_raw {
         type filter hook prerouting priority raw; policy accept;
-        ip6 daddr @pool6 udp dport 42000-42003 notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx spray lucx-ui:address-pool"
+        ip6 daddr @pool6 udp dport 42000-42003 update @peers6 { ip6 saddr . udp sport } notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx spray lucx-ui:address-pool"
     }
     chain output_raw {
         type filter hook output priority raw; policy accept;
-        ip6 saddr 2001:db8:1::1 udp sport 51820 notrack ip6 flowlabel set 0 ip6 saddr set numgen random mod 3 map @src_addrs6 udp sport set numgen random mod 2 map @src_ports6 counter comment "lucx spray lucx-ui:address-pool"
+        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 daddr . udp dport @peers6 notrack ip6 flowlabel set 0 ip6 saddr set numgen random mod 3 map @src_addrs6 udp sport set numgen random mod 2 map @src_ports6 counter comment "lucx spray lucx-ui:address-pool"
     }
 }

@@ -1457,6 +1457,11 @@ func (s *NodeService) fillNodeCapability(ctx context.Context, client *http.Clien
 	info, err := nodetype.DetectNodeTypeWithClient(ctx, client, baseURL, n.ApiToken)
 	if err != nil || info == nil {
 		info = nodetype.FromPanelVersion(patch.PanelVersion)
+		// LUCX-HOOK: a failed hello must not erase the last known pools and lanes
+		if prev := nodetype.FromJSON(n.Features); prev != nil {
+			info.Pools, info.Lanes = prev.Pools, prev.Lanes
+		}
+		// END LUCX-HOOK
 	}
 	patch.NodeType = info.NodeType
 	patch.Features = info.ToJSON()

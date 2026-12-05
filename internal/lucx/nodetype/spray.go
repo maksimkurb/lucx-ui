@@ -38,6 +38,8 @@ type HelloLane struct {
 	Epoch           int    `json:"epoch" example:"1"`
 	EpochStart      int64  `json:"epochStart" example:"0"`
 	EpochPeriod     int    `json:"epochPeriod" example:"0"`
+	// Digest fingerprints the tables the node derives at Epoch; a master that derives another one warns.
+	Digest string `json:"digest,omitempty" example:"3fa9c1d2b4e5f607"`
 }
 
 // HelloExtras fills the pools and lanes of the hello; the web layer sets it, so this package stays free of the database.

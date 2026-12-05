@@ -10,16 +10,16 @@ table inet lucx_spray {
     map dst_addrs {
         typeof jhash @th,96,32 mod 3 : ip6 daddr
         elements = {
-            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
-            1 : 2001:db8:1:4fa:235d:2a18:2ff3:2d6,
-            2 : 2001:db8:1:2728:35c6:b184:7a23:a3f2,
+            0 : 2001:db8:1:1a84:404d:a64d:7e53:c68d,
+            1 : 2001:db8:1:7a6b:8918:d658:1070:4d83,
+            2 : 2001:db8:1:da1a:3a50:651b:94bd:a3b8,
         }
     }
     map dst_ports {
         typeof jhash @th,96,32 mod 2 : udp dport
         elements = {
-            0 : 40070,
-            1 : 40558,
+            0 : 40088,
+            1 : 40556,
         }
     }
     chain output {
@@ -44,13 +44,35 @@ table inet lucx_spray {
     map dst_addrs {
         typeof numgen inc mod 1 : ip6 daddr
         elements = {
-            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
+            0 : 2001:db8:1:1a84:404d:a64d:7e53:c68d,
         }
     }
     map dst_ports {
         typeof numgen inc mod 1 : udp dport
         elements = {
-            0 : 40070,
+            0 : 40088,
+        }
+    }
+    map rot_a {
+        type inet_service : ipv6_addr
+        elements = {
+            0 : 2001:db8:1:1a84:404d:a64d:7e53:c68d,
+            1 : 2001:db8:1:7a6b:8918:d658:1070:4d83,
+            2 : 2001:db8:1:da1a:3a50:651b:94bd:a3b8,
+        }
+    }
+    map rot_p {
+        type inet_service : inet_service
+        elements = {
+            0 : 40088,
+            1 : 40556,
+        }
+    }
+    map rot_n {
+        type inet_service : inet_service
+        elements = {
+            0 : 3,
+            1 : 2,
         }
     }
     chain output {
@@ -75,16 +97,16 @@ table inet lucx_spray {
     map dst_addrs {
         typeof jhash @th,96,32 mod 3 : ip6 daddr
         elements = {
-            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
-            1 : 2001:db8:1:4fa:235d:2a18:2ff3:2d6,
-            2 : 2001:db8:1:2728:35c6:b184:7a23:a3f2,
+            0 : 2001:db8:1:1a84:404d:a64d:7e53:c68d,
+            1 : 2001:db8:1:7a6b:8918:d658:1070:4d83,
+            2 : 2001:db8:1:da1a:3a50:651b:94bd:a3b8,
         }
     }
     map dst_ports {
         typeof jhash @th,96,32 mod 2 : udp dport
         elements = {
-            0 : 40070,
-            1 : 40558,
+            0 : 40088,
+            1 : 40556,
         }
     }
     chain output {
@@ -109,13 +131,22 @@ uci set firewall.lucx_spray=rule
 uci set firewall.lucx_spray.name='lucx-spray-replies'
 uci set firewall.lucx_spray.src='wan'
 uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.family='ipv6'
+uci set firewall.lucx_spray.src_ip='2001:db8:1::1'
 uci set firewall.lucx_spray.src_port='51820'
+uci set firewall.lucx_spray.dest_port='51821'
 uci set firewall.lucx_spray.target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall reload
-( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * wget -qO /etc/lucx/spray.nft 'https://example.com/sub/abc/spray.nft' && nft -f /etc/lucx/spray.nft # lucx-spray" ) | crontab -
+( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/refresh.sh # lucx-spray" ) | crontab -
 /etc/init.d/cron enable
 /etc/init.d/cron restart
+### /etc/lucx/refresh.sh
+#!/bin/sh
+tmp=/tmp/lucx-spray.new
+wget -qO "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

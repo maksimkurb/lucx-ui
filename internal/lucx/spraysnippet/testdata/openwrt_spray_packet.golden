@@ -10,16 +10,16 @@ table inet lucx_spray {
     map dst_addrs {
         typeof numgen random mod 3 : ip6 daddr
         elements = {
-            0 : 2001:db8:1:cd3c:ff16:6e8f:e29b:c855,
-            1 : 2001:db8:1:80e7:d9e3:8c45:cc4d:f912,
-            2 : 2001:db8:1:7ca:241:49c1:29cb:65b6,
+            0 : 2001:db8:1:172e:ec6c:7df2:906e:be9b,
+            1 : 2001:db8:1:28e:5a51:94a6:5d81:793,
+            2 : 2001:db8:1:c6a2:c28d:d24e:407a:d1d2,
         }
     }
     map dst_ports {
         typeof numgen random mod 2 : udp dport
         elements = {
-            0 : 42002,
-            1 : 42003,
+            0 : 42000,
+            1 : 42001,
         }
     }
     map src_ports {
@@ -37,7 +37,7 @@ table inet lucx_spray {
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool meta l4proto udp notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport 51821 notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
     }
 }
 ### /etc/lucx/spray.nft
@@ -53,16 +53,16 @@ table inet lucx_spray {
     map dst_addrs {
         typeof numgen random mod 3 : ip6 daddr
         elements = {
-            0 : 2001:db8:1:cd3c:ff16:6e8f:e29b:c855,
-            1 : 2001:db8:1:80e7:d9e3:8c45:cc4d:f912,
-            2 : 2001:db8:1:7ca:241:49c1:29cb:65b6,
+            0 : 2001:db8:1:172e:ec6c:7df2:906e:be9b,
+            1 : 2001:db8:1:28e:5a51:94a6:5d81:793,
+            2 : 2001:db8:1:c6a2:c28d:d24e:407a:d1d2,
         }
     }
     map dst_ports {
         typeof numgen random mod 2 : udp dport
         elements = {
-            0 : 42002,
-            1 : 42003,
+            0 : 42000,
+            1 : 42001,
         }
     }
     map src_ports {
@@ -80,7 +80,7 @@ table inet lucx_spray {
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool meta l4proto udp notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport 51821 notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
     }
 }
 ### /etc/lucx/uci.sh
@@ -96,13 +96,22 @@ uci set firewall.lucx_spray=rule
 uci set firewall.lucx_spray.name='lucx-spray-replies'
 uci set firewall.lucx_spray.src='wan'
 uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.family='ipv6'
+uci set firewall.lucx_spray.src_ip='2001:db8:1::1'
 uci set firewall.lucx_spray.src_port='51820'
+uci set firewall.lucx_spray.dest_port='51821'
 uci set firewall.lucx_spray.target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall reload
-( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * wget -qO /etc/lucx/spray.nft 'https://example.com/sub/abc/spray.nft' && nft -f /etc/lucx/spray.nft # lucx-spray" ) | crontab -
+( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/refresh.sh # lucx-spray" ) | crontab -
 /etc/init.d/cron enable
 /etc/init.d/cron restart
+### /etc/lucx/refresh.sh
+#!/bin/sh
+tmp=/tmp/lucx-spray.new
+wget -qO "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

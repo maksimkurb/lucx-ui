@@ -1,0 +1,92 @@
+# lucx-ui address pool rules: lane hop, pick session, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map targets {
+        typeof jhash @th,96,32 mod 3 : ip6 daddr . udp dport
+        elements = {
+            0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
+            1 : 2001:db8:1:7860:15bc:944f:15ae:2acd . 40898,
+            2 : 2001:db8:1:9e8b:6eaa:4287:a7e6:4f39 . 40318,
+        }
+    }
+    chain output_nat {
+        type nat hook output priority -100; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to jhash @th,96,32 mod 3 map @targets comment "lucx hop"
+    }
+}
+### fallback
+# lucx-ui address pool rules: lane hop, pick interval, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map targets {
+        typeof numgen inc mod 1 : ip6 daddr . udp dport
+        elements = {
+            0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
+        }
+    }
+    chain output_nat {
+        type nat hook output priority -100; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to numgen inc mod 1 map @targets comment "lucx hop"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane hop, pick session, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map targets {
+        typeof jhash @th,96,32 mod 3 : ip6 daddr . udp dport
+        elements = {
+            0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
+            1 : 2001:db8:1:7860:15bc:944f:15ae:2acd . 40898,
+            2 : 2001:db8:1:9e8b:6eaa:4287:a7e6:4f39 . 40318,
+        }
+    }
+    chain output_nat {
+        type nat hook output priority -100; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to jhash @th,96,32 mod 3 map @targets comment "lucx hop"
+    }
+}
+### /etc/lucx/refresh.sh
+#!/bin/sh
+tmp=/tmp/lucx-spray.new
+curl -fsSo "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+### /etc/systemd/system/lucx-spray.service
+[Unit]
+Description=Refresh lucx spray rules
+
+[Service]
+Type=oneshot
+ExecStart=/etc/lucx/refresh.sh
+### /etc/systemd/system/lucx-spray.timer
+[Unit]
+Description=Refresh lucx spray rules
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+Session pick hashes the WireGuard receiver index; spray.fallback.nft (interval pick) is provided in case your nft cannot load it.

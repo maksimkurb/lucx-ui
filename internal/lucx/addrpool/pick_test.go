@@ -110,13 +110,13 @@ func TestPickAvoidsReservedAddresses(t *testing.T) {
 
 func TestPickIPv4SlashThirtyTwoUnitsAreWholeAddresses(t *testing.T) {
 	s := Spec{Ban4: 32, Ban6: 64, Prefixes: []netip.Prefix{netip.MustParsePrefix("198.51.100.0/30")}}
-	got := Pick(s, 4, 5)
+	got := Pick(s, 2, 5)
 	seen := map[netip.Addr]bool{}
 	for _, a := range got {
 		seen[a] = true
 	}
-	if len(seen) != 4 {
-		t.Fatalf("a /30 holds four /32 units: %v", got)
+	if len(seen) != 2 {
+		t.Fatalf("a /30 holds two usable /32 units (not the network or broadcast address): %v", got)
 	}
 }
 
@@ -146,5 +146,26 @@ func TestBanLengthChangesUnitCount(t *testing.T) {
 	}
 	if got := spec6(64, "2001:db8::/120").Units(); got != 1 {
 		t.Fatalf("a prefix longer than the ban is one unit: %d", got)
+	}
+}
+
+func TestSingleAddressUnitsSkipNetworkBroadcastAndCanonical(t *testing.T) {
+	spec := Spec{Ban4: 32, Canonical4: netip.MustParseAddr("198.51.100.1"), Prefixes: []netip.Prefix{netip.MustParsePrefix("198.51.100.0/29")}}
+	for seed := uint64(0); seed < 40; seed++ {
+		for _, a := range Pick(spec, 8, seed) {
+			if s := a.String(); s == "198.51.100.0" || s == "198.51.100.7" || s == "198.51.100.1" {
+				t.Fatalf("seed %d picked the network, broadcast or canonical address %s", seed, s)
+			}
+		}
+	}
+	seen := map[netip.Addr]bool{}
+	for _, a := range Pick(spec, 5, 1) {
+		seen[a] = true
+	}
+	if len(seen) != 5 {
+		t.Fatalf("a /29 has 5 usable units besides the canonical: %v", seen)
+	}
+	if spec.Units() != 5 {
+		t.Fatalf("Units must count usable addresses: %d", spec.Units())
 	}
 }

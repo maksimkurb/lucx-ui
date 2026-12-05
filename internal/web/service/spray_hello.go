@@ -16,6 +16,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
@@ -51,6 +52,7 @@ func HelloSpray() ([]nodetype.HelloPool, []nodetype.HelloLane) {
 			Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
 			PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
 			Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+			Digest: addrpool.Digest(spec, laneConfig(l), plan, l.Epoch),
 		})
 	}
 	return pools, out
@@ -115,7 +117,7 @@ func ResolveNodeLane(nodeId int, match func(nodetype.HelloLane) bool) (*RemoteLa
 			if err != nil {
 				return nil, err
 			}
-			return &RemoteLane{
+			rl := &RemoteLane{
 				Spec: spec, Port: l.Port,
 				Plan: addrpool.Sizing{Addrs: l.PlanAddrs, Ports: l.PlanPorts, ClientPorts: l.PlanClientPorts},
 				Lane: &model.InboundLane{
@@ -124,7 +126,13 @@ func ResolveNodeLane(nodeId int, match func(nodetype.HelloLane) bool) (*RemoteLa
 					Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
 					Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
 				},
-			}, nil
+			}
+			if l.Digest != "" {
+				if got := addrpool.Digest(rl.Spec, laneConfig(rl.Lane), rl.Plan, l.Epoch); got != l.Digest {
+					logger.Warningf("node %d lane %s of inbound %d derives other tables here (digest %s, node %s): the two builds differ, paths may not match", nodeId, l.Lane, l.InboundId, got, l.Digest)
+				}
+			}
+			return rl, nil
 		}
 	}
 	return nil, fmt.Errorf("node %d publishes no matching lane", nodeId)

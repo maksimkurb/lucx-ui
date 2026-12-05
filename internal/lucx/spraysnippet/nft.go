@@ -120,9 +120,9 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		elems(&w, items)
 		w.l(1, "}")
 		out = append(out, fmt.Sprintf(`%s notrack%s udp sport set numgen random mod %d map @pick %s daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"`,
-			strings.Split(match, " udp sport")[0], flow, mod, ip))
-		pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp dport @s2a notrack %s saddr set %s udp sport set %d%s counter comment "lucx mirror reply"`,
-			wan, ip, ip, p.canonical(), p.ServerPort, dportBack(p)))
+			match, flow, mod, ip))
+		pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @s2a notrack %s saddr set %s udp sport set %d%s counter comment "lucx mirror reply"`,
+			wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, p.canonical(), p.ServerPort, dportBack(p)))
 	case addrpool.LaneHop:
 		n := modulus(mode, len(ft.Addrs))
 		w.l(1, "map targets {")
@@ -169,12 +169,15 @@ func renderNft(p Params, mode addrpool.Mode) string {
 			w.l(1, "}")
 			_ = ks
 			rule += fmt.Sprintf(" udp sport set numgen random mod %d map @src_ports", len(ports))
-			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool meta l4proto udp notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
-				wan, ip, ip, p.canonical(), p.ServerPort, dportBack(p)))
+			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport %d notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
+				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, p.ClientListen, ip, p.canonical(), p.ServerPort, dportBack(p)))
 		} else {
 			pre = append(pre, fmt.Sprintf(`%s%s saddr %s udp sport %d notrack counter comment "lucx canonical reply"`, wan, ip, p.canonical(), p.ServerPort))
 		}
 		out = append(out, rule+` counter comment "lucx `+string(p.Lane)+`"`)
+		if mode == addrpool.PickInterval {
+			writeRotation(&w, p, ft)
+		}
 	}
 	if len(out) > 0 {
 		w.l(1, "chain output {")
@@ -246,4 +249,30 @@ func mirrorMaps(ft addrpool.FamilyTables) (keys []uint16, s2a map[uint16]netip.A
 	}
 	sort.Slice(keys, func(a, b int) bool { return keys[a] < keys[b] })
 	return keys, ft.S2A, ft.S2P
+}
+
+// writeRotation stores every address and port of the epoch inside the table, so rotate.sh reads them from
+// the loaded rules and a refetched table can never be paired with stale lists.
+func writeRotation(w *nw, p Params, ft addrpool.FamilyTables) {
+	typ := map[bool]string{true: "ipv6_addr", false: "ipv4_addr"}[p.V6]
+	w.l(1, "map rot_a {")
+	w.l(2, "type inet_service : %s", typ)
+	items := make([]string, len(ft.Addrs))
+	for i, a := range ft.Addrs {
+		items[i] = a.String()
+	}
+	elems(w, items)
+	w.l(1, "}")
+	w.l(1, "map rot_p {")
+	w.l(2, "type inet_service : inet_service")
+	items = make([]string, len(ft.Ports))
+	for i, v := range ft.Ports {
+		items[i] = fmt.Sprint(v)
+	}
+	elems(w, items)
+	w.l(1, "}")
+	w.l(1, "map rot_n {")
+	w.l(2, "type inet_service : inet_service")
+	elems(w, []string{fmt.Sprint(len(ft.Addrs)), fmt.Sprint(len(ft.Ports))})
+	w.l(1, "}")
 }

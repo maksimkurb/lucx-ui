@@ -185,9 +185,21 @@ func Generate(t Table) (string, error) {
 		w.line(2, "elements = { %s }", joinPrefixes(f.prefixes))
 		w.line(1, "}")
 	}
-	hasHop := false
+	hasHop, hasStateless := false, false
 	for _, l := range lanes {
 		hasHop = hasHop || l.Cfg.Lane == addrpool.LaneHop
+		hasStateless = hasStateless || l.Cfg.Lane == addrpool.LaneMirror || l.Cfg.Lane == addrpool.LaneSpray
+	}
+	if hasStateless {
+		// peers learns the clients whose packets were folded here, so only their replies are rewritten
+		for _, f := range vs {
+			w.line(1, "set peers%s {", f.suffix)
+			w.line(2, "type %s_addr . inet_service", map[bool]string{true: "ipv6", false: "ipv4"}[f.v6])
+			w.line(2, "flags dynamic,timeout")
+			w.line(2, "timeout 3m")
+			w.line(2, "size 65536")
+			w.line(1, "}")
+		}
 	}
 	if hasHop && t.CtTimeout {
 		for _, f := range vs {
@@ -286,6 +298,9 @@ func writeRaw(w *writer, t Table, lanes []LaneTable, vs []famView) {
 		for _, f := range vs {
 			base := fmt.Sprintf("%s daddr @pool%s udp dport %s", f.ip, f.suffix, portRange(l))
 			fold := fmt.Sprintf("notrack %s daddr set %s udp dport set %d", f.ip, f.canonical, t.Listen)
+			if l.Cfg.Lane == addrpool.LaneMirror || l.Cfg.Lane == addrpool.LaneSpray {
+				fold = fmt.Sprintf("update @peers%s { %s saddr . udp sport } ", f.suffix, f.ip) + fold
+			}
 			switch l.Cfg.Lane {
 			case addrpool.LaneHop:
 				if t.CtTimeout {
@@ -341,16 +356,16 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 		for _, l := range lanes {
 			switch l.Cfg.Lane {
 			case addrpool.LaneMirror:
-				w.line(2, `%s udp dport @s2a%s notrack%s %s saddr set udp dport map @s2a%s udp sport set udp dport map @s2p%s counter comment "lucx mirror %s"`,
-					from, f.suffix, flow, f.ip, f.suffix, f.suffix, OwnerComment)
+				w.line(2, `%s %s daddr . udp dport @peers%s udp dport @s2a%s notrack%s %s saddr set udp dport map @s2a%s udp sport set udp dport map @s2p%s counter comment "lucx mirror %s"`,
+					from, f.ip, f.suffix, f.suffix, flow, f.ip, f.suffix, f.suffix, OwnerComment)
 			case addrpool.LaneSpray:
 				d := addrpool.Derive(t.Spec, l.Cfg, l.Plan, l.Epoch)
 				ft := d.V4
 				if f.v6 {
 					ft = d.V6
 				}
-				w.line(2, `%s notrack%s %s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s counter comment "lucx spray %s"`,
-					from, flow, f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix, OwnerComment)
+				w.line(2, `%s %s daddr . udp dport @peers%s notrack%s %s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s counter comment "lucx spray %s"`,
+					from, f.ip, f.suffix, flow, f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix, OwnerComment)
 			}
 		}
 		if f.v6 && onlyFlowLanes(lanes) {

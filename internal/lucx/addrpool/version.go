@@ -27,14 +27,14 @@ type LaneConfig struct {
 }
 
 // ConfigVersion is a stable digest of the pool and lane config. A change of
-// any input yields a new value, which starts a new epoch.
-func ConfigVersion(spec Spec, lc LaneConfig) string {
+// any input, the effective sizing included, yields a new value, which starts a new epoch.
+func ConfigVersion(spec Spec, lc LaneConfig, plan Sizing) string {
 	var b strings.Builder
 	for _, p := range spec.Prefixes {
 		b.WriteString(p.String())
 		b.WriteByte(',')
 	}
-	fmt.Fprintf(&b, "|%d|%d|%s|%s|%+v", spec.Ban6, spec.Ban4, spec.Canonical6, spec.Canonical4, lc)
+	fmt.Fprintf(&b, "|%d|%d|%s|%s|%+v|%+v", spec.Ban6, spec.Ban4, spec.Canonical6, spec.Canonical4, lc, plan)
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:8])
 }

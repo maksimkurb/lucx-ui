@@ -9,7 +9,6 @@ package addrpool
 import (
 	"math"
 	"math/bits"
-	"math/rand/v2"
 	"net/netip"
 	"sort"
 )
@@ -30,7 +29,28 @@ func (s Spec) unitCount(p netip.Prefix) uint64 {
 	if shift > maxUnitBits {
 		shift = maxUnitBits
 	}
-	return 1 << shift
+	n := uint64(1) << shift
+	if s.skipsEnds(p) {
+		n -= 2
+		if s.canonicalSlot(p) >= 0 {
+			n--
+		}
+	}
+	return n
+}
+
+// skipsEnds is true for an IPv4 prefix split into single addresses: its network and broadcast addresses are not hosts.
+func (s Spec) skipsEnds(p netip.Prefix) bool {
+	return p.Addr().Is4() && s.unitLen(p) == 32 && p.Bits() < 31
+}
+
+// canonicalSlot is the offset of the canonical address inside p, or -1.
+func (s Spec) canonicalSlot(p netip.Prefix) int {
+	if !s.Canonical4.IsValid() || !p.Contains(s.Canonical4) {
+		return -1
+	}
+	c, b := s.Canonical4.As4(), p.Masked().Addr().As4()
+	return int((uint32(c[0])<<24 | uint32(c[1])<<16 | uint32(c[2])<<8 | uint32(c[3])) - (uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])))
 }
 
 // Units is the number of distinct ban units in the pool, saturating.
@@ -57,8 +77,6 @@ func (s Spec) Family(v6 bool) Spec {
 	}
 	return out
 }
-
-func newRand(seed uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)) }
 
 // quotas splits k units over the prefixes: every prefix once, the rest by size, capped at its units.
 func quotas(counts []uint64, k int) []int {
@@ -114,7 +132,7 @@ func quotas(counts []uint64, k int) []int {
 }
 
 // distinctIndexes draws q distinct values below count.
-func distinctIndexes(r *rand.Rand, count uint64, q int) []uint64 {
+func distinctIndexes(r *drng, count uint64, q int) []uint64 {
 	if uint64(q) >= count {
 		out := make([]uint64, count)
 		for i := range out {
@@ -185,7 +203,7 @@ func shl(v uint64, n int) u128 {
 }
 
 // addrIn builds the address of unit idx inside p with a random host part.
-func (s Spec) addrIn(r *rand.Rand, p netip.Prefix, idx uint64) netip.Addr {
+func (s Spec) addrIn(r *drng, p netip.Prefix, idx uint64) netip.Addr {
 	unitLen := s.unitLen(p)
 	if p.Addr().Is4() {
 		return s.addrIn4(r, p, unitLen, idx)
@@ -217,12 +235,20 @@ func (s Spec) addrIn(r *rand.Rand, p netip.Prefix, idx uint64) netip.Addr {
 	}
 }
 
-func (s Spec) addrIn4(r *rand.Rand, p netip.Prefix, unitLen int, idx uint64) netip.Addr {
+func (s Spec) addrIn4(r *drng, p netip.Prefix, unitLen int, idx uint64) netip.Addr {
 	b := p.Masked().Addr().As4()
 	base := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
 	hostBits := 32 - unitLen
 	base += uint32(idx << hostBits)
 	if hostBits == 0 {
+		if s.skipsEnds(p) {
+			// unit idx counts usable hosts: skip the network address and the canonical one
+			off := idx + 1
+			if c := s.canonicalSlot(p); c >= 0 && off >= uint64(c) {
+				off++
+			}
+			return v4(uint32(p.Masked().Addr().As4()[0])<<24 | uint32(p.Masked().Addr().As4()[1])<<16 | uint32(p.Masked().Addr().As4()[2])<<8 | uint32(p.Masked().Addr().As4()[3]) + uint32(off))
+		}
 		return v4(base)
 	}
 	for {

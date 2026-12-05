@@ -9,6 +9,7 @@ package addrpool
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"net/netip"
 	"sort"
@@ -120,7 +121,7 @@ func pickPorts(seed uint64, lo, hi, n int) []uint16 {
 
 // Derive builds the tables of one epoch. The same inputs give the same tables on every machine.
 func Derive(spec Spec, lc LaneConfig, plan Sizing, epoch int) Tables {
-	version := ConfigVersion(spec, lc)
+	version := ConfigVersion(spec, lc, plan)
 	t := Tables{Epoch: epoch, Version: version}
 	for _, v6 := range []bool{true, false} {
 		fs := spec.Family(v6)
@@ -165,4 +166,32 @@ func EffectiveEpoch(epoch int, start int64, period int, now int64) int {
 		return epoch
 	}
 	return epoch + int((now-start)/int64(period))
+}
+
+// MinEpochPeriod keeps timed epochs longer than twice the router refetch interval (10 minutes).
+const MinEpochPeriod = 1200
+
+// Digest is a short fingerprint of the derived tables of an epoch. A node publishes it so a master
+// that derives different tables (a different build) can warn instead of silently breaking paths.
+func Digest(spec Spec, lc LaneConfig, plan Sizing, epoch int) string {
+	t := Derive(spec, lc, plan, epoch)
+	h := sha256.New()
+	for _, ft := range []FamilyTables{t.V6, t.V4} {
+		fmt.Fprintf(h, "c=%s;", ft.Canonical)
+		for _, a := range ft.Addrs {
+			fmt.Fprintf(h, "a=%s;", a)
+		}
+		for _, p := range ft.Ports {
+			fmt.Fprintf(h, "p=%d;", p)
+		}
+		keys := make([]int, 0, len(ft.S2A))
+		for k := range ft.S2A {
+			keys = append(keys, int(k))
+		}
+		sort.Ints(keys)
+		for _, k := range keys {
+			fmt.Fprintf(h, "m=%d>%s:%d;", k, ft.S2A[uint16(k)], ft.S2P[uint16(k)])
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)[:8])
 }

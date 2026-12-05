@@ -74,7 +74,7 @@ func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesReq
 	var ids []int
 	err := database.GetDB().Table("client_inbounds").
 		Joins("JOIN clients ON clients.id = client_inbounds.client_id").
-		Where("clients.sub_id = ? AND clients.sub_id <> ''", subId).Pluck("client_inbounds.inbound_id", &ids).Error
+		Where("clients.sub_id = ? AND clients.sub_id <> '' AND clients.enable = ? AND (clients.expiry_time <= 0 OR clients.expiry_time > ?)", subId, true, time.Now().UnixMilli()).Pluck("client_inbounds.inbound_id", &ids).Error
 	if err != nil || len(ids) == 0 {
 		return spraysnippet.Bundle{}, fmt.Errorf("subscription not found")
 	}

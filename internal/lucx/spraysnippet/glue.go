@@ -15,6 +15,9 @@ import (
 
 func notes(p Params) []string {
 	n := []string{"The rules live in their own nft table and never touch the router's firewall chains."}
+	if p.Format != FormatOpenWrt && p.Lane != addrpool.LaneHop {
+		n = append(n, fmt.Sprintf("Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from %s port %d.", p.canonical(), p.ServerPort))
+	}
 	switch p.Lane {
 	case addrpool.LaneSpray, addrpool.LaneCanonical, addrpool.LaneMirror:
 		n = append(n, "Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.")
@@ -46,12 +49,17 @@ uci set firewall.lucx_spray=rule
 uci set firewall.lucx_spray.name='lucx-spray-replies'
 uci set firewall.lucx_spray.src='wan'
 uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.family='%s'
+uci set firewall.lucx_spray.src_ip='%s'
 uci set firewall.lucx_spray.src_port='%d'
-uci set firewall.lucx_spray.target='ACCEPT'
+%suci set firewall.lucx_spray.target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall reload
-%s`, p.ServerPort, cronLines(p)), Exec: true},
+%s`, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6], p.canonical(), p.ServerPort, destPortLine(p), cronLines(p)), Exec: true},
 		)
+		if p.FetchURL != "" {
+			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p, "wget -qO"), Exec: true})
+		}
 		if p.Pick == addrpool.PickInterval {
 			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
 				File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
@@ -67,7 +75,8 @@ uci commit firewall
 		}
 		if p.FetchURL != "" {
 			b.Files = append(b.Files,
-				File{Path: "/etc/systemd/system/lucx-spray.service", Content: fmt.Sprintf("[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/bin/sh -c \"curl -fsS '%s' -o /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft\"\n", p.FetchURL)},
+				File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p, "curl -fsSo"), Exec: true},
+				File{Path: "/etc/systemd/system/lucx-spray.service", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/refresh.sh\n"},
 				File{Path: "/etc/systemd/system/lucx-spray.timer", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Timer]\nOnBootSec=30\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n"},
 			)
 		}
@@ -123,41 +132,19 @@ func dest(p Params, addr string, port uint16) string {
 }
 
 // rotateScript swaps the one-element maps of an interval pick atomically, one list index per time slot.
+// The lists are read from the loaded table, so a refetched table brings its own addresses.
 func rotateScript(p Params) string {
-	ft := p.tables()
-	ip := p.ip()
 	t := p.table()
-	var addrs, ports, pairs []string
-	for i := range ft.Addrs {
-		addrs = append(addrs, ft.Addrs[i].String())
-	}
-	for _, x := range ft.Ports {
-		ports = append(ports, fmt.Sprint(x))
-	}
-	for i := range ft.Addrs {
-		pairs = append(pairs, fmt.Sprintf("%s . %d", ft.Addrs[i], hopPort(ft, p, i)))
-	}
 	var w strings.Builder
-	fmt.Fprintf(&w, "#!/bin/sh\n# lucx-ui: rotate the path every %d seconds (epoch %d).\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.Epoch, p.IntervalSec)
-	w.WriteString("pick() { n=$1; shift; shift $(( slot % n )); echo \"$1\"; }\n")
-	fmt.Fprintf(&w, "nft -f - <<EOF\n")
-	if p.Lane == addrpool.LaneHop {
-		fmt.Fprintf(&w, "flush map inet %s targets\nadd element inet %s targets { 0 : $(pick %d %s) }\n", t, t, len(pairs), strings.Join(quoteAll(pairs), " "))
-	} else {
-		fmt.Fprintf(&w, "flush map inet %s dst_addrs\nadd element inet %s dst_addrs { 0 : $(pick %d %s) }\n", t, t, len(addrs), strings.Join(addrs, " "))
-		fmt.Fprintf(&w, "flush map inet %s dst_ports\nadd element inet %s dst_ports { 0 : $(pick %d %s) }\n", t, t, len(ports), strings.Join(ports, " "))
-	}
+	fmt.Fprintf(&w, "#!/bin/sh\n# lucx-ui: rotate the path every %d seconds.\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.IntervalSec)
+	fmt.Fprintf(&w, "get() { nft get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | sed -n 's/.*elements = { *[0-9]* : \\([^ ,}]*\\).*/\\1/p'; }\n", t)
+	w.WriteString("na=$(get rot_n 0); np=$(get rot_n 1)\n[ -n \"$na\" ] && [ -n \"$np\" ] || exit 1\n")
+	w.WriteString("a=$(get rot_a $(( slot % na ))); p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\n")
+	w.WriteString("nft -f - <<EOF\n")
+	fmt.Fprintf(&w, "flush map inet %s dst_addrs\nadd element inet %s dst_addrs { 0 : $a }\n", t, t)
+	fmt.Fprintf(&w, "flush map inet %s dst_ports\nadd element inet %s dst_ports { 0 : $p }\n", t, t)
 	w.WriteString("EOF\n")
-	_ = ip
 	return w.String()
-}
-
-func quoteAll(s []string) []string {
-	out := make([]string, len(s))
-	for i, v := range s {
-		out[i] = "'" + v + "'"
-	}
-	return out
 }
 
 // cronLines makes a router refetch the rules from the subscription server, which tracks pool and epoch changes.
@@ -165,8 +152,26 @@ func cronLines(p Params) string {
 	if p.FetchURL == "" {
 		return ""
 	}
-	return fmt.Sprintf(`( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * wget -qO /etc/lucx/spray.nft '%s' && nft -f /etc/lucx/spray.nft # lucx-spray" ) | crontab -
+	return `( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/refresh.sh # lucx-spray" ) | crontab -
 /etc/init.d/cron enable
 /etc/init.d/cron restart
-`, p.FetchURL)
+`
+}
+
+func destPortLine(p Params) string {
+	if p.ClientListen > 0 {
+		return fmt.Sprintf("uci set firewall.lucx_spray.dest_port='%d'\n", p.ClientListen)
+	}
+	return ""
+}
+
+// refreshScript replaces the rules only with a download that nft accepts: a truncated file or an error
+// page left in an fw4 include would stop the firewall from loading.
+func refreshScript(p Params, fetch string) string {
+	return fmt.Sprintf(`#!/bin/sh
+tmp=/tmp/lucx-spray.new
+%s "$tmp" '%s' || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+`, fetch, p.FetchURL)
 }

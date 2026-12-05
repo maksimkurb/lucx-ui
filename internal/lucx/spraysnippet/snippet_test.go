@@ -8,6 +8,7 @@ package spraysnippet
 
 import (
 	"flag"
+	"fmt"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -49,7 +50,7 @@ func cases() map[string]Params {
 		"openwrt_spray_packet":   params(addrpool.LaneSpray, addrpool.PickPacket, FormatOpenWrt),
 		"openwrt_canonical_sess": params(addrpool.LaneCanonical, addrpool.PickSession, FormatOpenWrt),
 		"nft_mirror_mirror":      params(addrpool.LaneMirror, addrpool.PickMirror, FormatNft),
-		"nft_hop_interval":       params(addrpool.LaneHop, addrpool.PickInterval, FormatNft),
+		"nft_hop_session":        params(addrpool.LaneHop, addrpool.PickSession, FormatNft),
 		"iptables_hop_session":   params(addrpool.LaneHop, addrpool.PickSession, FormatIptables),
 	}
 }
@@ -204,7 +205,7 @@ func runRotate(t *testing.T, p Params, now int) string {
 			t.Fatal(err)
 		}
 	}
-	write("nft", "#!/bin/sh\ncat\n")
+	write("nft", fakeNft(p))
 	write("date", "#!/bin/sh\necho "+strconv.Itoa(now)+"\n")
 	write("rotate.sh", script)
 	cmd := exec.Command("/bin/sh", dir+"/rotate.sh")
@@ -235,12 +236,38 @@ func TestRotateScriptWalksTheDerivedLists(t *testing.T) {
 	}
 }
 
-func TestRotateScriptForHop(t *testing.T) {
-	p := params(addrpool.LaneHop, addrpool.PickInterval, FormatOpenWrt)
-	ft := p.tables()
-	out := runRotate(t, p, 2*p.IntervalSec)
-	want := ft.Addrs[2%len(ft.Addrs)].String() + " . "
-	if !strings.Contains(out, "targets { 0 : "+want) {
-		t.Fatalf("want %s in\n%s", want, out)
+func TestHopRefusesPerPacketPicks(t *testing.T) {
+	for _, m := range []addrpool.Mode{addrpool.PickInterval, addrpool.PickPacket} {
+		if _, err := Render(params(addrpool.LaneHop, m, FormatNft)); err == nil {
+			t.Fatalf("hop with pick %s must be refused on nft", m)
+		}
 	}
+}
+
+func TestMirrorNeedsClientListenPort(t *testing.T) {
+	p := params(addrpool.LaneMirror, addrpool.PickMirror, FormatNft)
+	p.ClientListen = 0
+	if _, err := Render(p); err == nil || !strings.Contains(err.Error(), "listen port") {
+		t.Fatalf("want a listen port error, got %v", err)
+	}
+}
+
+// fakeNft answers "get element" from the lists of the epoch and echoes what rotate.sh loads.
+func fakeNft(p Params) string {
+	ft := p.tables()
+	var b strings.Builder
+	b.WriteString("#!/bin/sh\nif [ \"$1\" = get ]; then\n  case \"$5 $6\" in\n")
+	put := func(m string, i int, v string) {
+		fmt.Fprintf(&b, "  '%s { %d }') echo '  elements = { %d : %s }';;\n", m, i, i, v)
+	}
+	for i, a := range ft.Addrs {
+		put("rot_a", i, a.String())
+	}
+	for i, v := range ft.Ports {
+		put("rot_p", i, strconv.Itoa(int(v)))
+	}
+	put("rot_n", 0, strconv.Itoa(len(ft.Addrs)))
+	put("rot_n", 1, strconv.Itoa(len(ft.Ports)))
+	b.WriteString("  esac\nelse cat; fi\n")
+	return b.String()
 }

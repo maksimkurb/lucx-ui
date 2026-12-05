@@ -55,6 +55,15 @@ func goldenCases() map[string]Table {
 func TestGenerateMatchesReviewedGolden(t *testing.T) {
 	for name, tb := range goldenCases() {
 		t.Run(name, func(t *testing.T) {
+			if os.Getenv("UPDATE_GOLDEN") == "1" {
+				got, gerr := Generate(tb)
+				if gerr != nil {
+					t.Fatal(gerr)
+				}
+				if werr := os.WriteFile("testdata/"+name+".golden", []byte(got), 0o644); werr != nil {
+					t.Fatal(werr)
+				}
+			}
 			want, err := os.ReadFile("testdata/" + name + ".golden")
 			if err != nil {
 				t.Fatal(err)
@@ -177,5 +186,23 @@ func TestGeneratedTablesPassNftCheck(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRepliesAreRewrittenOnlyForLearnedPeers(t *testing.T) {
+	for _, name := range []string{"mirror", "spray"} {
+		out, err := Generate(goldenCases()[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"set peers6 {", "flags dynamic,timeout", "update @peers6 { ip6 saddr . udp sport }", "ip6 daddr . udp dport @peers6"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: missing %q: a hop client or a direct canonical client would get its replies rewritten", name, want)
+			}
+		}
+	}
+	out, _ := Generate(goldenCases()["canonical"])
+	if strings.Contains(out, "peers") {
+		t.Error("canonical lane rewrites no replies and needs no peers set")
 	}
 }

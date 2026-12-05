@@ -30,7 +30,7 @@ func seedPoolHost(t *testing.T, ib *model.Inbound, pick, interval string) *model
 	t.Helper()
 	pool, err := (&service.AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{
 		{Source: "static", Prefix: "2001:db8:5::/48"}, {Source: "static", Prefix: "198.51.100.0/24"},
-	}})
+	}, Canonical6: "2001:db8:5::1", Canonical4: "198.51.100.1"})
 	if err != nil {
 		t.Fatal(err)
 	}

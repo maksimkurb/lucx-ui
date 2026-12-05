@@ -9,6 +9,8 @@ package service
 import (
 	"fmt"
 	"net/netip"
+	"os"
+	"strconv"
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
@@ -98,13 +100,14 @@ func validateTunnel(t *model.Ipv6Tunnel) error {
 		}
 		t.Prefixes[i] = pp.String()
 	}
-	for _, a := range []string{t.InnerLocal, t.InnerRemote} {
-		if a == "" {
-			continue
+	if t.InnerLocal != "" {
+		if _, err := netip.ParsePrefix(t.InnerLocal); err != nil {
+			return fmt.Errorf("inner local address %q needs a prefix length such as 2001:db8:1::2/64: %w", t.InnerLocal, err)
 		}
-		host, _, _ := strings.Cut(a, "/")
-		if _, err := netip.ParseAddr(host); err != nil {
-			return fmt.Errorf("inner address %q: %w", a, err)
+	}
+	if t.InnerRemote != "" {
+		if _, err := netip.ParseAddr(t.InnerRemote); err != nil {
+			return fmt.Errorf("inner remote address %q: %w", t.InnerRemote, err)
 		}
 	}
 	if t.UpdateUrl != "" && !strings.HasPrefix(t.UpdateUrl, "https://") {
@@ -142,6 +145,9 @@ func (s *Ipv6TunnelService) assignTable(t *model.Ipv6Tunnel) error {
 	}
 	if t.RulePrio == 0 {
 		t.RulePrio = t.RouteTable
+	}
+	if err := checkRouteNumbers(t.RouteTable, t.RulePrio); err != nil {
+		return err
 	}
 	var clash int64
 	database.GetDB().Model(&model.Ipv6Tunnel{}).Where("route_table = ? AND id != ?", t.RouteTable, t.Id).Count(&clash)
@@ -249,4 +255,28 @@ func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []n
 		}
 	}
 	return cfgs, local, nil
+}
+
+// rtTablesFile lists the named routing tables of the host; a var so tests can point elsewhere.
+var rtTablesFile = "/etc/iproute2/rt_tables"
+
+// checkRouteNumbers keeps a tunnel out of the host's own routing tables and rule priorities.
+func checkRouteNumbers(table, prio int) error {
+	if table < 1 || (table >= 253 && table <= 255) {
+		return fmt.Errorf("route table %d is reserved (default, main, local)", table)
+	}
+	if prio < 1 || prio > 32765 {
+		return fmt.Errorf("rule priority %d must be between 1 and 32765", prio)
+	}
+	data, err := os.ReadFile(rtTablesFile)
+	if err != nil {
+		return nil
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(strings.SplitN(line, "#", 2)[0])
+		if len(f) >= 2 && f[0] == strconv.Itoa(table) {
+			return fmt.Errorf("route table %d is already named %q in %s", table, f[1], rtTablesFile)
+		}
+	}
+	return nil
 }

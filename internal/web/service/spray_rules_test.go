@@ -19,7 +19,7 @@ func sprayRulesFixture(t *testing.T) (laneId int) {
 	t.Helper()
 	poolTestDB(t)
 	addTestInbound(t, 1)
-	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,9 +2,9 @@
 #!/bin/sh
 # lucx-ui address pool rules for iptables: one path per connection.
 ip6tables -t nat -N LUCX_SPRAY 2>/dev/null || ip6tables -t nat -F LUCX_SPRAY
-ip6tables -t nat -A LUCX_SPRAY -m statistic --mode nth --every 3 --packet 0 -j DNAT --to-destination [2001:db8:1:fb82:1a37:6639:f3c4:c69a]:40768
-ip6tables -t nat -A LUCX_SPRAY -m statistic --mode nth --every 2 --packet 0 -j DNAT --to-destination [2001:db8:1:48b1:4667:808c:24aa:ce30]:40838
-ip6tables -t nat -A LUCX_SPRAY -j DNAT --to-destination [2001:db8:1:8e6e:5809:c070:6392:a92a]:40768
+ip6tables -t nat -A LUCX_SPRAY -m statistic --mode nth --every 3 --packet 0 -j DNAT --to-destination [2001:db8:1:90ea:3bca:a990:8afa:19d9]:40318
+ip6tables -t nat -A LUCX_SPRAY -m statistic --mode nth --every 2 --packet 0 -j DNAT --to-destination [2001:db8:1:7860:15bc:944f:15ae:2acd]:40898
+ip6tables -t nat -A LUCX_SPRAY -j DNAT --to-destination [2001:db8:1:9e8b:6eaa:4287:a7e6:4f39]:40318
 ip6tables -t nat -C OUTPUT -d 2001:db8:1::1 -p udp --dport 51820 -j LUCX_SPRAY 2>/dev/null || ip6tables -t nat -A OUTPUT -d 2001:db8:1::1 -p udp --dport 51820 -j LUCX_SPRAY
 ### notes
 iptables chooses a new path only for a new connection (conntrack); it cannot pick per packet or fold replies statelessly. Use nftables for that.

@@ -106,6 +106,12 @@ func Validate(p Params) error {
 	if !p.canonical().IsValid() || len(p.Spec.Family(p.V6).Prefixes) == 0 {
 		return fmt.Errorf("the pool has no %s prefix with a canonical address", map[bool]string{true: "IPv6", false: "IPv4"}[p.V6])
 	}
+	if (p.Lane == addrpool.LaneMirror || p.Lane == addrpool.LaneSpray) && p.ClientListen < 1 {
+		return fmt.Errorf("lane %s rewrites the client source port, so replies can only be restored for a client with a fixed listen port: set the client listen port", p.Lane)
+	}
+	if p.Lane == addrpool.LaneHop && p.Format != FormatIptables && p.Pick != addrpool.PickSession {
+		return fmt.Errorf("lane hop picks a path once per new connection (conntrack keeps the first one while the tunnel lives): use pick session")
+	}
 	if p.Pick == addrpool.PickInterval && p.IntervalSec < 5 {
 		return fmt.Errorf("the interval must be at least 5 seconds")
 	}
