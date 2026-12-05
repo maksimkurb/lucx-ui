@@ -26,6 +26,66 @@
       }
     },
     "schemas": {
+      "AddressPool": {
+        "description": "AddressPool is a set of prefixes a node answers on; NodeId nil means this panel.",
+        "properties": {
+          "ban4": {
+            "example": 32,
+            "type": "integer"
+          },
+          "ban6": {
+            "example": 64,
+            "type": "integer"
+          },
+          "canonical4": {
+            "example": "203.0.113.1",
+            "type": "string"
+          },
+          "canonical6": {
+            "example": "2001:db8:1::1",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "example": 1,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PoolItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "example": "main-pool",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "nodeId": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ban4",
+          "ban6",
+          "canonical4",
+          "canonical6",
+          "createdAt",
+          "id",
+          "items",
+          "name",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "AllSetting": {
         "properties": {
           "datepicker": {
@@ -3616,6 +3676,11 @@
           "sortOrder": {
             "type": "integer"
           },
+          "sprayProfileId": {
+            "description": "LUCX-HOOK: address-pool spray profile (0 = none).",
+            "example": 0,
+            "type": "integer"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -3668,6 +3733,7 @@
           "sniSharedRandom",
           "sockoptParams",
           "sortOrder",
+          "sprayProfileId",
           "tags",
           "updatedAt",
           "verifyPeerCertByName",
@@ -4195,6 +4261,121 @@
         ],
         "type": "object"
       },
+      "InboundLane": {
+        "description": "InboundLane binds an inbound to a pool lane with its own server port range.\nA zero sizing override means the size is derived from the pool.",
+        "properties": {
+          "addrs": {
+            "example": 0,
+            "type": "integer"
+          },
+          "clientPortEnd": {
+            "example": 29999,
+            "type": "integer"
+          },
+          "clientPortStart": {
+            "description": "ClientPortStart/End is the client source-port range of mirror epochs (split into two halves).",
+            "example": 20000,
+            "type": "integer"
+          },
+          "clientPorts": {
+            "example": 0,
+            "type": "integer"
+          },
+          "clients": {
+            "example": 0,
+            "type": "integer"
+          },
+          "configHash": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "enable": {
+            "example": true,
+            "type": "boolean"
+          },
+          "epoch": {
+            "description": "Epoch advances when the pool or lane config changes; EpochPeriod (seconds, 0 = off) adds timed epochs.",
+            "example": 1,
+            "type": "integer"
+          },
+          "epochPeriod": {
+            "example": 0,
+            "type": "integer"
+          },
+          "epochStart": {
+            "example": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "example": 1,
+            "type": "integer"
+          },
+          "inboundId": {
+            "example": 3,
+            "type": "integer"
+          },
+          "lane": {
+            "enum": [
+              "hop",
+              "mirror",
+              "canonical",
+              "spray"
+            ],
+            "example": "mirror",
+            "type": "string"
+          },
+          "poolId": {
+            "example": 1,
+            "type": "integer"
+          },
+          "portEnd": {
+            "example": 49999,
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "portStart": {
+            "example": 40000,
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ports": {
+            "example": 0,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "addrs",
+          "clientPortEnd",
+          "clientPortStart",
+          "clientPorts",
+          "clients",
+          "configHash",
+          "createdAt",
+          "enable",
+          "epoch",
+          "epochPeriod",
+          "epochStart",
+          "id",
+          "inboundId",
+          "lane",
+          "poolId",
+          "portEnd",
+          "portStart",
+          "ports",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "InboundOption": {
         "properties": {
           "awgObfuscation": {
@@ -4351,6 +4532,124 @@
           "id",
           "total",
           "up"
+        ],
+        "type": "object"
+      },
+      "Ipv6Tunnel": {
+        "description": "Ipv6Tunnel is a routed-prefix tunnel from any broker; Type says how it is brought up.",
+        "properties": {
+          "createdAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "enable": {
+            "example": true,
+            "type": "boolean"
+          },
+          "id": {
+            "example": 1,
+            "type": "integer"
+          },
+          "innerLocal": {
+            "example": "2001:db8:1::2/64",
+            "type": "string"
+          },
+          "innerRemote": {
+            "example": "2001:db8:1::1",
+            "type": "string"
+          },
+          "local": {
+            "example": "auto",
+            "type": "string"
+          },
+          "mtu": {
+            "example": 1480,
+            "type": "integer"
+          },
+          "name": {
+            "example": "broker-1",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "remote": {
+            "description": "Remote is the broker endpoint: an IPv4 address (sit/gre), IPv6 (ip6gre) or host:port (wireguard).",
+            "example": "203.0.113.10",
+            "type": "string"
+          },
+          "routeTable": {
+            "example": 4600,
+            "type": "integer"
+          },
+          "rulePriority": {
+            "example": 4600,
+            "type": "integer"
+          },
+          "ttl": {
+            "example": 255,
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "sit",
+              "gre",
+              "ip6gre",
+              "wireguard",
+              "none"
+            ],
+            "example": "sit",
+            "type": "string"
+          },
+          "updateSecret": {
+            "type": "string"
+          },
+          "updateSecretSet": {
+            "type": "boolean"
+          },
+          "updateUrl": {
+            "description": "UpdateUrl is requested when the local IPv4 changes; {ip} and {secret} are substituted.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wgKeySet": {
+            "type": "boolean"
+          },
+          "wgPeerPublicKey": {
+            "type": "string"
+          },
+          "wgPrivateKey": {
+            "description": "WgPrivateKey and WgPeerPublicKey are used by type wireguard only.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "enable",
+          "id",
+          "innerLocal",
+          "innerRemote",
+          "local",
+          "mtu",
+          "name",
+          "prefixes",
+          "remote",
+          "routeTable",
+          "rulePriority",
+          "ttl",
+          "type",
+          "updateSecretSet",
+          "updateUrl",
+          "updatedAt",
+          "wgKeySet",
+          "wgPeerPublicKey"
         ],
         "type": "object"
       },
@@ -5518,6 +5817,27 @@
         ],
         "type": "object"
       },
+      "PoolItem": {
+        "description": "PoolItem is one pool member: a static prefix, or all prefixes of one tunnel.",
+        "properties": {
+          "prefix": {
+            "example": "2001:db8:1::/48",
+            "type": "string"
+          },
+          "source": {
+            "example": "static",
+            "type": "string"
+          },
+          "tunnelId": {
+            "example": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
       "ProbeResultUI": {
         "properties": {
           "cpuPct": {
@@ -6105,6 +6425,96 @@
         ],
         "type": "object"
       },
+      "SprayProfile": {
+        "description": "SprayProfile is the client-side path policy attached to a host, outbound or peer.",
+        "properties": {
+          "addrs": {
+            "example": 0,
+            "type": "integer"
+          },
+          "clientPorts": {
+            "example": 0,
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "example": 1,
+            "type": "integer"
+          },
+          "inboundId": {
+            "example": 3,
+            "type": "integer"
+          },
+          "intervalSec": {
+            "example": "60",
+            "type": "string"
+          },
+          "lane": {
+            "enum": [
+              "hop",
+              "mirror",
+              "canonical",
+              "spray"
+            ],
+            "example": "mirror",
+            "type": "string"
+          },
+          "n": {
+            "example": 3,
+            "type": "integer"
+          },
+          "name": {
+            "example": "router-mirror",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "nodeId": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "pick": {
+            "enum": [
+              "packet",
+              "interval",
+              "session",
+              "mirror"
+            ],
+            "example": "mirror",
+            "type": "string"
+          },
+          "poolId": {
+            "example": 1,
+            "type": "integer"
+          },
+          "ports": {
+            "example": 0,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "addrs",
+          "clientPorts",
+          "createdAt",
+          "id",
+          "inboundId",
+          "intervalSec",
+          "lane",
+          "n",
+          "name",
+          "pick",
+          "poolId",
+          "ports",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Status": {
         "description": "Status represents comprehensive system and application status information.\nIt includes CPU, memory, disk, network statistics, and Xray process status.",
         "properties": {
@@ -6632,6 +7042,22 @@
     {
       "name": "Sidecar Outbounds",
       "description": "Client-mode NaiveProxy, mieru and TrustTunnel outbounds. Each row runs a userspace client that listens SOCKS on loopback; a socks outbound with the row tag is injected into the generated Xray config so routing and balancers can send traffic through the upstream. Naive client is upload-only (not in the tarball). Mutating endpoints force-restart Xray. LucX-UI only."
+    },
+    {
+      "name": "IPv6 tunnels",
+      "description": "Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard key) are write-only: responses carry updateSecretSet and wgKeySet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only."
+    },
+    {
+      "name": "Address pools",
+      "description": "A pool is a set of IPv4 and IPv6 prefixes (static or taken from a tunnel) with a ban unit (IPv6 /64, /56 or /48; IPv4 /32 or /24) and canonical listener addresses. A pool change starts a new epoch on every inbound lane using it. All endpoints live under /panel/api/address-pools. LucX-UI only."
+    },
+    {
+      "name": "Inbound lanes",
+      "description": "A lane makes an inbound accept traffic on any pool address inside its own server port range: hop (class A, conntrack DNAT), mirror, canonical and spray (class B, stateless nftables). Port ranges of different lanes must not overlap. Only inbounds that run on this panel can have lanes. All endpoints live under /panel/api/inbound-lanes. LucX-UI only."
+    },
+    {
+      "name": "Spray profiles",
+      "description": "A spray profile is the client-side path policy (pool, lane, pick mode, interval, number of addresses and sizing overrides) attached to a host, an AWG outbound or a peer. Impossible combinations, such as pick packet on lane hop, are rejected. All endpoints live under /panel/api/spray-profiles. LucX-UI only."
     },
     {
       "name": "LucX",
@@ -10290,6 +10716,1060 @@
             "description": "naive | mieru | trusttunnel",
             "schema": {
               "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/ip6tunnels/list": {
+      "get": {
+        "tags": [
+          "IPv6 tunnels"
+        ],
+        "summary": "List every IPv6 tunnel. LucX-UI only.",
+        "operationId": "get_panel_api_ip6tunnels_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Ipv6Tunnel"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "createdAt": 0,
+                      "enable": true,
+                      "id": 1,
+                      "innerLocal": "2001:db8:1::2/64",
+                      "innerRemote": "2001:db8:1::1",
+                      "local": "auto",
+                      "mtu": 1480,
+                      "name": "broker-1",
+                      "prefixes": [
+                        ""
+                      ],
+                      "remote": "203.0.113.10",
+                      "routeTable": 4600,
+                      "rulePriority": 4600,
+                      "ttl": 255,
+                      "type": "sit",
+                      "updateSecret": "",
+                      "updateSecretSet": false,
+                      "updateUrl": "",
+                      "updatedAt": 0,
+                      "wgKeySet": false,
+                      "wgPeerPublicKey": "",
+                      "wgPrivateKey": ""
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/ip6tunnels/add": {
+      "post": {
+        "tags": [
+          "IPv6 tunnels"
+        ],
+        "summary": "Create a IPv6 tunnel; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.",
+        "operationId": "post_panel_api_ip6tunnels_add",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/Ipv6Tunnel"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "createdAt": 0,
+                    "enable": true,
+                    "id": 1,
+                    "innerLocal": "2001:db8:1::2/64",
+                    "innerRemote": "2001:db8:1::1",
+                    "local": "auto",
+                    "mtu": 1480,
+                    "name": "broker-1",
+                    "prefixes": [
+                      ""
+                    ],
+                    "remote": "203.0.113.10",
+                    "routeTable": 4600,
+                    "rulePriority": 4600,
+                    "ttl": 255,
+                    "type": "sit",
+                    "updateSecret": "",
+                    "updateSecretSet": false,
+                    "updateUrl": "",
+                    "updatedAt": 0,
+                    "wgKeySet": false,
+                    "wgPeerPublicKey": "",
+                    "wgPrivateKey": ""
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/ip6tunnels/update/{id}": {
+      "post": {
+        "tags": [
+          "IPv6 tunnels"
+        ],
+        "summary": "Overwrite a IPv6 tunnel. The path id wins over the body. LucX-UI only.",
+        "operationId": "post_panel_api_ip6tunnels_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IPv6 tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/Ipv6Tunnel"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "createdAt": 0,
+                    "enable": true,
+                    "id": 1,
+                    "innerLocal": "2001:db8:1::2/64",
+                    "innerRemote": "2001:db8:1::1",
+                    "local": "auto",
+                    "mtu": 1480,
+                    "name": "broker-1",
+                    "prefixes": [
+                      ""
+                    ],
+                    "remote": "203.0.113.10",
+                    "routeTable": 4600,
+                    "rulePriority": 4600,
+                    "ttl": 255,
+                    "type": "sit",
+                    "updateSecret": "",
+                    "updateSecretSet": false,
+                    "updateUrl": "",
+                    "updatedAt": 0,
+                    "wgKeySet": false,
+                    "wgPeerPublicKey": "",
+                    "wgPrivateKey": ""
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/ip6tunnels/del/{id}": {
+      "post": {
+        "tags": [
+          "IPv6 tunnels"
+        ],
+        "summary": "Delete a IPv6 tunnel; refused while something still references it. LucX-UI only.",
+        "operationId": "post_panel_api_ip6tunnels_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IPv6 tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/address-pools/list": {
+      "get": {
+        "tags": [
+          "Address pools"
+        ],
+        "summary": "List every address pool. LucX-UI only.",
+        "operationId": "get_panel_api_address_pools_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressPool"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "ban4": 32,
+                      "ban6": 64,
+                      "canonical4": "203.0.113.1",
+                      "canonical6": "2001:db8:1::1",
+                      "createdAt": 0,
+                      "id": 1,
+                      "items": [
+                        {
+                          "prefix": "2001:db8:1::/48",
+                          "source": "static",
+                          "tunnelId": 0
+                        }
+                      ],
+                      "name": "main-pool",
+                      "nodeId": null,
+                      "updatedAt": 0
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/address-pools/add": {
+      "post": {
+        "tags": [
+          "Address pools"
+        ],
+        "summary": "Create a address pool; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.",
+        "operationId": "post_panel_api_address_pools_add",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/AddressPool"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "ban4": 32,
+                    "ban6": 64,
+                    "canonical4": "203.0.113.1",
+                    "canonical6": "2001:db8:1::1",
+                    "createdAt": 0,
+                    "id": 1,
+                    "items": [
+                      {
+                        "prefix": "2001:db8:1::/48",
+                        "source": "static",
+                        "tunnelId": 0
+                      }
+                    ],
+                    "name": "main-pool",
+                    "nodeId": null,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/address-pools/update/{id}": {
+      "post": {
+        "tags": [
+          "Address pools"
+        ],
+        "summary": "Overwrite a address pool. The path id wins over the body. LucX-UI only.",
+        "operationId": "post_panel_api_address_pools_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "address pool ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/AddressPool"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "ban4": 32,
+                    "ban6": 64,
+                    "canonical4": "203.0.113.1",
+                    "canonical6": "2001:db8:1::1",
+                    "createdAt": 0,
+                    "id": 1,
+                    "items": [
+                      {
+                        "prefix": "2001:db8:1::/48",
+                        "source": "static",
+                        "tunnelId": 0
+                      }
+                    ],
+                    "name": "main-pool",
+                    "nodeId": null,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/address-pools/del/{id}": {
+      "post": {
+        "tags": [
+          "Address pools"
+        ],
+        "summary": "Delete a address pool; refused while something still references it. LucX-UI only.",
+        "operationId": "post_panel_api_address_pools_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "address pool ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbound-lanes/list": {
+      "get": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "List lanes, optionally only those of one inbound. LucX-UI only.",
+        "operationId": "get_panel_api_inbound_lanes_list",
+        "parameters": [
+          {
+            "name": "inboundId",
+            "in": "query",
+            "required": false,
+            "description": "Only lanes of this inbound.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InboundLane"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "addrs": 0,
+                      "clientPortEnd": 29999,
+                      "clientPortStart": 20000,
+                      "clientPorts": 0,
+                      "clients": 0,
+                      "configHash": "",
+                      "createdAt": 0,
+                      "enable": true,
+                      "epoch": 1,
+                      "epochPeriod": 0,
+                      "epochStart": 0,
+                      "id": 1,
+                      "inboundId": 3,
+                      "lane": "mirror",
+                      "poolId": 1,
+                      "portEnd": 49999,
+                      "portStart": 40000,
+                      "ports": 0,
+                      "updatedAt": 0
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbound-lanes/add": {
+      "post": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Create a inbound lane; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.",
+        "operationId": "post_panel_api_inbound_lanes_add",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/InboundLane"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "addrs": 0,
+                    "clientPortEnd": 29999,
+                    "clientPortStart": 20000,
+                    "clientPorts": 0,
+                    "clients": 0,
+                    "configHash": "",
+                    "createdAt": 0,
+                    "enable": true,
+                    "epoch": 1,
+                    "epochPeriod": 0,
+                    "epochStart": 0,
+                    "id": 1,
+                    "inboundId": 3,
+                    "lane": "mirror",
+                    "poolId": 1,
+                    "portEnd": 49999,
+                    "portStart": 40000,
+                    "ports": 0,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbound-lanes/update/{id}": {
+      "post": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Overwrite a inbound lane. The path id wins over the body. LucX-UI only.",
+        "operationId": "post_panel_api_inbound_lanes_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "inbound lane ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/InboundLane"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "addrs": 0,
+                    "clientPortEnd": 29999,
+                    "clientPortStart": 20000,
+                    "clientPorts": 0,
+                    "clients": 0,
+                    "configHash": "",
+                    "createdAt": 0,
+                    "enable": true,
+                    "epoch": 1,
+                    "epochPeriod": 0,
+                    "epochStart": 0,
+                    "id": 1,
+                    "inboundId": 3,
+                    "lane": "mirror",
+                    "poolId": 1,
+                    "portEnd": 49999,
+                    "portStart": 40000,
+                    "ports": 0,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbound-lanes/del/{id}": {
+      "post": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Delete a inbound lane; refused while something still references it. LucX-UI only.",
+        "operationId": "post_panel_api_inbound_lanes_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "inbound lane ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbound-lanes/rotate/{id}": {
+      "post": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Start a new epoch on a lane without changing its config, so routers fetching spray.nft get fresh tables. LucX-UI only.",
+        "operationId": "post_panel_api_inbound_lanes_rotate_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Lane ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/InboundLane"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "addrs": 0,
+                    "clientPortEnd": 29999,
+                    "clientPortStart": 20000,
+                    "clientPorts": 0,
+                    "clients": 0,
+                    "configHash": "",
+                    "createdAt": 0,
+                    "enable": true,
+                    "epoch": 1,
+                    "epochPeriod": 0,
+                    "epochStart": 0,
+                    "id": 1,
+                    "inboundId": 3,
+                    "lane": "mirror",
+                    "poolId": 1,
+                    "portEnd": 49999,
+                    "portStart": 40000,
+                    "ports": 0,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/spray-profiles/list": {
+      "get": {
+        "tags": [
+          "Spray profiles"
+        ],
+        "summary": "List every spray profile. LucX-UI only.",
+        "operationId": "get_panel_api_spray_profiles_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SprayProfile"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "addrs": 0,
+                      "clientPorts": 0,
+                      "createdAt": 0,
+                      "id": 1,
+                      "inboundId": 3,
+                      "intervalSec": "60",
+                      "lane": "mirror",
+                      "n": 3,
+                      "name": "router-mirror",
+                      "nodeId": null,
+                      "pick": "mirror",
+                      "poolId": 1,
+                      "ports": 0,
+                      "updatedAt": 0
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/spray-profiles/add": {
+      "post": {
+        "tags": [
+          "Spray profiles"
+        ],
+        "summary": "Create a spray profile; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.",
+        "operationId": "post_panel_api_spray_profiles_add",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/SprayProfile"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "addrs": 0,
+                    "clientPorts": 0,
+                    "createdAt": 0,
+                    "id": 1,
+                    "inboundId": 3,
+                    "intervalSec": "60",
+                    "lane": "mirror",
+                    "n": 3,
+                    "name": "router-mirror",
+                    "nodeId": null,
+                    "pick": "mirror",
+                    "poolId": 1,
+                    "ports": 0,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/spray-profiles/update/{id}": {
+      "post": {
+        "tags": [
+          "Spray profiles"
+        ],
+        "summary": "Overwrite a spray profile. The path id wins over the body. LucX-UI only.",
+        "operationId": "post_panel_api_spray_profiles_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "spray profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/SprayProfile"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "addrs": 0,
+                    "clientPorts": 0,
+                    "createdAt": 0,
+                    "id": 1,
+                    "inboundId": 3,
+                    "intervalSec": "60",
+                    "lane": "mirror",
+                    "n": 3,
+                    "name": "router-mirror",
+                    "nodeId": null,
+                    "pick": "mirror",
+                    "poolId": 1,
+                    "ports": 0,
+                    "updatedAt": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/spray-profiles/del/{id}": {
+      "post": {
+        "tags": [
+          "Spray profiles"
+        ],
+        "summary": "Delete a spray profile; refused while something still references it. LucX-UI only.",
+        "operationId": "post_panel_api_spray_profiles_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "spray profile ID.",
+            "schema": {
+              "type": "integer"
             }
           }
         ],
@@ -21983,6 +23463,7 @@
                       ],
                       "sockoptParams": null,
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],
@@ -22340,6 +23821,7 @@
                       ],
                       "sockoptParams": null,
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],
@@ -22467,6 +23949,7 @@
                       ],
                       "sockoptParams": null,
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],
@@ -22724,6 +24207,7 @@
                       ],
                       "sockoptParams": null,
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],

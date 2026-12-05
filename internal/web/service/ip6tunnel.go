@@ -1,0 +1,207 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package service
+
+import (
+	"fmt"
+	"net/netip"
+	"strings"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+)
+
+// Ipv6TunnelService is CRUD for broker-neutral IPv6 tunnels. Secrets are write-only.
+type Ipv6TunnelService struct{}
+
+const firstTunnelTable = 4600
+
+func masked(t *model.Ipv6Tunnel) *model.Ipv6Tunnel {
+	c := *t
+	c.UpdateSecretSet = t.UpdateSecret != ""
+	c.WgKeySet = t.WgPrivateKey != ""
+	c.UpdateSecret, c.WgPrivateKey = "", ""
+	return &c
+}
+
+// List returns every tunnel with its secrets blanked.
+func (s *Ipv6TunnelService) List() ([]*model.Ipv6Tunnel, error) {
+	var rows []*model.Ipv6Tunnel
+	if err := database.GetDB().Order("id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for i, r := range rows {
+		rows[i] = masked(r)
+	}
+	return rows, nil
+}
+
+// Load returns the stored tunnel including secrets, for the manager only.
+func (s *Ipv6TunnelService) Load(id int) (*model.Ipv6Tunnel, error) {
+	var t model.Ipv6Tunnel
+	if err := database.GetDB().First(&t, id).Error; err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (s *Ipv6TunnelService) loadSecret(id int) string {
+	t, err := s.Load(id)
+	if err != nil {
+		return ""
+	}
+	return t.UpdateSecret
+}
+
+func validateTunnel(t *model.Ipv6Tunnel) error {
+	t.Name = strings.TrimSpace(t.Name)
+	if t.Name == "" {
+		return fmt.Errorf("tunnel name is required")
+	}
+	t.Remote = strings.TrimSpace(t.Remote)
+	switch t.Type {
+	case "sit", "gre":
+		if a, err := netip.ParseAddr(t.Remote); err != nil || !a.Is4() {
+			return fmt.Errorf("tunnel type %s needs an IPv4 broker endpoint, got %q", t.Type, t.Remote)
+		}
+	case "ip6gre":
+		if a, err := netip.ParseAddr(t.Remote); err != nil || !a.Is6() {
+			return fmt.Errorf("tunnel type ip6gre needs an IPv6 broker endpoint, got %q", t.Remote)
+		}
+	case "wireguard":
+		if !strings.Contains(t.Remote, ":") {
+			return fmt.Errorf("tunnel type wireguard needs a host:port endpoint, got %q", t.Remote)
+		}
+		if t.WgPrivateKey == "" || t.WgPeerPublicKey == "" {
+			return fmt.Errorf("tunnel type wireguard needs a private key and the broker public key")
+		}
+	case "none":
+		if len(t.Prefixes) == 0 {
+			return fmt.Errorf("tunnel type none needs at least one routed prefix")
+		}
+	default:
+		return fmt.Errorf("unknown tunnel type %q", t.Type)
+	}
+	for i, p := range t.Prefixes {
+		pp, err := addrpool.ParsePrefix(p)
+		if err != nil {
+			return err
+		}
+		if !pp.Addr().Is6() {
+			return fmt.Errorf("tunnel prefix %q must be IPv6", p)
+		}
+		t.Prefixes[i] = pp.String()
+	}
+	for _, a := range []string{t.InnerLocal, t.InnerRemote} {
+		if a == "" {
+			continue
+		}
+		host, _, _ := strings.Cut(a, "/")
+		if _, err := netip.ParseAddr(host); err != nil {
+			return fmt.Errorf("inner address %q: %w", a, err)
+		}
+	}
+	if t.UpdateUrl != "" && !strings.HasPrefix(t.UpdateUrl, "https://") {
+		return fmt.Errorf("the IPv4 update request must use https")
+	}
+	if t.Mtu == 0 {
+		t.Mtu = 1480
+	}
+	if t.Mtu < 1280 || t.Mtu > 9000 {
+		return fmt.Errorf("mtu %d is outside 1280..9000", t.Mtu)
+	}
+	if t.Ttl == 0 {
+		t.Ttl = 255
+	}
+	if t.Local == "" {
+		t.Local = "auto"
+	}
+	return nil
+}
+
+func (s *Ipv6TunnelService) assignTable(t *model.Ipv6Tunnel) error {
+	if t.RouteTable == 0 {
+		var used []int
+		if err := database.GetDB().Model(&model.Ipv6Tunnel{}).Where("id != ?", t.Id).Pluck("route_table", &used).Error; err != nil {
+			return err
+		}
+		taken := map[int]bool{}
+		for _, u := range used {
+			taken[u] = true
+		}
+		t.RouteTable = firstTunnelTable
+		for taken[t.RouteTable] {
+			t.RouteTable++
+		}
+	}
+	if t.RulePrio == 0 {
+		t.RulePrio = t.RouteTable
+	}
+	var clash int64
+	database.GetDB().Model(&model.Ipv6Tunnel{}).Where("route_table = ? AND id != ?", t.RouteTable, t.Id).Count(&clash)
+	if clash > 0 {
+		return fmt.Errorf("route table %d is used by another tunnel", t.RouteTable)
+	}
+	return nil
+}
+
+// Add validates and stores a tunnel.
+func (s *Ipv6TunnelService) Add(t *model.Ipv6Tunnel) (*model.Ipv6Tunnel, error) {
+	t.Id = 0
+	if err := validateTunnel(t); err != nil {
+		return nil, err
+	}
+	if err := s.assignTable(t); err != nil {
+		return nil, err
+	}
+	if err := database.GetDB().Create(t).Error; err != nil {
+		return nil, err
+	}
+	return masked(t), nil
+}
+
+// Update overwrites a tunnel; an empty secret keeps the stored one.
+func (s *Ipv6TunnelService) Update(t *model.Ipv6Tunnel) (*model.Ipv6Tunnel, error) {
+	old, err := s.Load(t.Id)
+	if err != nil {
+		return nil, err
+	}
+	if t.UpdateSecret == "" {
+		t.UpdateSecret = old.UpdateSecret
+	}
+	if t.WgPrivateKey == "" {
+		t.WgPrivateKey = old.WgPrivateKey
+	}
+	if err := validateTunnel(t); err != nil {
+		return nil, err
+	}
+	if err := s.assignTable(t); err != nil {
+		return nil, err
+	}
+	t.CreatedAt = old.CreatedAt
+	if err := database.GetDB().Save(t).Error; err != nil {
+		return nil, err
+	}
+	return masked(t), nil
+}
+
+// Del removes a tunnel that no pool uses.
+func (s *Ipv6TunnelService) Del(id int) error {
+	var pools []*model.AddressPool
+	if err := database.GetDB().Find(&pools).Error; err != nil {
+		return err
+	}
+	for _, p := range pools {
+		for _, it := range p.Items {
+			if it.Source == addrpool.SourceTunnel && it.TunnelId == id {
+				return fmt.Errorf("tunnel is used by pool %q", p.Name)
+			}
+		}
+	}
+	return database.GetDB().Delete(&model.Ipv6Tunnel{}, id).Error
+}

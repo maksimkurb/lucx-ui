@@ -1,0 +1,197 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package controller
+
+import (
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+)
+
+// PoolController serves IPv6 tunnels, address pools, inbound lanes and spray profiles.
+type PoolController struct {
+	tunnels  service.Ipv6TunnelService
+	pools    service.AddressPoolService
+	lanes    service.InboundLaneService
+	profiles service.SprayProfileService
+}
+
+// NewPoolController registers the four route groups under api.
+func NewPoolController(api *gin.RouterGroup) *PoolController {
+	p := &PoolController{}
+	t := api.Group("/ip6tunnels")
+	t.GET("/list", p.tunnelList)
+	t.POST("/add", p.tunnelAdd)
+	t.POST("/update/:id", p.tunnelUpdate)
+	t.POST("/del/:id", p.tunnelDel)
+	g := api.Group("/address-pools")
+	g.GET("/list", p.poolList)
+	g.POST("/add", p.poolAdd)
+	g.POST("/update/:id", p.poolUpdate)
+	g.POST("/del/:id", p.poolDel)
+	l := api.Group("/inbound-lanes")
+	l.GET("/list", p.laneList)
+	l.POST("/add", p.laneAdd)
+	l.POST("/update/:id", p.laneUpdate)
+	l.POST("/del/:id", p.laneDel)
+	l.POST("/rotate/:id", p.laneRotate)
+	s := api.Group("/spray-profiles")
+	s.GET("/list", p.profileList)
+	s.POST("/add", p.profileAdd)
+	s.POST("/update/:id", p.profileUpdate)
+	s.POST("/del/:id", p.profileDel)
+	return p
+}
+
+func pathId(c *gin.Context) (int, bool) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		jsonMsg(c, "invalid id", err)
+		return 0, false
+	}
+	return id, true
+}
+
+func bodyOf[T any](c *gin.Context) (*T, bool) {
+	var v T
+	if err := c.ShouldBindJSON(&v); err != nil {
+		jsonMsg(c, "invalid body", err)
+		return nil, false
+	}
+	return &v, true
+}
+
+func (p *PoolController) tunnelList(c *gin.Context) {
+	rows, err := p.tunnels.List()
+	jsonObj(c, rows, err)
+}
+
+func (p *PoolController) tunnelAdd(c *gin.Context) {
+	if v, ok := bodyOf[model.Ipv6Tunnel](c); ok {
+		out, err := p.tunnels.Add(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) tunnelUpdate(c *gin.Context) {
+	id, ok := pathId(c)
+	if !ok {
+		return
+	}
+	if v, ok := bodyOf[model.Ipv6Tunnel](c); ok {
+		v.Id = id
+		out, err := p.tunnels.Update(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) tunnelDel(c *gin.Context) {
+	if id, ok := pathId(c); ok {
+		jsonObj(c, nil, p.tunnels.Del(id))
+	}
+}
+
+func (p *PoolController) poolList(c *gin.Context) {
+	rows, err := p.pools.List()
+	jsonObj(c, rows, err)
+}
+
+func (p *PoolController) poolAdd(c *gin.Context) {
+	if v, ok := bodyOf[model.AddressPool](c); ok {
+		out, err := p.pools.Add(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) poolUpdate(c *gin.Context) {
+	id, ok := pathId(c)
+	if !ok {
+		return
+	}
+	if v, ok := bodyOf[model.AddressPool](c); ok {
+		v.Id = id
+		out, err := p.pools.Update(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) poolDel(c *gin.Context) {
+	if id, ok := pathId(c); ok {
+		jsonObj(c, nil, p.pools.Del(id))
+	}
+}
+
+func (p *PoolController) laneList(c *gin.Context) {
+	inboundId, _ := strconv.Atoi(c.Query("inboundId"))
+	rows, err := p.lanes.List(inboundId)
+	jsonObj(c, rows, err)
+}
+
+func (p *PoolController) laneAdd(c *gin.Context) {
+	if v, ok := bodyOf[model.InboundLane](c); ok {
+		out, err := p.lanes.Add(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) laneUpdate(c *gin.Context) {
+	id, ok := pathId(c)
+	if !ok {
+		return
+	}
+	if v, ok := bodyOf[model.InboundLane](c); ok {
+		v.Id = id
+		out, err := p.lanes.Update(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) laneDel(c *gin.Context) {
+	if id, ok := pathId(c); ok {
+		jsonObj(c, nil, p.lanes.Del(id))
+	}
+}
+
+func (p *PoolController) laneRotate(c *gin.Context) {
+	if id, ok := pathId(c); ok {
+		out, err := p.lanes.Rotate(id)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) profileList(c *gin.Context) {
+	rows, err := p.profiles.List()
+	jsonObj(c, rows, err)
+}
+
+func (p *PoolController) profileAdd(c *gin.Context) {
+	if v, ok := bodyOf[model.SprayProfile](c); ok {
+		out, err := p.profiles.Add(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) profileUpdate(c *gin.Context) {
+	id, ok := pathId(c)
+	if !ok {
+		return
+	}
+	if v, ok := bodyOf[model.SprayProfile](c); ok {
+		v.Id = id
+		out, err := p.profiles.Update(v)
+		jsonObj(c, out, err)
+	}
+}
+
+func (p *PoolController) profileDel(c *gin.Context) {
+	if id, ok := pathId(c); ok {
+		jsonObj(c, nil, p.profiles.Del(id))
+	}
+}

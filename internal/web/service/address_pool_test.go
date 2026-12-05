@@ -1,0 +1,221 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package service
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+)
+
+func poolTestDB(t *testing.T) {
+	t.Helper()
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+}
+
+func addTestInbound(t *testing.T, id int) {
+	t.Helper()
+	ib := &model.Inbound{Id: id, Enable: true, Port: 10000 + id, Protocol: model.AWG, Tag: "in-" + strings.Repeat("x", id)}
+	if err := database.GetDB().Create(ib).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIpv6TunnelSecretsAreWriteOnly(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	in := &model.Ipv6Tunnel{
+		Name: "he", Type: "sit", Enable: true, Remote: "203.0.113.10",
+		InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1",
+		Prefixes:  []string{"2001:db8:2::/48"},
+		UpdateUrl: "https://dyn.example/update?ip={ip}", UpdateSecret: "tok-123",
+	}
+	out, err := s.Add(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.UpdateSecret != "" || !out.UpdateSecretSet {
+		t.Fatalf("add response leaks the secret: %+v", out)
+	}
+	list, err := s.List()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list: %v %d", err, len(list))
+	}
+	if list[0].UpdateSecret != "" || !list[0].UpdateSecretSet {
+		t.Fatalf("list leaks the secret: %+v", list[0])
+	}
+	if got := s.loadSecret(out.Id); got != "tok-123" {
+		t.Fatalf("stored secret = %q", got)
+	}
+	upd := *list[0]
+	upd.Name = "he-renamed"
+	if _, err := s.Update(&upd); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.loadSecret(out.Id); got != "tok-123" {
+		t.Fatalf("an update with an empty secret must keep the stored one, got %q", got)
+	}
+}
+
+func TestIpv6TunnelValidation(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	cases := []struct {
+		name string
+		t    model.Ipv6Tunnel
+		want string
+	}{
+		{"sit needs an IPv4 broker", model.Ipv6Tunnel{Name: "a", Type: "sit", Remote: "2001:db8::1"}, "IPv4"},
+		{"ip6gre needs an IPv6 broker", model.Ipv6Tunnel{Name: "b", Type: "ip6gre", Remote: "203.0.113.1"}, "IPv6"},
+		{"prefix must be IPv6", model.Ipv6Tunnel{Name: "c", Type: "none", Prefixes: []string{"10.0.0.0/8"}}, "IPv6"},
+		{"none needs a prefix", model.Ipv6Tunnel{Name: "d", Type: "none"}, "prefix"},
+		{"wireguard needs keys", model.Ipv6Tunnel{Name: "e", Type: "wireguard", Remote: "vpn.example:51820", Prefixes: []string{"2001:db8::/48"}}, "key"},
+		{"unknown type", model.Ipv6Tunnel{Name: "f", Type: "ipip"}, "type"},
+		{"update url must be https", model.Ipv6Tunnel{Name: "g", Type: "sit", Remote: "203.0.113.1", UpdateUrl: "http://x/{ip}"}, "https"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tn := c.t
+			_, err := s.Add(&tn)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("want error containing %q, got %v", c.want, err)
+			}
+		})
+	}
+}
+
+func TestAddressPoolResolveAndEpochBump(t *testing.T) {
+	poolTestDB(t)
+	tun, err := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{
+		Name: "t", Type: "none", Prefixes: []string{"2001:db8:a::/48"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := &AddressPoolService{}
+	pool, err := ps.Add(&model.AddressPool{
+		Name: "p",
+		Items: []model.PoolItem{
+			{Source: "tunnel", TunnelId: tun.Id},
+			{Source: "static", Prefix: "2001:db8:b::5/56"},
+			{Source: "static", Prefix: "198.51.100.0/24"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pool.Ban6 != 64 || pool.Ban4 != 32 {
+		t.Fatalf("defaults: %d %d", pool.Ban6, pool.Ban4)
+	}
+	spec, err := ps.Resolve(pool.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range spec.Prefixes {
+		got = append(got, p.String())
+	}
+	if strings.Join(got, ",") != "2001:db8:a::/48,2001:db8:b::/56,198.51.100.0/24" {
+		t.Fatalf("resolved prefixes: %v", got)
+	}
+	if spec.Canonical6.String() != "2001:db8:a::1" {
+		t.Fatalf("canonical6 default = %v", spec.Canonical6)
+	}
+
+	addTestInbound(t, 1)
+	ls := &InboundLaneService{}
+	lane, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := lane.Epoch
+	pool.Ban6 = 56
+	if _, err := ps.Update(pool); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := ls.Get(lane.Id)
+	if after.Epoch != before+1 {
+		t.Fatalf("a pool change must start a new epoch: %d -> %d", before, after.Epoch)
+	}
+	if _, err := ps.Update(pool); err != nil {
+		t.Fatal(err)
+	}
+	same, _ := ls.Get(lane.Id)
+	if same.Epoch != after.Epoch {
+		t.Fatal("saving an unchanged pool must not start a new epoch")
+	}
+}
+
+func TestAddressPoolRejectsBadItems(t *testing.T) {
+	poolTestDB(t)
+	ps := &AddressPoolService{}
+	for name, p := range map[string]model.AddressPool{
+		"missing tunnel":         {Name: "a", Items: []model.PoolItem{{Source: "tunnel", TunnelId: 99}}},
+		"bad prefix":             {Name: "b", Items: []model.PoolItem{{Source: "static", Prefix: "nope"}}},
+		"bad ban":                {Name: "c", Ban6: 60, Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
+		"canonical outside":      {Name: "d", Canonical6: "2001:db9::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
+		"empty":                  {Name: "e"},
+		"canonical wrong family": {Name: "f", Canonical4: "2001:db8::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
+	} {
+		pp := p
+		if _, err := ps.Add(&pp); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestInboundLanePortRules(t *testing.T) {
+	poolTestDB(t)
+	ps := &AddressPoolService{}
+	pool, err := ps.Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 5; i++ {
+		addTestInbound(t, i)
+	}
+	ls := &InboundLaneService{}
+	mk := func(ib int, lane string, a, b int) *model.InboundLane {
+		return &model.InboundLane{
+			InboundId: ib, Lane: lane, PoolId: pool.Id, PortStart: a, PortEnd: b, Enable: true,
+			ClientPortStart: 20000, ClientPortEnd: 29999,
+		}
+	}
+	if _, err := ls.Add(mk(1, "hop", 40000, 40999)); err != nil {
+		t.Fatal(err)
+	}
+	for name, l := range map[string]*model.InboundLane{
+		"other inbound overlaps":     mk(2, "hop", 40500, 41500),
+		"same inbound overlaps":      mk(1, "spray", 40999, 41100),
+		"reversed range":             mk(3, "hop", 50000, 49000),
+		"mirror without clients":     {InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 42000, PortEnd: 42999, Enable: true},
+		"mirror range overlaps lane": {InboundId: 4, Lane: "mirror", PoolId: pool.Id, PortStart: 20500, PortEnd: 20900, Enable: true, ClientPortStart: 20000, ClientPortEnd: 29999},
+		"unknown pool":               {InboundId: 5, Lane: "hop", PoolId: 999, PortStart: 43000, PortEnd: 43010, Enable: true},
+	} {
+		if _, err := ls.Add(l); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+	if _, err := ls.Add(mk(2, "mirror", 41000, 41999)); err != nil {
+		t.Fatalf("a disjoint range on another inbound must be accepted: %v", err)
+	}
+}
+
+func TestSprayProfileRejectsImpossibleCombos(t *testing.T) {
+	poolTestDB(t)
+	s := &SprayProfileService{}
+	if _, err := s.Add(&model.SprayProfile{Name: "a", Lane: "hop", Pick: "packet"}); err == nil || !strings.Contains(err.Error(), "conntrack") {
+		t.Fatalf("hop+packet must be rejected, got %v", err)
+	}
+	if _, err := s.Add(&model.SprayProfile{Name: "b", Lane: "mirror", Pick: "mirror"}); err != nil {
+		t.Fatalf("mirror+mirror: %v", err)
+	}
+}

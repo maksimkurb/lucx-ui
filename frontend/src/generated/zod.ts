@@ -24,6 +24,20 @@ export type ProcessState = z.infer<typeof ProcessStateSchema>;
 export const ProtocolSchema = z.string();
 export type Protocol = z.infer<typeof ProtocolSchema>;
 
+export const AddressPoolSchema = z.object({
+  ban4: z.number().int(),
+  ban6: z.number().int(),
+  canonical4: z.string(),
+  canonical6: z.string(),
+  createdAt: z.number().int(),
+  id: z.number().int(),
+  items: z.array(z.lazy(() => PoolItemSchema)),
+  name: z.string().max(64),
+  nodeId: z.number().int().nullable().optional(),
+  updatedAt: z.number().int(),
+});
+export type AddressPool = z.infer<typeof AddressPoolSchema>;
+
 export const AllSettingSchema = z.object({
   datepicker: z.string(),
   discordAdminIds: z.string(),
@@ -885,6 +899,7 @@ export const HostSchema = z.object({
   snis: z.array(z.string()).optional(),
   sockoptParams: z.unknown(),
   sortOrder: z.number().int(),
+  sprayProfileId: z.number().int(),
   tags: z.array(z.string()),
   updatedAt: z.number().int(),
   verifyPeerCertByName: z.string(),
@@ -1002,6 +1017,29 @@ export const InboundFallbackSchema = z.object({
 });
 export type InboundFallback = z.infer<typeof InboundFallbackSchema>;
 
+export const InboundLaneSchema = z.object({
+  addrs: z.number().int(),
+  clientPortEnd: z.number().int(),
+  clientPortStart: z.number().int(),
+  clientPorts: z.number().int(),
+  clients: z.number().int(),
+  configHash: z.string(),
+  createdAt: z.number().int(),
+  enable: z.boolean(),
+  epoch: z.number().int(),
+  epochPeriod: z.number().int(),
+  epochStart: z.number().int(),
+  id: z.number().int(),
+  inboundId: z.number().int(),
+  lane: z.enum(['hop', 'mirror', 'canonical', 'spray']),
+  poolId: z.number().int(),
+  portEnd: z.number().int().min(1).max(65535),
+  portStart: z.number().int().min(1).max(65535),
+  ports: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type InboundLane = z.infer<typeof InboundLaneSchema>;
+
 export const InboundOptionSchema = z.object({
   awgObfuscation: z.string().optional(),
   awgPeerAddresses: z.record(z.string(), z.string()).optional(),
@@ -1041,6 +1079,31 @@ export const InboundTrafficSummarySchema = z.object({
   up: z.number().int(),
 });
 export type InboundTrafficSummary = z.infer<typeof InboundTrafficSummarySchema>;
+
+export const Ipv6TunnelSchema = z.object({
+  createdAt: z.number().int(),
+  enable: z.boolean(),
+  id: z.number().int(),
+  innerLocal: z.string(),
+  innerRemote: z.string(),
+  local: z.string(),
+  mtu: z.number().int(),
+  name: z.string().max(64),
+  prefixes: z.array(z.string()),
+  remote: z.string(),
+  routeTable: z.number().int(),
+  rulePriority: z.number().int(),
+  ttl: z.number().int(),
+  type: z.enum(['sit', 'gre', 'ip6gre', 'wireguard', 'none']),
+  updateSecret: z.string().optional(),
+  updateSecretSet: z.boolean(),
+  updateUrl: z.string(),
+  updatedAt: z.number().int(),
+  wgKeySet: z.boolean(),
+  wgPeerPublicKey: z.string(),
+  wgPrivateKey: z.string().optional(),
+});
+export type Ipv6Tunnel = z.infer<typeof Ipv6TunnelSchema>;
 
 export const LogEntrySchema = z.object({
   dateTime: z.string(),
@@ -1317,6 +1380,13 @@ export const PeerActivitySchema = z.object({
 });
 export type PeerActivity = z.infer<typeof PeerActivitySchema>;
 
+export const PoolItemSchema = z.object({
+  prefix: z.string().optional(),
+  source: z.string(),
+  tunnelId: z.number().int().optional(),
+});
+export type PoolItem = z.infer<typeof PoolItemSchema>;
+
 export const ProbeResultUISchema = z.object({
   cpuPct: z.number(),
   error: z.string(),
@@ -1461,6 +1531,24 @@ export const SponsorListSchema = z.object({
   sponsors: z.array(z.lazy(() => SponsorSchema)),
 });
 export type SponsorList = z.infer<typeof SponsorListSchema>;
+
+export const SprayProfileSchema = z.object({
+  addrs: z.number().int(),
+  clientPorts: z.number().int(),
+  createdAt: z.number().int(),
+  id: z.number().int(),
+  inboundId: z.number().int(),
+  intervalSec: z.string(),
+  lane: z.enum(['hop', 'mirror', 'canonical', 'spray']),
+  n: z.number().int(),
+  name: z.string().max(64),
+  nodeId: z.number().int().nullable().optional(),
+  pick: z.enum(['packet', 'interval', 'session', 'mirror']),
+  poolId: z.number().int(),
+  ports: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type SprayProfile = z.infer<typeof SprayProfileSchema>;
 
 export const StatusSchema = z.object({
   amneziawg: z.unknown(),

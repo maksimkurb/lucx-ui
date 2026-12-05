@@ -55,6 +55,12 @@ EXTRA_FILES=(
     internal/web/service/backup_site_files.go
     internal/web/service/backup_site_files_test.go
     internal/web/controller/sidecar_outbound.go
+    internal/web/controller/address_pool.go
+    internal/web/service/address_pool.go
+    internal/web/service/address_pool_test.go
+    internal/web/service/ip6tunnel.go
+    internal/database/migrate_address_pool_test.go
+    internal/database/model/address_pool.go
 )
 
 FILES=$(printf '%s\n' "${HOOK_FILES[@]}" "${PKG_FILES[@]}" "${EXTRA_FILES[@]}" | sort -u | grep -v '^$')

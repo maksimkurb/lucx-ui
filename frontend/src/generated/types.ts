@@ -8,6 +8,19 @@ export type OnlineAPISupport = number;
 export type ProcessState = string;
 export type Protocol = string;
 
+export interface AddressPool {
+  ban4: number;
+  ban6: number;
+  canonical4: string;
+  canonical6: string;
+  createdAt: number;
+  id: number;
+  items: PoolItem[];
+  name: string;
+  nodeId?: number | null;
+  updatedAt: number;
+}
+
 export interface AllSetting {
   datepicker: string;
   discordAdminIds: string;
@@ -832,6 +845,7 @@ export interface Host {
   snis?: string[];
   sockoptParams: unknown;
   sortOrder: number;
+  sprayProfileId: number;
   tags: string[];
   updatedAt: number;
   verifyPeerCertByName: string;
@@ -942,6 +956,28 @@ export interface InboundFallback {
   xver: number;
 }
 
+export interface InboundLane {
+  addrs: number;
+  clientPortEnd: number;
+  clientPortStart: number;
+  clientPorts: number;
+  clients: number;
+  configHash: string;
+  createdAt: number;
+  enable: boolean;
+  epoch: number;
+  epochPeriod: number;
+  epochStart: number;
+  id: number;
+  inboundId: number;
+  lane: string;
+  poolId: number;
+  portEnd: number;
+  portStart: number;
+  ports: number;
+  updatedAt: number;
+}
+
 export interface InboundOption {
   awgObfuscation?: string;
   awgPeerAddresses?: Record<string, string>;
@@ -978,6 +1014,30 @@ export interface InboundTrafficSummary {
   id: number;
   total: number;
   up: number;
+}
+
+export interface Ipv6Tunnel {
+  createdAt: number;
+  enable: boolean;
+  id: number;
+  innerLocal: string;
+  innerRemote: string;
+  local: string;
+  mtu: number;
+  name: string;
+  prefixes: string[];
+  remote: string;
+  routeTable: number;
+  rulePriority: number;
+  ttl: number;
+  type: string;
+  updateSecret?: string;
+  updateSecretSet: boolean;
+  updateUrl: string;
+  updatedAt: number;
+  wgKeySet: boolean;
+  wgPeerPublicKey: string;
+  wgPrivateKey?: string;
 }
 
 export interface LogEntry {
@@ -1233,6 +1293,12 @@ export interface PeerActivity {
   up: number;
 }
 
+export interface PoolItem {
+  prefix?: string;
+  source: string;
+  tunnelId?: number;
+}
+
 export interface ProbeResultUI {
   cpuPct: number;
   error: string;
@@ -1366,6 +1432,23 @@ export interface Sponsor {
 export interface SponsorList {
   contact?: string;
   sponsors: Sponsor[];
+}
+
+export interface SprayProfile {
+  addrs: number;
+  clientPorts: number;
+  createdAt: number;
+  id: number;
+  inboundId: number;
+  intervalSec: string;
+  lane: string;
+  n: number;
+  name: string;
+  nodeId?: number | null;
+  pick: string;
+  poolId: number;
+  ports: number;
+  updatedAt: number;
 }
 
 export interface Status {

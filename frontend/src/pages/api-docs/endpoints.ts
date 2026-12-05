@@ -1025,6 +1025,177 @@ export const sections: readonly Section[] = [
   },
   // END LUCX-HOOK
 
+  // LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes and spray profiles API documentation.
+  {
+    id: 'ip6tunnels',
+    title: 'IPv6 tunnels',
+    description:
+      'Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard key) are write-only: responses carry updateSecretSet and wgKeySet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/ip6tunnels/list',
+        summary: 'List every IPv6 tunnel. LucX-UI only.',
+        responseSchema: 'Ipv6Tunnel',
+        responseSchemaArray: true,
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/ip6tunnels/add',
+        summary:
+          'Create a IPv6 tunnel; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.',
+        body: '{}',
+        responseSchema: 'Ipv6Tunnel',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/ip6tunnels/update/:id',
+        summary: 'Overwrite a IPv6 tunnel. The path id wins over the body. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'IPv6 tunnel ID.' }],
+        body: '{}',
+        responseSchema: 'Ipv6Tunnel',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/ip6tunnels/del/:id',
+        summary: 'Delete a IPv6 tunnel; refused while something still references it. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'IPv6 tunnel ID.' }],
+      },
+    ],
+  },
+  {
+    id: 'address-pools',
+    title: 'Address pools',
+    description:
+      'A pool is a set of IPv4 and IPv6 prefixes (static or taken from a tunnel) with a ban unit (IPv6 /64, /56 or /48; IPv4 /32 or /24) and canonical listener addresses. A pool change starts a new epoch on every inbound lane using it. All endpoints live under /panel/api/address-pools. LucX-UI only.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/address-pools/list',
+        summary: 'List every address pool. LucX-UI only.',
+        responseSchema: 'AddressPool',
+        responseSchemaArray: true,
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/address-pools/add',
+        summary:
+          'Create a address pool; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.',
+        body: '{}',
+        responseSchema: 'AddressPool',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/address-pools/update/:id',
+        summary: 'Overwrite a address pool. The path id wins over the body. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'address pool ID.' }],
+        body: '{}',
+        responseSchema: 'AddressPool',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/address-pools/del/:id',
+        summary:
+          'Delete a address pool; refused while something still references it. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'address pool ID.' }],
+      },
+    ],
+  },
+  {
+    id: 'inbound-lanes',
+    title: 'Inbound lanes',
+    description:
+      'A lane makes an inbound accept traffic on any pool address inside its own server port range: hop (class A, conntrack DNAT), mirror, canonical and spray (class B, stateless nftables). Port ranges of different lanes must not overlap. Only inbounds that run on this panel can have lanes. All endpoints live under /panel/api/inbound-lanes. LucX-UI only.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/inbound-lanes/list',
+        summary: 'List lanes, optionally only those of one inbound. LucX-UI only.',
+        params: [
+          {
+            name: 'inboundId',
+            in: 'query',
+            type: 'number',
+            desc: 'Only lanes of this inbound.',
+            optional: true,
+          },
+        ],
+        responseSchema: 'InboundLane',
+        responseSchemaArray: true,
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbound-lanes/add',
+        summary:
+          'Create a inbound lane; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.',
+        body: '{}',
+        responseSchema: 'InboundLane',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbound-lanes/update/:id',
+        summary: 'Overwrite a inbound lane. The path id wins over the body. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'inbound lane ID.' }],
+        body: '{}',
+        responseSchema: 'InboundLane',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbound-lanes/del/:id',
+        summary:
+          'Delete a inbound lane; refused while something still references it. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'inbound lane ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbound-lanes/rotate/:id',
+        summary:
+          'Start a new epoch on a lane without changing its config, so routers fetching spray.nft get fresh tables. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Lane ID.' }],
+        responseSchema: 'InboundLane',
+      },
+    ],
+  },
+  {
+    id: 'spray-profiles',
+    title: 'Spray profiles',
+    description:
+      'A spray profile is the client-side path policy (pool, lane, pick mode, interval, number of addresses and sizing overrides) attached to a host, an AWG outbound or a peer. Impossible combinations, such as pick packet on lane hop, are rejected. All endpoints live under /panel/api/spray-profiles. LucX-UI only.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/spray-profiles/list',
+        summary: 'List every spray profile. LucX-UI only.',
+        responseSchema: 'SprayProfile',
+        responseSchemaArray: true,
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/spray-profiles/add',
+        summary:
+          'Create a spray profile; the JSON body is the object returned by list without id. Returns the created row. LucX-UI only.',
+        body: '{}',
+        responseSchema: 'SprayProfile',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/spray-profiles/update/:id',
+        summary: 'Overwrite a spray profile. The path id wins over the body. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'spray profile ID.' }],
+        body: '{}',
+        responseSchema: 'SprayProfile',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/spray-profiles/del/:id',
+        summary:
+          'Delete a spray profile; refused while something still references it. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'spray profile ID.' }],
+      },
+    ],
+  },
+  // END LUCX-HOOK
+
   // LUCX-HOOK: LucX capability probe for multi-node deploy gating.
   {
     id: 'lucx',

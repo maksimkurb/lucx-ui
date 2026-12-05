@@ -43,6 +43,11 @@ func run(root, outDir string) error {
 				"SubBalancer",
 				"ClientTrafficWindow",
 				"ClientChangeLog",
+				"Ipv6Tunnel",
+				"PoolItem",
+				"AddressPool",
+				"InboundLane",
+				"SprayProfile",
 			),
 			AliasAllow: setOf("Protocol", "KeepAliveValue"),
 			Overrides: map[string][]walkOverride{

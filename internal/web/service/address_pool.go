@@ -1,0 +1,446 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package service
+
+import (
+	"fmt"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+)
+
+// AddressPoolService is CRUD for address pools; a change starts a new epoch on the lanes using it.
+type AddressPoolService struct{}
+
+func validatePool(p *model.AddressPool) error {
+	p.Name = strings.TrimSpace(p.Name)
+	if p.Name == "" {
+		return fmt.Errorf("pool name is required")
+	}
+	if len(p.Items) == 0 {
+		return fmt.Errorf("a pool needs at least one item")
+	}
+	for i, it := range p.Items {
+		switch it.Source {
+		case addrpool.SourceStatic:
+			pp, err := addrpool.ParsePrefix(it.Prefix)
+			if err != nil {
+				return err
+			}
+			p.Items[i].Prefix = pp.String()
+			p.Items[i].TunnelId = 0
+		case addrpool.SourceTunnel:
+			var n int64
+			database.GetDB().Model(&model.Ipv6Tunnel{}).Where("id = ?", it.TunnelId).Count(&n)
+			if n == 0 {
+				return fmt.Errorf("pool item %d: tunnel %d does not exist", i+1, it.TunnelId)
+			}
+			p.Items[i].Prefix = ""
+		default:
+			return fmt.Errorf("pool item %d: unknown source %q", i+1, it.Source)
+		}
+	}
+	var err error
+	if p.Ban6, err = addrpool.NormalizeBan(p.Ban6, true); err != nil {
+		return err
+	}
+	if p.Ban4, err = addrpool.NormalizeBan(p.Ban4, false); err != nil {
+		return err
+	}
+	spec, err := resolveItems(p)
+	if err != nil {
+		return err
+	}
+	for _, c := range []struct {
+		val string
+		v6  bool
+	}{{p.Canonical6, true}, {p.Canonical4, false}} {
+		if c.val == "" {
+			continue
+		}
+		a, perr := netip.ParseAddr(strings.TrimSpace(c.val))
+		if perr != nil || a.Is6() != c.v6 {
+			return fmt.Errorf("canonical address %q is not a valid %s address", c.val, map[bool]string{true: "IPv6", false: "IPv4"}[c.v6])
+		}
+		inside := false
+		for _, pf := range spec.Prefixes {
+			inside = inside || pf.Contains(a)
+		}
+		if !inside {
+			return fmt.Errorf("canonical address %s is outside every pool prefix", a)
+		}
+	}
+	return nil
+}
+
+func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
+	spec := addrpool.Spec{Ban6: p.Ban6, Ban4: p.Ban4}
+	for _, it := range p.Items {
+		var raw []string
+		switch it.Source {
+		case addrpool.SourceTunnel:
+			var t model.Ipv6Tunnel
+			if err := database.GetDB().First(&t, it.TunnelId).Error; err != nil {
+				return spec, fmt.Errorf("tunnel %d: %w", it.TunnelId, err)
+			}
+			raw = t.Prefixes
+		default:
+			raw = []string{it.Prefix}
+		}
+		for _, r := range raw {
+			pp, err := addrpool.ParsePrefix(r)
+			if err != nil {
+				return spec, err
+			}
+			spec.Prefixes = append(spec.Prefixes, pp)
+		}
+	}
+	spec.Canonical6, spec.Canonical4 = defaultCanonical(spec.Prefixes)
+	if a, err := netip.ParseAddr(strings.TrimSpace(p.Canonical6)); err == nil {
+		spec.Canonical6 = a
+	}
+	if a, err := netip.ParseAddr(strings.TrimSpace(p.Canonical4)); err == nil {
+		spec.Canonical4 = a
+	}
+	return spec, nil
+}
+
+// defaultCanonical is prefix::1 of the first IPv6 prefix and the first host of the first IPv4 prefix.
+func defaultCanonical(prefixes []netip.Prefix) (c6, c4 netip.Addr) {
+	for _, p := range prefixes {
+		switch {
+		case p.Addr().Is6() && !c6.IsValid():
+			c6 = p.Addr().Next()
+		case p.Addr().Is4() && !c4.IsValid():
+			c4 = p.Addr()
+			if p.Bits() < 31 {
+				c4 = c4.Next()
+			}
+		}
+	}
+	return c6, c4
+}
+
+// List returns every pool.
+func (s *AddressPoolService) List() ([]*model.AddressPool, error) {
+	var rows []*model.AddressPool
+	err := database.GetDB().Order("id").Find(&rows).Error
+	return rows, err
+}
+
+// Get returns one pool.
+func (s *AddressPoolService) Get(id int) (*model.AddressPool, error) {
+	var p model.AddressPool
+	if err := database.GetDB().First(&p, id).Error; err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// Resolve expands a pool into concrete prefixes and canonical addresses.
+func (s *AddressPoolService) Resolve(id int) (addrpool.Spec, error) {
+	p, err := s.Get(id)
+	if err != nil {
+		return addrpool.Spec{}, err
+	}
+	return resolveItems(p)
+}
+
+// Add validates and stores a pool.
+func (s *AddressPoolService) Add(p *model.AddressPool) (*model.AddressPool, error) {
+	p.Id = 0
+	if err := validatePool(p); err != nil {
+		return nil, err
+	}
+	return p, database.GetDB().Create(p).Error
+}
+
+// Update overwrites a pool and starts a new epoch on its lanes whose config changed.
+func (s *AddressPoolService) Update(p *model.AddressPool) (*model.AddressPool, error) {
+	old, err := s.Get(p.Id)
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePool(p); err != nil {
+		return nil, err
+	}
+	p.CreatedAt = old.CreatedAt
+	if err := database.GetDB().Save(p).Error; err != nil {
+		return nil, err
+	}
+	return p, (&InboundLaneService{}).refreshPool(p.Id)
+}
+
+// Del removes a pool that no lane or profile uses.
+func (s *AddressPoolService) Del(id int) error {
+	db := database.GetDB()
+	var n int64
+	db.Model(&model.InboundLane{}).Where("pool_id = ?", id).Count(&n)
+	if n > 0 {
+		return fmt.Errorf("pool is used by %d inbound lane(s)", n)
+	}
+	db.Model(&model.SprayProfile{}).Where("pool_id = ?", id).Count(&n)
+	if n > 0 {
+		return fmt.Errorf("pool is used by %d spray profile(s)", n)
+	}
+	return db.Delete(&model.AddressPool{}, id).Error
+}
+
+// InboundLaneService is CRUD for inbound lanes with port-range validation.
+type InboundLaneService struct{}
+
+// List returns lanes, optionally of one inbound (0 = all).
+func (s *InboundLaneService) List(inboundId int) ([]*model.InboundLane, error) {
+	var rows []*model.InboundLane
+	q := database.GetDB().Order("id")
+	if inboundId > 0 {
+		q = q.Where("inbound_id = ?", inboundId)
+	}
+	return rows, q.Find(&rows).Error
+}
+
+// Get returns one lane.
+func (s *InboundLaneService) Get(id int) (*model.InboundLane, error) {
+	var l model.InboundLane
+	if err := database.GetDB().First(&l, id).Error; err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
+func rangesOverlap(a1, a2, b1, b2 int) bool { return a1 <= b2 && b1 <= a2 }
+
+func (s *InboundLaneService) validate(l *model.InboundLane) (addrpool.Spec, error) {
+	var zero addrpool.Spec
+	var ib model.Inbound
+	if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil {
+		return zero, fmt.Errorf("inbound %d does not exist", l.InboundId)
+	}
+	if ib.NodeID != nil {
+		return zero, fmt.Errorf("inbound %d runs on a node; configure its lanes on that node", l.InboundId)
+	}
+	if !addrpool.ValidLane(addrpool.Lane(l.Lane)) {
+		return zero, fmt.Errorf("unknown lane %q", l.Lane)
+	}
+	spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+	if err != nil {
+		return zero, fmt.Errorf("pool %d: %w", l.PoolId, err)
+	}
+	if l.PortStart < 1 || l.PortEnd > 65535 || l.PortStart > l.PortEnd {
+		return zero, fmt.Errorf("port range %d-%d is invalid", l.PortStart, l.PortEnd)
+	}
+	for _, v := range []int{l.Addrs, l.Ports, l.ClientPorts, l.Clients, l.EpochPeriod} {
+		if v < 0 {
+			return zero, fmt.Errorf("sizing overrides cannot be negative")
+		}
+	}
+	if l.EpochPeriod != 0 && l.EpochPeriod < 60 {
+		return zero, fmt.Errorf("the epoch period must be at least 60 seconds")
+	}
+	if l.Lane == string(addrpool.LaneMirror) {
+		if l.ClientPortStart < 1 || l.ClientPortEnd > 65535 || l.ClientPortEnd-l.ClientPortStart < 1 {
+			return zero, fmt.Errorf("lane mirror needs a client source-port range of at least 2 ports")
+		}
+		if rangesOverlap(l.PortStart, l.PortEnd, l.ClientPortStart, l.ClientPortEnd) {
+			return zero, fmt.Errorf("the client source-port range overlaps the server port range")
+		}
+	} else {
+		l.ClientPortStart, l.ClientPortEnd = 0, 0
+	}
+	others, err := s.List(0)
+	if err != nil {
+		return zero, err
+	}
+	for _, o := range others {
+		if o.Id == l.Id {
+			continue
+		}
+		if rangesOverlap(l.PortStart, l.PortEnd, o.PortStart, o.PortEnd) {
+			return zero, fmt.Errorf("ports %d-%d overlap lane %s of inbound %d (%d-%d)", l.PortStart, l.PortEnd, o.Lane, o.InboundId, o.PortStart, o.PortEnd)
+		}
+		if l.ClientPortEnd > 0 && o.ClientPortEnd > 0 && rangesOverlap(l.ClientPortStart, l.ClientPortEnd, o.ClientPortStart, o.ClientPortEnd) {
+			return zero, fmt.Errorf("the client source-port range overlaps the mirror lane of inbound %d", o.InboundId)
+		}
+	}
+	return spec, nil
+}
+
+func laneHash(spec addrpool.Spec, l *model.InboundLane) string {
+	return addrpool.ConfigVersion(spec, addrpool.LaneConfig{
+		Lane: addrpool.Lane(l.Lane), PortStart: l.PortStart, PortEnd: l.PortEnd,
+		ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+	})
+}
+
+// Add validates and stores a lane at epoch 1.
+func (s *InboundLaneService) Add(l *model.InboundLane) (*model.InboundLane, error) {
+	l.Id = 0
+	spec, err := s.validate(l)
+	if err != nil {
+		return nil, err
+	}
+	l.Epoch, l.EpochStart, l.ConfigHash = 1, time.Now().Unix(), laneHash(spec, l)
+	if err := database.GetDB().Create(l).Error; err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// Update overwrites a lane; a changed config starts a new epoch.
+func (s *InboundLaneService) Update(l *model.InboundLane) (*model.InboundLane, error) {
+	old, err := s.Get(l.Id)
+	if err != nil {
+		return nil, err
+	}
+	spec, err := s.validate(l)
+	if err != nil {
+		return nil, err
+	}
+	l.CreatedAt, l.Epoch, l.EpochStart, l.ConfigHash = old.CreatedAt, old.Epoch, old.EpochStart, old.ConfigHash
+	if h := laneHash(spec, l); h != old.ConfigHash {
+		l.Epoch, l.EpochStart, l.ConfigHash = old.Epoch+1, time.Now().Unix(), h
+	}
+	return l, database.GetDB().Save(l).Error
+}
+
+// Rotate starts a new epoch without a config change.
+func (s *InboundLaneService) Rotate(id int) (*model.InboundLane, error) {
+	l, err := s.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	l.Epoch++
+	l.EpochStart = time.Now().Unix()
+	return l, database.GetDB().Save(l).Error
+}
+
+// Del removes a lane.
+func (s *InboundLaneService) Del(id int) error {
+	return database.GetDB().Delete(&model.InboundLane{}, id).Error
+}
+
+// refreshPool starts a new epoch on every lane of pool whose config digest changed.
+func (s *InboundLaneService) refreshPool(poolId int) error {
+	spec, err := (&AddressPoolService{}).Resolve(poolId)
+	if err != nil {
+		return err
+	}
+	var lanes []*model.InboundLane
+	if err := database.GetDB().Where("pool_id = ?", poolId).Find(&lanes).Error; err != nil {
+		return err
+	}
+	for _, l := range lanes {
+		if h := laneHash(spec, l); h != l.ConfigHash {
+			l.Epoch, l.EpochStart, l.ConfigHash = l.Epoch+1, time.Now().Unix(), h
+			if err := database.GetDB().Save(l).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// SprayProfileService is CRUD for client path profiles.
+type SprayProfileService struct{}
+
+func parseIntervalSec(s string) error {
+	lo, hi, found := strings.Cut(strings.TrimSpace(s), "-")
+	a, err := strconv.Atoi(lo)
+	if err != nil || a < 1 || a > 86400 {
+		return fmt.Errorf("interval %q must be seconds (1..86400) or a-b", s)
+	}
+	if found {
+		b, err := strconv.Atoi(hi)
+		if err != nil || b < a || b > 86400 {
+			return fmt.Errorf("interval %q must be seconds (1..86400) or a-b", s)
+		}
+	}
+	return nil
+}
+
+func (s *SprayProfileService) validate(p *model.SprayProfile) error {
+	p.Name = strings.TrimSpace(p.Name)
+	if p.Name == "" {
+		return fmt.Errorf("profile name is required")
+	}
+	if err := addrpool.ValidatePickLane(addrpool.Lane(p.Lane), addrpool.Pick(p.Pick)); err != nil {
+		return err
+	}
+	if p.Pick == string(addrpool.PickInterval) {
+		if err := parseIntervalSec(p.IntervalSec); err != nil {
+			return err
+		}
+	}
+	if p.N < 0 || p.N > 64 || p.Addrs < 0 || p.Ports < 0 || p.ClientPorts < 0 {
+		return fmt.Errorf("n must be 0..64 and overrides cannot be negative")
+	}
+	if p.PoolId != 0 {
+		if _, err := (&AddressPoolService{}).Get(p.PoolId); err != nil {
+			return fmt.Errorf("pool %d does not exist", p.PoolId)
+		}
+	}
+	return nil
+}
+
+// List returns every profile.
+func (s *SprayProfileService) List() ([]*model.SprayProfile, error) {
+	var rows []*model.SprayProfile
+	err := database.GetDB().Order("id").Find(&rows).Error
+	return rows, err
+}
+
+// Get returns one profile.
+func (s *SprayProfileService) Get(id int) (*model.SprayProfile, error) {
+	var p model.SprayProfile
+	if err := database.GetDB().First(&p, id).Error; err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// Add validates and stores a profile.
+func (s *SprayProfileService) Add(p *model.SprayProfile) (*model.SprayProfile, error) {
+	p.Id = 0
+	if err := s.validate(p); err != nil {
+		return nil, err
+	}
+	return p, database.GetDB().Create(p).Error
+}
+
+// Update overwrites a profile.
+func (s *SprayProfileService) Update(p *model.SprayProfile) (*model.SprayProfile, error) {
+	old, err := s.Get(p.Id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validate(p); err != nil {
+		return nil, err
+	}
+	p.CreatedAt = old.CreatedAt
+	return p, database.GetDB().Save(p).Error
+}
+
+// Del removes a profile that no host or outbound uses.
+func (s *SprayProfileService) Del(id int) error {
+	db := database.GetDB()
+	var n int64
+	db.Model(&model.Host{}).Where("spray_profile_id = ?", id).Count(&n)
+	if n > 0 {
+		return fmt.Errorf("profile is used by %d host(s)", n)
+	}
+	db.Model(&model.AwgOutbound{}).Where("spray_profile_id = ?", id).Count(&n)
+	if n > 0 {
+		return fmt.Errorf("profile is used by %d AWG outbound(s)", n)
+	}
+	return db.Delete(&model.SprayProfile{}, id).Error
+}
