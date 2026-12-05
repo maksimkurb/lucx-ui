@@ -573,4 +573,5 @@ type HostGroup struct {
 	MihomoX25519           bool     `json:"mihomoX25519"`
 	ShuffleHost            bool     `json:"shuffleHost"`
 	RandomCount            int      `json:"randomCount" validate:"omitempty,min=1,max=100"`
+	SprayProfileId         int      `json:"sprayProfileId"` // LUCX-HOOK: address pool spray profile
 }

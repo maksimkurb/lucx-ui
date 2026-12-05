@@ -3853,6 +3853,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "sortOrder": {
         "type": "integer"
       },
+      "sprayProfileId": {
+        "description": "LUCX-HOOK: address pool spray profile",
+        "type": "integer"
+      },
       "tags": {
         "items": {
           "type": "string"
@@ -3899,6 +3903,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "snis",
       "sockoptParams",
       "sortOrder",
+      "sprayProfileId",
       "tags",
       "verifyPeerCertByName",
       "vlessRoute"

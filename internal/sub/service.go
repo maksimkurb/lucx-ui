@@ -57,6 +57,10 @@ type SubService struct {
 	// instead of the legacy query-param amneziawg:// + vpn:// pair, which INCY
 	// does not import. Request-scoped: set only on the ForRequest copy.
 	incyAwgExport bool
+	// LUCX-HOOK: address pool hosts — per-request profile cache and the requester's family.
+	poolByHost  map[int]*hostPool
+	poolV4First bool
+	// END LUCX-HOOK
 	// omitServerDescription drops the ?serverDescription= tail, which only Happ
 	// and INCY read; other clients show it in the node name (#7105).
 	omitServerDescription bool
@@ -190,6 +194,7 @@ func (s *SubService) PrepareForRequest(host string) {
 	s.tuicByInbound = map[int]*tuicLinkInstance{}
 	s.amneziaWGServerByInbound = map[int]*amneziawg.ServerSettings{}
 	s.hostsByInbound = nil
+	s.poolByHost = nil // LUCX-HOOK: address pool hosts
 	s.hostsLoaded = nil
 	s.hostGroupOrders = nil
 	s.sharedGroupSni = nil

@@ -14,6 +14,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 )
 
 func poolTestDB(t *testing.T) {
@@ -306,5 +307,33 @@ func TestLaneSprayCannotShareAnInbound(t *testing.T) {
 	}
 	if _, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "spray", PoolId: pool.Id, PortStart: 41000, PortEnd: 41100, Enable: true}); err == nil || !strings.Contains(err.Error(), "sprays every reply") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestHostGroupCarriesAHopSprayProfileOnly(t *testing.T) {
+	setupBulkDB(t)
+	svc := &HostService{}
+	ib := mkInbound(t, 46891, model.VLESS, `{"clients":[]}`)
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := &SprayProfileService{}
+	hop, _ := ps.Add(&model.SprayProfile{Name: "hop", PoolId: pool.Id, Lane: "hop", Pick: "session"})
+	mirror, _ := ps.Add(&model.SprayProfile{Name: "mirror", PoolId: pool.Id, Lane: "mirror", Pick: "mirror"})
+
+	rows, err := svc.AddHostGroup(&entity.HostGroup{InboundIds: []int{ib.Id}, Remark: "pool", Hosts: []string{""}, SprayProfileId: hop.Id})
+	if err != nil || len(rows) != 1 || rows[0].SprayProfileId != hop.Id {
+		t.Fatalf("hop profile: %v %+v", err, rows)
+	}
+	groups, _ := svc.GetHosts()
+	if groups[0].SprayProfileId != hop.Id {
+		t.Fatalf("the group must report its profile: %+v", groups[0])
+	}
+	if _, err := svc.AddHostGroup(&entity.HostGroup{InboundIds: []int{ib.Id}, Remark: "bad", Hosts: []string{""}, SprayProfileId: mirror.Id}); err == nil || !strings.Contains(err.Error(), "class A") {
+		t.Fatalf("a mirror profile cannot serve a host: %v", err)
+	}
+	if _, err := svc.AddHostGroup(&entity.HostGroup{InboundIds: []int{ib.Id}, Remark: "ghost", Hosts: []string{""}, SprayProfileId: 999}); err == nil {
+		t.Fatal("an unknown profile must be rejected")
 	}
 }

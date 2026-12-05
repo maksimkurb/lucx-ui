@@ -520,3 +520,18 @@ func laneConfig(l *model.InboundLane) addrpool.LaneConfig {
 		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
 	}
 }
+
+// validateHostSprayProfile accepts no profile or a hop one: clients that fetch a subscription have no rules of their own.
+func validateHostSprayProfile(id int) error {
+	if id == 0 {
+		return nil
+	}
+	p, err := (&SprayProfileService{}).Get(id)
+	if err != nil {
+		return fmt.Errorf("spray profile %d does not exist", id)
+	}
+	if !addrpool.ClassALane(addrpool.Lane(p.Lane)) {
+		return fmt.Errorf("spray profile %q uses lane %s; a host serves class A clients, which only get lane hop", p.Name, p.Lane)
+	}
+	return nil
+}

@@ -1021,6 +1021,7 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "sockoptParams": "",
     "sortOrder": 0,
+    "sprayProfileId": 0,
     "tags": [
       ""
     ],

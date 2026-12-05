@@ -3879,6 +3879,10 @@
           "sortOrder": {
             "type": "integer"
           },
+          "sprayProfileId": {
+            "description": "LUCX-HOOK: address pool spray profile",
+            "type": "integer"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -3925,6 +3929,7 @@
           "snis",
           "sockoptParams",
           "sortOrder",
+          "sprayProfileId",
           "tags",
           "verifyPeerCertByName",
           "vlessRoute"
@@ -23449,6 +23454,7 @@
                       ],
                       "sockoptParams": "",
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],
@@ -23642,6 +23648,7 @@
                     ],
                     "sockoptParams": "",
                     "sortOrder": 0,
+                    "sprayProfileId": 0,
                     "tags": [
                       ""
                     ],
@@ -23745,6 +23752,7 @@
                       ],
                       "sockoptParams": "",
                       "sortOrder": 0,
+                      "sprayProfileId": 0,
                       "tags": [
                         ""
                       ],

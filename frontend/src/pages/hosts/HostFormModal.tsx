@@ -97,6 +97,7 @@ function defaultsFor(host: HostRecord | null): FormShape {
     mihomoX25519: host?.mihomoX25519 ?? false,
     shuffleHost: host?.shuffleHost ?? false,
     randomCount: host?.randomCount ?? 1,
+    sprayProfileId: host?.sprayProfileId ?? 0,
   };
 }
 

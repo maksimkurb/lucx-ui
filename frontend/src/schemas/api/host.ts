@@ -70,6 +70,7 @@ export const HostFormSchema = z.object({
   mihomoX25519: z.boolean().default(false),
   shuffleHost: z.boolean().default(false),
   randomCount: z.number().int().min(1).max(100).default(1),
+  sprayProfileId: z.number().int().min(0).default(0),
 });
 export type HostFormValues = z.infer<typeof HostFormSchema>;
 
@@ -113,6 +114,7 @@ export const HostRecordSchema = z
     mihomoX25519: z.boolean().optional(),
     shuffleHost: z.boolean().optional(),
     randomCount: z.number().optional(),
+    sprayProfileId: z.number().optional(),
   })
   .loose();
 export type HostRecord = z.infer<typeof HostRecordSchema>;

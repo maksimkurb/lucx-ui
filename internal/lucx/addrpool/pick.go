@@ -301,3 +301,13 @@ func Pick(spec Spec, n int, seed uint64) []netip.Addr {
 	}
 	return out
 }
+
+// UnitPrefix is the ban unit that holds a: the subnet a client may hop inside.
+func (s Spec) UnitPrefix(a netip.Addr) netip.Prefix {
+	for _, p := range s.Prefixes {
+		if p.Contains(a) {
+			return netip.PrefixFrom(a, s.unitLen(p)).Masked()
+		}
+	}
+	return netip.PrefixFrom(a, a.BitLen())
+}

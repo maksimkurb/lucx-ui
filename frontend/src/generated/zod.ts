@@ -940,6 +940,7 @@ export const HostGroupSchema = z.object({
   snis: z.array(z.string()),
   sockoptParams: z.string(),
   sortOrder: z.number().int(),
+  sprayProfileId: z.number().int(),
   tags: z.array(z.string()),
   verifyPeerCertByName: z.string(),
   vlessRoute: z.string(),

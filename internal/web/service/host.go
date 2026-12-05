@@ -66,6 +66,7 @@ func newHostGroup(h *model.Host, groupId string) *entity.HostGroup {
 		MihomoX25519:           h.MihomoX25519,
 		ShuffleHost:            h.ShuffleHost,
 		RandomCount:            h.RandomCount,
+		SprayProfileId:         h.SprayProfileId, // LUCX-HOOK: address pool spray profile
 	}
 }
 
@@ -99,6 +100,7 @@ func groupHosts(hosts []*model.Host) []*entity.HostGroup {
 		if h.RandomCount > g.RandomCount {
 			g.RandomCount = h.RandomCount
 		}
+		g.SprayProfileId = h.SprayProfileId // LUCX-HOOK: address pool spray profile
 		if len(h.Snis) > 0 && len(g.Snis) == 0 {
 			g.Snis = h.Snis
 		}
@@ -177,6 +179,7 @@ func buildHostRows(groupId string, req *entity.HostGroup) []*model.Host {
 				MihomoX25519:           req.MihomoX25519,
 				ShuffleHost:            req.ShuffleHost,
 				RandomCount:            clampRandomCount(req.RandomCount),
+				SprayProfileId:         req.SprayProfileId, // LUCX-HOOK: address pool spray profile
 			})
 		}
 	}
@@ -295,6 +298,11 @@ func (s *HostService) GetHostGroup(groupId string) (*entity.HostGroup, error) {
 }
 
 func (s *HostService) AddHostGroup(req *entity.HostGroup) ([]*model.Host, error) {
+	// LUCX-HOOK: address pool spray profile
+	if err := validateHostSprayProfile(req.SprayProfileId); err != nil {
+		return nil, err
+	}
+	// END LUCX-HOOK
 	groupId := req.GroupId
 	if groupId == "" {
 		groupId = random.NumLower(16)
@@ -320,6 +328,11 @@ func (s *HostService) AddHostGroup(req *entity.HostGroup) ([]*model.Host, error)
 }
 
 func (s *HostService) UpdateHostGroup(groupId string, req *entity.HostGroup) ([]*model.Host, error) {
+	// LUCX-HOOK: address pool spray profile
+	if err := validateHostSprayProfile(req.SprayProfileId); err != nil {
+		return nil, err
+	}
+	// END LUCX-HOOK
 	if err := validateFinalMaskJSONSalamander(req.FinalMask); err != nil {
 		return nil, err
 	}

@@ -248,3 +248,41 @@ describe('hostEndpointsFor - multi SNI', () => {
     expect(eps[1]!.sni).toBeUndefined();
   });
 });
+
+describe('hostEndpointsFor with a spray profile', () => {
+  const record = {
+    groupId: 'g',
+    inboundIds: [3],
+    hosts: [''],
+    remark: 'pool',
+    sprayProfileId: 7,
+  };
+  const plan = {
+    spec: { prefixes: ['2001:db8:5::/48', '198.51.100.0/24'], ban6: 64, ban4: 32 },
+    portStart: 40000,
+    portEnd: 40999,
+    n: 3,
+  };
+  const ctx = { plan: () => plan };
+
+  it('lists three IPv6 entries then two IPv4 fallbacks on lane ports', () => {
+    const eps = hostEndpointsFor([record], 3, 51820, 'inbound.example.com', 'raw', ctx);
+    expect(eps.map((e) => e.dest.includes(':'))).toEqual([true, true, true, false, false]);
+    for (const e of eps) expect(e.port).toBeGreaterThanOrEqual(40000);
+    for (const e of eps) expect(e.port).toBeLessThanOrEqual(40999);
+    expect(eps[0]!.remark).toBe('pool - 1');
+  });
+
+  it('puts IPv4 first for an IPv4 requester', () => {
+    const eps = hostEndpointsFor([record], 3, 51820, 'x', 'raw', { ...ctx, v4First: true });
+    expect(eps[0]!.dest.includes(':')).toBe(false);
+  });
+
+  it('falls back to the host address when the profile does not resolve', () => {
+    const eps = hostEndpointsFor([record], 3, 51820, 'inbound.example.com', 'raw', {
+      plan: () => undefined,
+    });
+    expect(eps).toHaveLength(1);
+    expect(eps[0]!.dest).toBe('inbound.example.com');
+  });
+});

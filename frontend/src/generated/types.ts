@@ -885,6 +885,7 @@ export interface HostGroup {
   snis: string[];
   sockoptParams: string;
   sortOrder: number;
+  sprayProfileId: number;
   tags: string[];
   verifyPeerCertByName: string;
   vlessRoute: string;

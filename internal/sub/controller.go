@@ -506,6 +506,7 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	subId := c.Param("subid")
 	_, host, _, hostHeader := a.subService.ResolveRequest(c)
 	subReq := a.subService.ForRequest(host)
+	subReq.setRequester(c) // LUCX-HOOK: address pool family order
 	subReq.wireguardDevice = c.Query("wgDevice")
 	subReq.subscriptionBody = false
 	subReq.linkRemarks = map[string]string{}
@@ -588,6 +589,7 @@ func (a *SUBController) subs(c *gin.Context) {
 	subId := c.Param("subid")
 	scheme, host, hostWithPort, _ := a.subService.ResolveRequest(c)
 	subReq := a.subService.ForRequest(host)
+	subReq.setRequester(c) // LUCX-HOOK: address pool family order
 	subReq.wireguardDevice = c.Query("wgDevice")
 	subReq.subscriptionBody = true
 	// LUCX-HOOK: INCY cannot import the legacy amneziawg:// query format — it
@@ -959,6 +961,7 @@ func (a *SUBController) serveJsonBody(c *gin.Context, alwaysReturnArray bool, co
 	metadata := a.metadataForSubRequest(func() *SubService {
 		if subReq == nil {
 			subReq = a.subService.ForRequest(host)
+			subReq.setRequester(c) // LUCX-HOOK: address pool family order
 		}
 		return subReq
 	}, subId, builtinProfileURL(c, scheme, hostWithPort))
@@ -1029,6 +1032,7 @@ func (a *SUBController) serveClashBody(c *gin.Context, rawDownload bool, legacy 
 	metadata := a.metadataForSubRequest(func() *SubService {
 		if subReq == nil {
 			subReq = a.subService.ForRequest(host)
+			subReq.setRequester(c) // LUCX-HOOK: address pool family order
 		}
 		return subReq
 	}, subId, builtinProfileURL(c, scheme, hostWithPort))
