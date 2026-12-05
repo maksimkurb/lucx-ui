@@ -494,16 +494,7 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 			byInbound[l.InboundId] = t
 			order = append(order, l.InboundId)
 		}
-		var clients int64
-		database.GetDB().Model(&model.ClientInbound{}).Where("inbound_id = ?", l.InboundId).Count(&clients)
-		if l.Clients > 0 {
-			clients = int64(l.Clients)
-		}
-		plan := addrpool.Plan(addrpool.SizingInput{
-			Units: spec.Units(), Clients: int(clients), ServerPorts: l.PortEnd - l.PortStart + 1,
-			ClientPortSpan: l.ClientPortEnd - l.ClientPortStart + 1,
-			Override:       addrpool.Sizing{Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts},
-		})
+		plan := lanePlan(l, spec)
 		t.Lanes = append(t.Lanes, spraynft.LaneTable{Cfg: laneConfig(l), Plan: plan, Epoch: addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)})
 	}
 	out := make([]spraynft.Table, 0, len(order))
@@ -511,6 +502,20 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 		out = append(out, *byInbound[id])
 	}
 	return out, nil
+}
+
+// lanePlan is the sizing every machine derives for a lane: the server and the clients must agree on it.
+func lanePlan(l *model.InboundLane, spec addrpool.Spec) addrpool.Sizing {
+	var clients int64
+	database.GetDB().Model(&model.ClientInbound{}).Where("inbound_id = ?", l.InboundId).Count(&clients)
+	if l.Clients > 0 {
+		clients = int64(l.Clients)
+	}
+	return addrpool.Plan(addrpool.SizingInput{
+		Units: spec.Units(), Clients: int(clients), ServerPorts: l.PortEnd - l.PortStart + 1,
+		ClientPortSpan: l.ClientPortEnd - l.ClientPortStart + 1,
+		Override:       addrpool.Sizing{Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts},
+	})
 }
 
 func laneConfig(l *model.InboundLane) addrpool.LaneConfig {

@@ -7065,6 +7065,10 @@
       "description": "A spray profile is the client-side path policy (pool, lane, pick mode, interval, number of addresses and sizing overrides) attached to a host, an AWG outbound or a peer. Impossible combinations, such as pick packet on lane hop, are rejected. All endpoints live under /panel/api/spray-profiles. LucX-UI only."
     },
     {
+      "name": "Spray router rules",
+      "description": "Renders the client-side firewall rules of an inbound lane for a router or host that has no spray logic of its own (OpenWrt fw4, plain nftables, iptables). The tables are derived from the same pool, lane and epoch as the server, so both sides agree. The subscription server also serves the plain nft text at <subscription path>/<subId>/spray.nft. LucX-UI only."
+    },
+    {
       "name": "LucX",
       "description": "LucX-UI identity and capability surface. Masters probe remote nodes with GET /panel/api/lucx/hello to learn whether the node is a LucX fork (and which sidecar protocols it supports) before offering AWG/tunnel inbound deploy. Vanilla 3x-ui returns 404. LucX-UI only."
     },
@@ -11870,6 +11874,74 @@
                       "type": "string"
                     },
                     "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/spray/rules": {
+      "post": {
+        "tags": [
+          "Spray router rules"
+        ],
+        "summary": "Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd) and operator notes. iptables supports lane hop only and states that it picks a path per connection, never per packet. LucX-UI only.",
+        "operationId": "post_panel_api_spray_rules",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "laneId": 1,
+                "format": "openwrt",
+                "v6": true,
+                "pick": "packet",
+                "intervalSec": 30,
+                "wanDev": "wan",
+                "clientListen": 51821,
+                "s4": 0,
+                "fetchUrl": ""
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "nft": "add table inet lucx_spray\n...",
+                    "fallback": "",
+                    "files": [
+                      {
+                        "path": "/etc/lucx/spray.nft",
+                        "content": "...",
+                        "exec": false
+                      }
+                    ],
+                    "notes": [
+                      "..."
+                    ]
                   }
                 }
               }

@@ -1,0 +1,249 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package spraysnippet
+
+import (
+	"fmt"
+	"net/netip"
+	"sort"
+	"strings"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+)
+
+type nw struct{ strings.Builder }
+
+func (w *nw) l(ind int, f string, a ...any) {
+	w.WriteString(strings.Repeat("    ", ind))
+	fmt.Fprintf(&w.Builder, f, a...)
+	w.WriteByte('\n')
+}
+
+// sessionOffset is the bit offset of the WireGuard receiver index in a data packet: the UDP header,
+// the AWG 2.0 S4 pad and the 4-byte message type.
+func sessionOffset(s4 int) int { return 64 + (4+s4)*8 }
+
+func (p Params) pickExpr(mode addrpool.Mode, mod int, mapName string) string {
+	switch mode {
+	case addrpool.PickInterval:
+		return fmt.Sprintf("numgen inc mod 1 map @%s", mapName)
+	case addrpool.PickSession:
+		return fmt.Sprintf("jhash @th,%d,32 mod %d map @%s", sessionOffset(p.S4), mod, mapName)
+	}
+	return fmt.Sprintf("numgen random mod %d map @%s", mod, mapName)
+}
+
+func (p Params) keyExpr(mode addrpool.Mode, mod int) string {
+	switch mode {
+	case addrpool.PickInterval:
+		return "numgen inc mod 1"
+	case addrpool.PickSession:
+		return fmt.Sprintf("jhash @th,%d,32 mod %d", sessionOffset(p.S4), mod)
+	}
+	return fmt.Sprintf("numgen random mod %d", mod)
+}
+
+// modulus is the number of map entries a pick mode needs.
+func modulus(mode addrpool.Mode, n int) int {
+	if mode == addrpool.PickInterval {
+		return 1
+	}
+	return n
+}
+
+func elems(w *nw, items []string) {
+	w.l(2, "elements = {")
+	for i, it := range items {
+		w.l(3, "%d : %s,", i, it)
+	}
+	w.l(2, "}")
+}
+
+func renderNft(p Params, mode addrpool.Mode) string {
+	ft := p.tables()
+	ip := p.ip()
+	t := p.table()
+	var w nw
+	w.l(0, "# lucx-ui address pool rules: lane %s, pick %s, epoch %d", p.Lane, mode, p.Epoch)
+	w.l(0, "add table inet %s", t)
+	w.l(0, "delete table inet %s", t)
+	w.l(0, "table inet %s {", t)
+	w.l(1, "set pool {")
+	w.l(2, "type %s_addr", map[bool]string{true: "ipv6", false: "ipv4"}[p.V6])
+	w.l(2, "flags interval")
+	w.l(2, "elements = { %s }", prefixList(p))
+	w.l(1, "}")
+
+	match := fmt.Sprintf("%s daddr %s udp dport %d", ip, p.canonical(), p.ServerPort)
+	if p.ClientListen > 0 {
+		match += fmt.Sprintf(" udp sport %d", p.ClientListen)
+	}
+	flow := ""
+	if p.V6 {
+		flow = " ip6 flowlabel set 0"
+	}
+	wan := ""
+	if p.WanDev != "" {
+		wan = fmt.Sprintf(`iifname "%s" `, p.WanDev)
+	}
+	var out, nat, pre []string
+	switch p.Lane {
+	case addrpool.LaneMirror:
+		keys, s2a, s2p := mirrorMaps(ft)
+		mod := len(keys)
+		w.l(1, "map s2a {")
+		w.l(2, "typeof udp sport : %s daddr", ip)
+		w.l(2, "elements = {")
+		for _, k := range keys {
+			w.l(3, "%d : %s,", k, s2a[k])
+		}
+		w.l(2, "}")
+		w.l(1, "}")
+		w.l(1, "map s2p {")
+		w.l(2, "typeof udp sport : udp dport")
+		w.l(2, "elements = {")
+		for _, k := range keys {
+			w.l(3, "%d : %d,", k, s2p[k])
+		}
+		w.l(2, "}")
+		w.l(1, "}")
+		w.l(1, "map pick {")
+		w.l(2, "typeof numgen random mod %d : udp sport", mod)
+		items := make([]string, len(keys))
+		for i, k := range keys {
+			items[i] = fmt.Sprint(k)
+		}
+		elems(&w, items)
+		w.l(1, "}")
+		out = append(out, fmt.Sprintf(`%s notrack%s udp sport set numgen random mod %d map @pick %s daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"`,
+			strings.Split(match, " udp sport")[0], flow, mod, ip))
+		pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp dport @s2a notrack %s saddr set %s udp sport set %d%s counter comment "lucx mirror reply"`,
+			wan, ip, ip, p.canonical(), p.ServerPort, dportBack(p)))
+	case addrpool.LaneHop:
+		n := modulus(mode, len(ft.Addrs))
+		w.l(1, "map targets {")
+		w.l(2, "typeof %s : %s daddr . udp dport", p.keyExpr(mode, n), ip)
+		var items []string
+		for i := 0; i < n; i++ {
+			items = append(items, fmt.Sprintf("%s . %d", ft.Addrs[i%len(ft.Addrs)], hopPort(ft, p, i)))
+		}
+		elems(&w, items)
+		w.l(1, "}")
+		nat = append(nat, fmt.Sprintf(`%s counter dnat %s addr . port to %s map @targets comment "lucx hop"`, match, ip, p.keyExpr(mode, n)))
+	default:
+		na, nd := modulus(mode, len(ft.Addrs)), modulus(mode, len(ft.Ports))
+		w.l(1, "map dst_addrs {")
+		w.l(2, "typeof %s : %s daddr", p.keyExpr(mode, na), ip)
+		items := make([]string, na)
+		for i := range items {
+			items[i] = ft.Addrs[i%len(ft.Addrs)].String()
+		}
+		elems(&w, items)
+		w.l(1, "}")
+		w.l(1, "map dst_ports {")
+		w.l(2, "typeof %s : udp dport", p.keyExpr(mode, nd))
+		items = make([]string, nd)
+		for i := range items {
+			items[i] = fmt.Sprint(ft.Ports[i%len(ft.Ports)])
+		}
+		elems(&w, items)
+		w.l(1, "}")
+		rule := fmt.Sprintf("%s notrack%s %s daddr set %s udp dport set %s", match, flow, ip, p.pickExpr(mode, na, "dst_addrs"), p.pickExpr(mode, nd, "dst_ports"))
+		if p.Lane == addrpool.LaneSpray {
+			ks := len(ft.Ports)
+			if cp := ft.ClientPorts; len(cp) > 0 {
+				ks = len(cp)
+			}
+			ports := clientSprayPorts(p)
+			w.l(1, "map src_ports {")
+			w.l(2, "typeof numgen random mod %d : udp sport", len(ports))
+			items = make([]string, len(ports))
+			for i, v := range ports {
+				items[i] = fmt.Sprint(v)
+			}
+			elems(&w, items)
+			w.l(1, "}")
+			_ = ks
+			rule += fmt.Sprintf(" udp sport set numgen random mod %d map @src_ports", len(ports))
+			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool meta l4proto udp notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
+				wan, ip, ip, p.canonical(), p.ServerPort, dportBack(p)))
+		} else {
+			pre = append(pre, fmt.Sprintf(`%s%s saddr %s udp sport %d notrack counter comment "lucx canonical reply"`, wan, ip, p.canonical(), p.ServerPort))
+		}
+		out = append(out, rule+` counter comment "lucx `+string(p.Lane)+`"`)
+	}
+	if len(out) > 0 {
+		w.l(1, "chain output {")
+		w.l(2, "type filter hook output priority raw; policy accept;")
+		for _, r := range out {
+			w.l(2, "%s", r)
+		}
+		w.l(1, "}")
+	}
+	if len(nat) > 0 {
+		w.l(1, "chain output_nat {")
+		w.l(2, "type nat hook output priority -100; policy accept;")
+		for _, r := range nat {
+			w.l(2, "%s", r)
+		}
+		w.l(1, "}")
+	}
+	if len(pre) > 0 {
+		w.l(1, "chain prerouting {")
+		w.l(2, "type filter hook prerouting priority raw; policy accept;")
+		for _, r := range pre {
+			w.l(2, "%s", r)
+		}
+		w.l(1, "}")
+	}
+	w.l(0, "}")
+	return w.String()
+}
+
+func dportBack(p Params) string {
+	if p.ClientListen > 0 {
+		return fmt.Sprintf(" udp dport set %d", p.ClientListen)
+	}
+	return ""
+}
+
+func hopPort(ft addrpool.FamilyTables, p Params, i int) uint16 {
+	if len(ft.Ports) == 0 {
+		return uint16(p.Cfg.PortStart)
+	}
+	return ft.Ports[i%len(ft.Ports)]
+}
+
+// clientSprayPorts are the source ports a spray client picks from: the client range when the lane has one.
+func clientSprayPorts(p Params) []uint16 {
+	cfg := p.Cfg
+	if cfg.ClientPortEnd <= cfg.ClientPortStart {
+		cfg.ClientPortStart, cfg.ClientPortEnd = 49152, 49152+1023
+	}
+	lo, hi := addrpool.ClientHalf(cfg, p.Epoch)
+	n := p.Plan.ClientPorts
+	if n <= 0 {
+		n = 64
+	}
+	span := hi - lo + 1
+	if n > span {
+		n = span
+	}
+	out := make([]uint16, n)
+	for i := range out {
+		out[i] = uint16(lo + i*span/n)
+	}
+	return out
+}
+
+func mirrorMaps(ft addrpool.FamilyTables) (keys []uint16, s2a map[uint16]netip.Addr, s2p map[uint16]uint16) {
+	for k := range ft.S2A {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(a, b int) bool { return keys[a] < keys[b] })
+	return keys, ft.S2A, ft.S2P
+}

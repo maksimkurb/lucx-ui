@@ -8,6 +8,7 @@ package controller
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -23,6 +24,7 @@ type PoolController struct {
 	pools    service.AddressPoolService
 	lanes    service.InboundLaneService
 	profiles service.SprayProfileService
+	rules    service.SprayRulesService
 }
 
 // NewPoolController registers the four route groups under api.
@@ -51,6 +53,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	s.POST("/add", p.profileAdd)
 	s.POST("/update/:id", p.profileUpdate)
 	s.POST("/del/:id", p.profileDel)
+	api.POST("/spray/rules", p.sprayRules)
 	return p
 }
 
@@ -216,5 +219,12 @@ func (p *PoolController) profileUpdate(c *gin.Context) {
 func (p *PoolController) profileDel(c *gin.Context) {
 	if id, ok := pathId(c); ok {
 		jsonObj(c, nil, p.profiles.Del(id))
+	}
+}
+
+func (p *PoolController) sprayRules(c *gin.Context) {
+	if v, ok := bodyOf[service.SprayRulesRequest](c); ok {
+		out, err := p.rules.Build(*v, time.Now().Unix())
+		jsonObj(c, out, err)
 	}
 }

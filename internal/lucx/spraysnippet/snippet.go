@@ -1,0 +1,143 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+// Package spraysnippet renders the client side of an address-pool lane: nftables
+// rules plus the glue for OpenWrt fw4, a plain nftables host or iptables.
+package spraysnippet
+
+import (
+	"fmt"
+	"net/netip"
+	"strings"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+)
+
+// Format is the target firewall.
+type Format string
+
+const (
+	FormatOpenWrt  Format = "openwrt"
+	FormatNft      Format = "nft"
+	FormatIptables Format = "iptables"
+)
+
+// DefaultTable is the nft table the rules live in, apart from the router's own firewall.
+const DefaultTable = "lucx_spray"
+
+// Params is everything one (client, lane) rule set is rendered from.
+type Params struct {
+	Format       Format
+	Lane         addrpool.Lane
+	Pick         addrpool.Mode
+	V6           bool
+	Spec         addrpool.Spec
+	Cfg          addrpool.LaneConfig
+	Plan         addrpool.Sizing
+	Epoch        int
+	ServerPort   int
+	ClientListen int
+	WanDev       string
+	IntervalSec  int
+	S4           int
+	Table        string
+	FetchURL     string
+}
+
+// File is one file of a bundle.
+type File struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+	Exec    bool   `json:"exec"`
+}
+
+// Bundle is the rendered result: the nft text, the helper files and what to tell the operator.
+type Bundle struct {
+	Nft      string   `json:"nft"`
+	Fallback string   `json:"fallback"`
+	Files    []File   `json:"files"`
+	Notes    []string `json:"notes"`
+}
+
+func (p Params) table() string {
+	if p.Table == "" {
+		return DefaultTable
+	}
+	return p.Table
+}
+
+func (p Params) canonical() netip.Addr {
+	if p.V6 {
+		return p.Spec.Canonical6
+	}
+	return p.Spec.Canonical4
+}
+
+func (p Params) ip() string {
+	if p.V6 {
+		return "ip6"
+	}
+	return "ip"
+}
+
+// Validate rejects a combination that cannot work.
+func Validate(p Params) error {
+	if err := addrpool.ValidatePickLane(p.Lane, p.Pick); err != nil {
+		return err
+	}
+	if p.Lane != p.Cfg.Lane {
+		return fmt.Errorf("lane %s does not match the lane config %s", p.Lane, p.Cfg.Lane)
+	}
+	if p.ServerPort < 1 || p.ServerPort > 65535 {
+		return fmt.Errorf("server port %d is invalid", p.ServerPort)
+	}
+	if !p.canonical().IsValid() || len(p.Spec.Family(p.V6).Prefixes) == 0 {
+		return fmt.Errorf("the pool has no %s prefix with a canonical address", map[bool]string{true: "IPv6", false: "IPv4"}[p.V6])
+	}
+	if p.Pick == addrpool.PickInterval && p.IntervalSec < 5 {
+		return fmt.Errorf("the interval must be at least 5 seconds")
+	}
+	if p.Format == FormatIptables && p.Lane != addrpool.LaneHop {
+		return fmt.Errorf("iptables can only pick a path per connection (lane hop): it cannot rewrite packets one by one or keep replies stateless, use nftables for lane %s", p.Lane)
+	}
+	if p.Format != FormatOpenWrt && p.Format != FormatNft && p.Format != FormatIptables {
+		return fmt.Errorf("unknown format %q", p.Format)
+	}
+	return nil
+}
+
+func (p Params) tables() addrpool.FamilyTables {
+	t := addrpool.Derive(p.Spec, p.Cfg, p.Plan, p.Epoch)
+	if p.V6 {
+		return t.V6
+	}
+	return t.V4
+}
+
+// Render builds the bundle for p.
+func Render(p Params) (Bundle, error) {
+	if err := Validate(p); err != nil {
+		return Bundle{}, err
+	}
+	if p.Format == FormatIptables {
+		return renderIptables(p), nil
+	}
+	b := Bundle{Nft: renderNft(p, p.Pick)}
+	if p.Pick == addrpool.PickSession {
+		b.Fallback = renderNft(p, addrpool.PickInterval)
+	}
+	b.Notes = notes(p)
+	addGlue(&b, p)
+	return b, nil
+}
+
+func prefixList(p Params) string {
+	var s []string
+	for _, x := range p.Spec.Family(p.V6).Prefixes {
+		s = append(s, x.String())
+	}
+	return strings.Join(s, ", ")
+}

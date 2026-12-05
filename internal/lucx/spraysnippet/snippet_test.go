@@ -1,0 +1,183 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package spraysnippet
+
+import (
+	"flag"
+	"net/netip"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+)
+
+var update = flag.Bool("update", false, "rewrite golden files")
+
+func spec() addrpool.Spec {
+	return addrpool.Spec{
+		Ban6: 64, Ban4: 32,
+		Canonical6: netip.MustParseAddr("2001:db8:1::1"), Canonical4: netip.MustParseAddr("198.51.100.1"),
+		Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8:1::/48"), netip.MustParsePrefix("198.51.100.0/29")},
+	}
+}
+
+func params(l addrpool.Lane, m addrpool.Mode, f Format) Params {
+	lc := addrpool.LaneConfig{Lane: l, PortStart: 40000, PortEnd: 40999}
+	if l == addrpool.LaneMirror || l == addrpool.LaneSpray {
+		lc.ClientPortStart, lc.ClientPortEnd = 20000, 20031
+	}
+	if l == addrpool.LaneSpray {
+		lc.PortStart, lc.PortEnd = 42000, 42003
+	}
+	return Params{
+		Format: f, Lane: l, Pick: m, V6: true, Spec: spec(), Cfg: lc,
+		Plan: addrpool.Sizing{Addrs: 3, Ports: 2, ClientPorts: 4}, Epoch: 1,
+		ServerPort: 51820, ClientListen: 51821, WanDev: "wan", IntervalSec: 30, S4: 0,
+		FetchURL: "https://example.com/sub/abc/spray.nft",
+	}
+}
+
+func cases() map[string]Params {
+	return map[string]Params{
+		"openwrt_spray_packet":   params(addrpool.LaneSpray, addrpool.PickPacket, FormatOpenWrt),
+		"openwrt_canonical_sess": params(addrpool.LaneCanonical, addrpool.PickSession, FormatOpenWrt),
+		"nft_mirror_mirror":      params(addrpool.LaneMirror, addrpool.PickMirror, FormatNft),
+		"nft_hop_interval":       params(addrpool.LaneHop, addrpool.PickInterval, FormatNft),
+		"iptables_hop_session":   params(addrpool.LaneHop, addrpool.PickSession, FormatIptables),
+	}
+}
+
+func dump(b Bundle) string {
+	var s strings.Builder
+	s.WriteString(b.Nft)
+	if b.Fallback != "" {
+		s.WriteString("### fallback\n" + b.Fallback)
+	}
+	for _, f := range b.Files {
+		s.WriteString("### " + f.Path + "\n" + f.Content)
+	}
+	s.WriteString("### notes\n" + strings.Join(b.Notes, "\n") + "\n")
+	return s.String()
+}
+
+func TestRenderMatchesReviewedGolden(t *testing.T) {
+	for name, p := range cases() {
+		t.Run(name, func(t *testing.T) {
+			b, err := Render(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := dump(b)
+			path := "testdata/" + name + ".golden"
+			if *update {
+				_ = os.MkdirAll("testdata", 0o755)
+				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != string(want) {
+				t.Fatalf("differs from %s:\n%s", path, got)
+			}
+		})
+	}
+}
+
+func TestRenderIsDeterministic(t *testing.T) {
+	p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft)
+	a, _ := Render(p)
+	b, _ := Render(p)
+	if dump(a) != dump(b) {
+		t.Fatal("same input must render the same bundle")
+	}
+}
+
+func TestValidateRejects(t *testing.T) {
+	bad := map[string]Params{
+		"iptables spray":     params(addrpool.LaneSpray, addrpool.PickPacket, FormatIptables),
+		"mirror pick on hop": params(addrpool.LaneHop, addrpool.PickMirror, FormatNft),
+		"short interval": func() Params {
+			p := params(addrpool.LaneHop, addrpool.PickInterval, FormatNft)
+			p.IntervalSec = 2
+			return p
+		}(),
+		"bad port": func() Params {
+			p := params(addrpool.LaneHop, addrpool.PickPacket, FormatNft)
+			p.ServerPort = 0
+			return p
+		}(),
+		"no v4 prefix": func() Params {
+			p := params(addrpool.LaneHop, addrpool.PickPacket, FormatNft)
+			p.V6 = false
+			p.Spec.Prefixes = p.Spec.Prefixes[:1]
+			return p
+		}(),
+		"unknown format": params(addrpool.LaneHop, addrpool.PickPacket, Format("x")),
+	}
+	for name, p := range bad {
+		if _, err := Render(p); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestIptablesExplainsLimit(t *testing.T) {
+	b, err := Render(params(addrpool.LaneHop, addrpool.PickSession, FormatIptables))
+	if err != nil || !strings.Contains(strings.Join(b.Notes, " "), "new connection") {
+		t.Fatalf("iptables bundle must say it is per connection: %v %v", b.Notes, err)
+	}
+	if _, err := Render(params(addrpool.LaneSpray, addrpool.PickPacket, FormatIptables)); err == nil || !strings.Contains(err.Error(), "per packet") && !strings.Contains(err.Error(), "one by one") {
+		t.Fatalf("spray on iptables must explain why: %v", err)
+	}
+}
+
+func TestSessionOffsetFollowsS4(t *testing.T) {
+	p := params(addrpool.LaneCanonical, addrpool.PickSession, FormatNft)
+	p.S4 = 12
+	b, _ := Render(p)
+	if !strings.Contains(b.Nft, "@th,192,32") || b.Fallback == "" {
+		t.Fatalf("expected offset 192, got:\n%s", b.Nft)
+	}
+}
+
+func TestNftParses(t *testing.T) {
+	if os.Getenv("LUCX_NFT_CHECK_TEST") != "1" {
+		t.Skip("opt-in: needs nft and unshare")
+	}
+	for name, p := range cases() {
+		b, err := Render(p)
+		if err != nil || b.Nft == "" {
+			continue
+		}
+		for label, text := range map[string]string{"main": b.Nft, "fallback": b.Fallback} {
+			if text == "" {
+				continue
+			}
+			t.Run(name+"/"+label, func(t *testing.T) {
+				cmd := exec.Command("unshare", "--user", "--map-root-user", "--net", "nft", "-c", "-f", "-")
+				cmd.Stdin = strings.NewReader(text)
+				out, err := cmd.CombinedOutput()
+				if err == nil {
+					return
+				}
+				for _, l := range strings.Split(string(out), "\n") {
+					kernel := strings.Contains(l, "Could not process rule: No such file or directory") ||
+						strings.Contains(l, "Could not process rule: Operation not permitted") ||
+						strings.HasPrefix(l, "Error: Operation not permitted") || strings.HasPrefix(l, "Error: No such file or directory")
+					if strings.Contains(l, "Error:") && !kernel {
+						t.Fatalf("nft rejects the rules: %s\n%s", l, out)
+					}
+				}
+			})
+		}
+	}
+}

@@ -1,0 +1,119 @@
+# lucx-ui address pool rules: lane canonical, pick session, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map dst_addrs {
+        typeof jhash @th,96,32 mod 3 : ip6 daddr
+        elements = {
+            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
+            1 : 2001:db8:1:4fa:235d:2a18:2ff3:2d6,
+            2 : 2001:db8:1:2728:35c6:b184:7a23:a3f2,
+        }
+    }
+    map dst_ports {
+        typeof jhash @th,96,32 mod 2 : udp dport
+        elements = {
+            0 : 40070,
+            1 : 40558,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set jhash @th,96,32 mod 3 map @dst_addrs udp dport set jhash @th,96,32 mod 2 map @dst_ports counter comment "lucx canonical"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr 2001:db8:1::1 udp sport 51820 notrack counter comment "lucx canonical reply"
+    }
+}
+### fallback
+# lucx-ui address pool rules: lane canonical, pick interval, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map dst_addrs {
+        typeof numgen inc mod 1 : ip6 daddr
+        elements = {
+            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
+        }
+    }
+    map dst_ports {
+        typeof numgen inc mod 1 : udp dport
+        elements = {
+            0 : 40070,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen inc mod 1 map @dst_addrs udp dport set numgen inc mod 1 map @dst_ports counter comment "lucx canonical"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr 2001:db8:1::1 udp sport 51820 notrack counter comment "lucx canonical reply"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane canonical, pick session, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map dst_addrs {
+        typeof jhash @th,96,32 mod 3 : ip6 daddr
+        elements = {
+            0 : 2001:db8:1:d1db:350e:f7b6:17b4:403a,
+            1 : 2001:db8:1:4fa:235d:2a18:2ff3:2d6,
+            2 : 2001:db8:1:2728:35c6:b184:7a23:a3f2,
+        }
+    }
+    map dst_ports {
+        typeof jhash @th,96,32 mod 2 : udp dport
+        elements = {
+            0 : 40070,
+            1 : 40558,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set jhash @th,96,32 mod 3 map @dst_addrs udp dport set jhash @th,96,32 mod 2 map @dst_ports counter comment "lucx canonical"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr 2001:db8:1::1 udp sport 51820 notrack counter comment "lucx canonical reply"
+    }
+}
+### /etc/nftables.d/lucx-spray.sh
+#!/bin/sh
+nft -f /etc/lucx/spray.nft
+### /etc/lucx/uci.sh
+#!/bin/sh
+# Accept untracked pool replies on the WAN zone.
+uci -q delete firewall.lucx_spray
+uci set firewall.lucx_spray=rule
+uci set firewall.lucx_spray.name='lucx-spray-replies'
+uci set firewall.lucx_spray.src='wan'
+uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.src_port='51820'
+uci set firewall.lucx_spray.target='ACCEPT'
+uci commit firewall
+/etc/init.d/firewall reload
+### /etc/crontabs/root.lucx
+*/10 * * * * wget -qO /etc/lucx/spray.nft 'https://example.com/sub/abc/spray.nft' && nft -f /etc/lucx/spray.nft
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.
+Session pick hashes the WireGuard receiver index; spray.fallback.nft (interval pick) is provided in case your nft cannot load it.

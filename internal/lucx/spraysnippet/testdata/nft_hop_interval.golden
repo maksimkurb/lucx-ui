@@ -1,0 +1,61 @@
+# lucx-ui address pool rules: lane hop, pick interval, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map targets {
+        typeof numgen inc mod 1 : ip6 daddr . udp dport
+        elements = {
+            0 : 2001:db8:1:fb82:1a37:6639:f3c4:c69a . 40768,
+        }
+    }
+    chain output_nat {
+        type nat hook output priority -100; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to numgen inc mod 1 map @targets comment "lucx hop"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane hop, pick interval, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map targets {
+        typeof numgen inc mod 1 : ip6 daddr . udp dport
+        elements = {
+            0 : 2001:db8:1:fb82:1a37:6639:f3c4:c69a . 40768,
+        }
+    }
+    chain output_nat {
+        type nat hook output priority -100; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to numgen inc mod 1 map @targets comment "lucx hop"
+    }
+}
+### /etc/systemd/system/lucx-spray.service
+[Unit]
+Description=Refresh lucx spray rules
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "curl -fsS 'https://example.com/sub/abc/spray.nft' -o /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft"
+### /etc/systemd/system/lucx-spray.timer
+[Unit]
+Description=Refresh lucx spray rules
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+The path changes every 30 seconds: the timer script reloads the table.

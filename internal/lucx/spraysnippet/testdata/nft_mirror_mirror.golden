@@ -1,0 +1,111 @@
+# lucx-ui address pool rules: lane mirror, pick mirror, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map s2a {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20018 : 2001:db8:1:c328:d551:cf4c:ef27:96ca,
+            20020 : 2001:db8:1:38ee:3b02:2660:f50a:271d,
+            20027 : 2001:db8:1:38ee:3b02:2660:f50a:271d,
+            20030 : 2001:db8:1:c328:d551:cf4c:ef27:96ca,
+        }
+    }
+    map s2p {
+        typeof udp sport : udp dport
+        elements = {
+            20018 : 40010,
+            20020 : 40010,
+            20027 : 40010,
+            20030 : 40009,
+        }
+    }
+    map pick {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20018,
+            1 : 20020,
+            2 : 20027,
+            3 : 20030,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane mirror, pick mirror, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map s2a {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20018 : 2001:db8:1:c328:d551:cf4c:ef27:96ca,
+            20020 : 2001:db8:1:38ee:3b02:2660:f50a:271d,
+            20027 : 2001:db8:1:38ee:3b02:2660:f50a:271d,
+            20030 : 2001:db8:1:c328:d551:cf4c:ef27:96ca,
+        }
+    }
+    map s2p {
+        typeof udp sport : udp dport
+        elements = {
+            20018 : 40010,
+            20020 : 40010,
+            20027 : 40010,
+            20030 : 40009,
+        }
+    }
+    map pick {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20018,
+            1 : 20020,
+            2 : 20027,
+            3 : 20030,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+    }
+}
+### /etc/systemd/system/lucx-spray.service
+[Unit]
+Description=Refresh lucx spray rules
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "curl -fsS 'https://example.com/sub/abc/spray.nft' -o /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft"
+### /etc/systemd/system/lucx-spray.timer
+[Unit]
+Description=Refresh lucx spray rules
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.
