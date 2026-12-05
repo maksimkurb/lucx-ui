@@ -24,14 +24,14 @@ const (
 	LaneSpray     Lane = "spray"
 )
 
-// Pick is how a client chooses the path of its packets.
-type Pick string
+// Mode is how a client chooses the path of its packets.
+type Mode string
 
 const (
-	PickPacket   Pick = "packet"
-	PickInterval Pick = "interval"
-	PickSession  Pick = "session"
-	PickMirror   Pick = "mirror"
+	PickPacket   Mode = "packet"
+	PickInterval Mode = "interval"
+	PickSession  Mode = "session"
+	PickMirror   Mode = "mirror"
 )
 
 // Item sources.
@@ -75,7 +75,7 @@ func ValidLane(l Lane) bool {
 }
 
 // ValidatePickLane rejects a lane and pick that cannot work together.
-func ValidatePickLane(l Lane, p Pick) error {
+func ValidatePickLane(l Lane, p Mode) error {
 	if !ValidLane(l) {
 		return fmt.Errorf("unknown lane %q", l)
 	}

@@ -373,7 +373,7 @@ func (s *SprayProfileService) validate(p *model.SprayProfile) error {
 	if p.Name == "" {
 		return fmt.Errorf("profile name is required")
 	}
-	if err := addrpool.ValidatePickLane(addrpool.Lane(p.Lane), addrpool.Pick(p.Pick)); err != nil {
+	if err := addrpool.ValidatePickLane(addrpool.Lane(p.Lane), addrpool.Mode(p.Pick)); err != nil {
 		return err
 	}
 	if p.Pick == string(addrpool.PickInterval) {

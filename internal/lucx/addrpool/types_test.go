@@ -11,7 +11,7 @@ import "testing"
 func TestValidatePickLane(t *testing.T) {
 	cases := []struct {
 		lane Lane
-		pick Pick
+		pick Mode
 		ok   bool
 	}{
 		{LaneHop, PickInterval, true},
@@ -23,7 +23,7 @@ func TestValidatePickLane(t *testing.T) {
 		{LaneSpray, PickPacket, true},
 		{LaneCanonical, PickSession, true},
 		{Lane("x"), PickPacket, false},
-		{LaneSpray, Pick("x"), false},
+		{LaneSpray, Mode("x"), false},
 	}
 	for _, c := range cases {
 		err := ValidatePickLane(c.lane, c.pick)
