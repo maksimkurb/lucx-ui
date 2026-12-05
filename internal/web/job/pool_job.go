@@ -12,12 +12,14 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
-// PoolJob keeps IPv6 tunnels converged with the database and reports their health.
+// PoolJob keeps IPv6 tunnels and inbound lane tables converged with the database.
 type PoolJob struct {
 	tunnels service.Ipv6TunnelService
+	lanes   service.InboundLaneService
 }
 
 // NewPoolJob creates the job and routes tunnel state changes to the event bus.
@@ -47,4 +49,10 @@ func (j *PoolJob) Run() {
 		return
 	}
 	ip6tunnel.GetManager().Reconcile(cfgs, local)
+	tables, err := j.lanes.NftTables(time.Now().Unix())
+	if err != nil {
+		logger.Warning("pool job: load lanes failed:", err)
+		return
+	}
+	spraynft.GetManager().Reconcile(tables)
 }

@@ -59,6 +59,7 @@ EXTRA_FILES=(
     internal/web/service/address_pool.go
     internal/web/service/address_pool_test.go
     internal/web/service/ip6tunnel.go
+    internal/web/job/pool_job.go
     internal/database/migrate_address_pool_test.go
     internal/database/model/address_pool.go
 )

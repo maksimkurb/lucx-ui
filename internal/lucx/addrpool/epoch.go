@@ -158,3 +158,11 @@ func Derive(spec Spec, lc LaneConfig, plan Sizing, epoch int) Tables {
 	}
 	return t
 }
+
+// EffectiveEpoch is the lane epoch at time now (unix seconds): the stored epoch plus the periods elapsed since it started.
+func EffectiveEpoch(epoch int, start int64, period int, now int64) int {
+	if period <= 0 || now <= start {
+		return epoch
+	}
+	return epoch + int((now-start)/int64(period))
+}

@@ -254,3 +254,57 @@ func TestManagerConfigsPlaceCanonicalOnTheOwningTunnel(t *testing.T) {
 		t.Fatalf("the IPv4 canonical belongs on lo: %v", local)
 	}
 }
+
+func TestNftTablesFollowEnabledLocalLanesAndTheirEpoch(t *testing.T) {
+	poolTestDB(t)
+	for i := 1; i <= 3; i++ {
+		addTestInbound(t, i)
+	}
+	database.GetDB().Model(&model.Inbound{}).Where("id = ?", 3).Update("enable", false)
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls := &InboundLaneService{}
+	for _, l := range []*model.InboundLane{
+		{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true},
+		{InboundId: 1, Lane: "canonical", PoolId: pool.Id, PortStart: 41000, PortEnd: 41999, Enable: true, EpochPeriod: 600},
+		{InboundId: 2, Lane: "spray", PoolId: pool.Id, PortStart: 42000, PortEnd: 42100, Enable: false},
+		{InboundId: 3, Lane: "hop", PoolId: pool.Id, PortStart: 43000, PortEnd: 43100, Enable: true},
+	} {
+		if _, err := ls.Add(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var canonical model.InboundLane
+	database.GetDB().Where("lane = ?", "canonical").First(&canonical)
+	tables, err := ls.NftTables(canonical.EpochStart + 1250)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tables) != 1 || tables[0].InboundID != 1 || tables[0].Listen != 10001 || len(tables[0].Lanes) != 2 {
+		t.Fatalf("only the enabled lanes of enabled local inbounds: %+v", tables)
+	}
+	for _, lt := range tables[0].Lanes {
+		want := 1
+		if lt.Cfg.Lane == "canonical" {
+			want = 3
+		}
+		if lt.Epoch != want {
+			t.Errorf("lane %s effective epoch %d, want %d", lt.Cfg.Lane, lt.Epoch, want)
+		}
+	}
+}
+
+func TestLaneSprayCannotShareAnInbound(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}})
+	ls := &InboundLaneService{}
+	if _, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40100, Enable: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "spray", PoolId: pool.Id, PortStart: 41000, PortEnd: 41100, Enable: true}); err == nil || !strings.Contains(err.Error(), "sprays every reply") {
+		t.Fatalf("got %v", err)
+	}
+}

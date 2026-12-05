@@ -11605,6 +11605,42 @@
         }
       }
     },
+    "/panel/api/inbound-lanes/status": {
+      "get": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Error text of the last nftables apply, keyed by inbound id; an inbound that loaded cleanly is absent. The panel reconciles every 10 seconds, so a fixed config clears its entry on the next tick. LucX-UI only.",
+        "operationId": "get_panel_api_inbound_lanes_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "3": "nft rejected the table: ..."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/spray-profiles/list": {
       "get": {
         "tags": [

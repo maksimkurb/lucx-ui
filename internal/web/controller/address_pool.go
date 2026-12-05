@@ -13,6 +13,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -44,6 +45,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	l.POST("/update/:id", p.laneUpdate)
 	l.POST("/del/:id", p.laneDel)
 	l.POST("/rotate/:id", p.laneRotate)
+	l.GET("/status", p.laneStatus)
 	s := api.Group("/spray-profiles")
 	s.GET("/list", p.profileList)
 	s.POST("/add", p.profileAdd)
@@ -181,6 +183,10 @@ func (p *PoolController) laneRotate(c *gin.Context) {
 		out, err := p.lanes.Rotate(id)
 		jsonObj(c, out, err)
 	}
+}
+
+func (p *PoolController) laneStatus(c *gin.Context) {
+	jsonObj(c, spraynft.GetManager().LastErrors(), nil)
 }
 
 func (p *PoolController) profileList(c *gin.Context) {

@@ -16,6 +16,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 )
 
 // AddressPoolService is CRUD for address pools; a change starts a new epoch on the lanes using it.
@@ -264,6 +265,9 @@ func (s *InboundLaneService) validate(l *model.InboundLane) (addrpool.Spec, erro
 		if o.Id == l.Id {
 			continue
 		}
+		if o.InboundId == l.InboundId && (o.Lane == string(addrpool.LaneSpray) || l.Lane == string(addrpool.LaneSpray)) {
+			return zero, fmt.Errorf("lane spray sprays every reply of the inbound, so it cannot share inbound %d with lane %s", l.InboundId, o.Lane)
+		}
 		if rangesOverlap(l.PortStart, l.PortEnd, o.PortStart, o.PortEnd) {
 			return zero, fmt.Errorf("ports %d-%d overlap lane %s of inbound %d (%d-%d)", l.PortStart, l.PortEnd, o.Lane, o.InboundId, o.PortStart, o.PortEnd)
 		}
@@ -275,11 +279,7 @@ func (s *InboundLaneService) validate(l *model.InboundLane) (addrpool.Spec, erro
 }
 
 func laneHash(spec addrpool.Spec, l *model.InboundLane) string {
-	return addrpool.ConfigVersion(spec, addrpool.LaneConfig{
-		Lane: addrpool.Lane(l.Lane), PortStart: l.PortStart, PortEnd: l.PortEnd,
-		ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
-		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
-	})
+	return addrpool.ConfigVersion(spec, laneConfig(l))
 }
 
 // Add validates and stores a lane at epoch 1.
@@ -469,4 +469,54 @@ func (s *AddressPoolService) laneCanonicals() ([]netip.Addr, error) {
 		}
 	}
 	return out, nil
+}
+
+// NftTables builds the server tables of every enabled lane on local, enabled inbounds, at time now (unix seconds).
+func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
+	var lanes []*model.InboundLane
+	if err := database.GetDB().Where("enable = ?", true).Order("inbound_id, port_start").Find(&lanes).Error; err != nil {
+		return nil, err
+	}
+	byInbound := map[int]*spraynft.Table{}
+	var order []int
+	for _, l := range lanes {
+		var ib model.Inbound
+		if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil || !ib.Enable || ib.NodeID != nil {
+			continue
+		}
+		spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+		if err != nil {
+			continue
+		}
+		t := byInbound[l.InboundId]
+		if t == nil {
+			t = &spraynft.Table{InboundID: l.InboundId, Listen: ib.Port, Spec: spec, CtTimeout: true}
+			byInbound[l.InboundId] = t
+			order = append(order, l.InboundId)
+		}
+		var clients int64
+		database.GetDB().Model(&model.ClientInbound{}).Where("inbound_id = ?", l.InboundId).Count(&clients)
+		if l.Clients > 0 {
+			clients = int64(l.Clients)
+		}
+		plan := addrpool.Plan(addrpool.SizingInput{
+			Units: spec.Units(), Clients: int(clients), ServerPorts: l.PortEnd - l.PortStart + 1,
+			ClientPortSpan: l.ClientPortEnd - l.ClientPortStart + 1,
+			Override:       addrpool.Sizing{Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts},
+		})
+		t.Lanes = append(t.Lanes, spraynft.LaneTable{Cfg: laneConfig(l), Plan: plan, Epoch: addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)})
+	}
+	out := make([]spraynft.Table, 0, len(order))
+	for _, id := range order {
+		out = append(out, *byInbound[id])
+	}
+	return out, nil
+}
+
+func laneConfig(l *model.InboundLane) addrpool.LaneConfig {
+	return addrpool.LaneConfig{
+		Lane: addrpool.Lane(l.Lane), PortStart: l.PortStart, PortEnd: l.PortEnd,
+		ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+	}
 }

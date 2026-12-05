@@ -28,6 +28,11 @@ _openapi:
       title: Start a new epoch on a lane without changing its config, so routers
         fetching spray.nft get fresh tables. LucX-UI only.
       url: '#start-a-new-epoch-on-a-lane-without-changing-its-config-so-routers-fetching-spraynft-get-fresh-tables-lucx-ui-only'
+    - depth: 2
+      title: Error text of the last nftables apply, keyed by inbound id; an inbound
+        that loaded cleanly is absent. The panel reconciles every 10 seconds, so
+        a fixed config clears its entry on the next tick. LucX-UI only.
+      url: '#error-text-of-the-last-nftables-apply-keyed-by-inbound-id-an-inbound-that-loaded-cleanly-is-absent-the-panel-reconciles-every-10-seconds-so-a-fixed-config-clears-its-entry-on-the-next-tick-lucx-ui-only'
   structuredData:
     headings:
       - content: List lanes, optionally only those of one inbound. LucX-UI only.
@@ -43,6 +48,10 @@ _openapi:
       - content: Start a new epoch on a lane without changing its config, so routers
           fetching spray.nft get fresh tables. LucX-UI only.
         id: start-a-new-epoch-on-a-lane-without-changing-its-config-so-routers-fetching-spraynft-get-fresh-tables-lucx-ui-only
+      - content: Error text of the last nftables apply, keyed by inbound id; an inbound
+          that loaded cleanly is absent. The panel reconciles every 10 seconds,
+          so a fixed config clears its entry on the next tick. LucX-UI only.
+        id: error-text-of-the-last-nftables-apply-keyed-by-inbound-id-an-inbound-that-loaded-cleanly-is-absent-the-panel-reconciles-every-10-seconds-so-a-fixed-config-clears-its-entry-on-the-next-tick-lucx-ui-only
     contents: []
 ---
 
@@ -53,7 +62,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/status","method":"get"}]} showTitle />
     </>
   );
 }

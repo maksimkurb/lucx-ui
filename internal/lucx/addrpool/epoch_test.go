@@ -106,3 +106,24 @@ func TestMirrorMapsCoverEveryClientPort(t *testing.T) {
 		}
 	}
 }
+
+func TestEffectiveEpochAdvancesPerPeriod(t *testing.T) {
+	cases := []struct {
+		epoch  int
+		start  int64
+		period int
+		now    int64
+		want   int
+	}{
+		{3, 1000, 0, 99999, 3},
+		{3, 1000, 600, 1599, 3},
+		{3, 1000, 600, 1600, 4},
+		{3, 1000, 600, 3400, 7},
+		{3, 1000, 600, 500, 3},
+	}
+	for _, c := range cases {
+		if got := EffectiveEpoch(c.epoch, c.start, c.period, c.now); got != c.want {
+			t.Errorf("%+v: got %d", c, got)
+		}
+	}
+}

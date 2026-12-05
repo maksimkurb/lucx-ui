@@ -1,0 +1,17 @@
+add table inet lucx_pool_7
+delete table inet lucx_pool_7
+table inet lucx_pool_7 {
+    set pool6 {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    chain prerouting_raw {
+        type filter hook prerouting priority raw; policy accept;
+        ip6 daddr @pool6 udp dport 43000-43999 notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx canonical lucx-ui:address-pool"
+    }
+    chain output_raw {
+        type filter hook output priority raw; policy accept;
+        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 flowlabel set 0 counter comment "lucx flowlabel lucx-ui:address-pool"
+    }
+}

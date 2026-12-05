@@ -1162,6 +1162,13 @@ export const sections: readonly Section[] = [
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Lane ID.' }],
         responseSchema: 'InboundLane',
       },
+      {
+        method: 'GET',
+        path: '/panel/api/inbound-lanes/status',
+        summary:
+          'Error text of the last nftables apply, keyed by inbound id; an inbound that loaded cleanly is absent. The panel reconciles every 10 seconds, so a fixed config clears its entry on the next tick. LucX-UI only.',
+        response: '{\n  "success": true,\n  "obj": { "3": "nft rejected the table: ..." }\n}',
+      },
     ],
   },
   {
