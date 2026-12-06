@@ -59,6 +59,11 @@ check_port() {
         return 0
     fi
     sockets -lun | awk -v p="$PORT" '{ n = split($4, a, ":"); if (a[n] == p) f = 1 } END { exit !f }' || return 0
+    # A kernel WireGuard/AmneziaWG socket has no owning process in ss, so ask the tunnel tools first.
+    for t in awg wg; do
+        have "$t" || continue
+        "$t" show all listen-port 2>/dev/null | awk -v p="$PORT" '$2 == p { f = 1 } END { exit !f }' && return 0
+    done
     owner=$(sockets -lunp | awk -v p="$PORT" '{ n = split($4, a, ":"); if (a[n] == p) print }')
     if printf '%s' "$owner" | grep -Eqi 'awg|amnezia|wireguard|wg' || [ -n "${LUCX_ASSUME_TUNNEL:-}" ]; then
         return 0

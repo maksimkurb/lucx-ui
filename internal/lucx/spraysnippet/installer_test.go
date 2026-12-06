@@ -227,6 +227,17 @@ func TestInstallerAcceptsAPortHeldByTheTunnelItself(t *testing.T) {
 	}
 }
 
+// A kernel AWG socket shows no owner in ss: the installer must ask awg, or the usual order
+// (tunnel first, rules second) would always fail.
+func TestInstallerAcceptsAPortHeldByAKernelTunnel(t *testing.T) {
+	sb := newSandbox(t)
+	sb.stub("ss", "echo 'UNCONN 0 0 0.0.0.0:51821 0.0.0.0:*'")
+	sb.stub("awg", "[ \"$*\" = 'show all listen-port' ] && printf 'awg0\\t51821\\n'")
+	if out, err := sb.run(mustInstaller(t, params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
 func TestInstallerOnOpenWrtUsesUciAndCron(t *testing.T) {
 	sb := newSandbox(t)
 	sb.mkdir("etc")
