@@ -31,6 +31,7 @@ type XraySettingController struct {
 	PiaService                  integration.PiaService
 	OutboundSubscriptionService service.OutboundSubscriptionService
 	GeodataService              service.GeodataService
+	MasqueHealthService         service.MasqueHealthService // LUCX-HOOK
 }
 
 // NewXraySettingController creates a new XraySettingController and initializes its routes.
@@ -58,6 +59,10 @@ func (a *XraySettingController) initRouter(g *gin.RouterGroup) {
 	g.POST("/balancerStatus", a.balancerStatus)
 	g.POST("/balancerOverride", a.balancerOverride)
 	g.POST("/routeTest", a.routeTest)
+	// LUCX-HOOK: masque outbound health check
+	g.GET("/masqueHealth", a.getMasqueHealth)
+	g.POST("/masqueHealth/settings", a.saveMasqueHealth)
+	// END LUCX-HOOK
 
 	g.GET("/geodata/files", a.geodataFiles)
 	g.GET("/geodata/categories", a.geodataCategories)

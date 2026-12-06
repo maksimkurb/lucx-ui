@@ -57,12 +57,12 @@ const (
 
 // Settings of the health check; the zero numeric fields mean defaults.
 type Settings struct {
-	Enabled              bool   `json:"enabled"`
-	IntervalSec          int    `json:"intervalSec"`
-	FailThreshold        int    `json:"failThreshold"`
-	MaxReconnectsPerHour int    `json:"maxReconnectsPerHour"`
-	ProbeURL             string `json:"probeUrl"`
-	CloudflareURL        string `json:"cloudflareUrl"`
+	Enabled              bool   `json:"enabled" form:"enabled"`
+	IntervalSec          int    `json:"intervalSec" form:"intervalSec"`
+	FailThreshold        int    `json:"failThreshold" form:"failThreshold"`
+	MaxReconnectsPerHour int    `json:"maxReconnectsPerHour" form:"maxReconnectsPerHour"`
+	ProbeURL             string `json:"probeUrl" form:"probeUrl"`
+	CloudflareURL        string `json:"cloudflareUrl" form:"cloudflareUrl"`
 }
 
 // DefaultSettings returns the settings used before the operator saves any.

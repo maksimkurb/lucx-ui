@@ -14,11 +14,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
 	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/masquehealth"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/json_util"
@@ -287,4 +289,44 @@ func serveTestSocks(c net.Conn) {
 	_, _ = c.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
 	go func() { _, _ = io.Copy(dst, c) }()
 	_, _ = io.Copy(c, dst)
+}
+
+func TestMasqueHealthSettingsRoundTrip(t *testing.T) {
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	svc := &MasqueHealthService{}
+	got, err := svc.GetSettings()
+	if err != nil || got != masquehealth.DefaultSettings() {
+		t.Fatalf("defaults expected, got %+v %v", got, err)
+	}
+	if !svc.MasqueHealthEnabled() {
+		t.Fatal("the check is on by default")
+	}
+
+	in := masquehealth.DefaultSettings()
+	in.Enabled, in.IntervalSec, in.FailThreshold = false, 30, 5
+	if _, err := svc.SaveSettings(in); err != nil {
+		t.Fatal(err)
+	}
+	got, err = svc.GetSettings()
+	if err != nil || got != in {
+		t.Fatalf("round trip %+v %v", got, err)
+	}
+	if svc.MasqueHealthEnabled() {
+		t.Fatal("a disabled check must not inject probe inbounds")
+	}
+
+	bad := in
+	bad.IntervalSec = 1
+	if _, err := svc.SaveSettings(bad); err == nil {
+		t.Fatal("out-of-range interval accepted")
+	}
+	if got, _ := svc.GetSettings(); got != in {
+		t.Fatalf("a rejected save must keep the stored settings: %+v", got)
+	}
+	if err := svc.settingService.saveSetting(masqueHealthSettingKey, "{broken"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.GetSettings(); err != nil || got != masquehealth.DefaultSettings() {
+		t.Fatalf("garbage must fall back to the defaults: %+v %v", got, err)
+	}
 }
