@@ -7,6 +7,7 @@
 package ip6tunnel
 
 import (
+	"context"
 	"net/http"
 	"net/netip"
 	"sync"
@@ -78,8 +79,13 @@ func newManager(be backend, now func() time.Time) *Manager {
 }
 
 func httpGetOK(url string) error {
-	c := http.Client{Timeout: updateTimeout}
-	resp, err := c.Get(url)
+	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return errRedacted{}
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return errRedacted{}
 	}

@@ -24,12 +24,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/config"
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv6"
 	"golang.org/x/sys/unix"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/config"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 )
 
 // ProbeTarget is pinged from a pool address to prove the prefix routes out.
@@ -201,7 +202,7 @@ func configureWireguard(name string, c Config) error {
 	cmd := exec.CommandContext(ctx, "wg", args...)
 	cmd.Stdin = strings.NewReader(c.WgPrivateKey + "\n")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("wg set %s: %v: %s", name, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("wg set %s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

@@ -56,7 +56,7 @@ func TestDigestIsStableAndSensitive(t *testing.T) {
 	spec := Spec{Ban6: 64, Canonical6: netip.MustParseAddr("2001:db8::1"), Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8::/48")}}
 	lc := LaneConfig{Lane: LaneMirror, PortStart: 40000, PortEnd: 40999, ClientPortStart: 20000, ClientPortEnd: 20063}
 	plan := Sizing{Addrs: 4, Ports: 4, ClientPorts: 8}
-	if Digest(spec, lc, plan, 1) != Digest(spec, lc, plan, 1) {
+	if first, second := Digest(spec, lc, plan, 1), Digest(spec, lc, plan, 1); first != second {
 		t.Fatal("digest must be deterministic")
 	}
 	if Digest(spec, lc, plan, 1) == Digest(spec, lc, plan, 2) {

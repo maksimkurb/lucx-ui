@@ -8,6 +8,7 @@ package sub
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
@@ -104,7 +105,10 @@ func TestPoolHostGivesIPv6FirstThenIPv4AndHopsOverTheLanePorts(t *testing.T) {
 		}
 		for _, r := range hop.Settings.RemoteIPs {
 			p, err := netip.ParsePrefix(r)
-			if err != nil || !(netip.MustParsePrefix("2001:db8:5::/48").Contains(p.Addr()) || netip.MustParsePrefix("198.51.100.0/24").Contains(p.Addr())) {
+			if err != nil {
+				t.Fatalf("remote IP %q: %v", r, err)
+			}
+			if in := netip.MustParsePrefix("2001:db8:5::/48").Contains(p.Addr()) || netip.MustParsePrefix("198.51.100.0/24").Contains(p.Addr()); !in {
 				t.Fatalf("remote IP %q is outside the pool", r)
 			}
 		}
@@ -167,7 +171,7 @@ func TestPoolHostFallsBackToTheHostAddressWithoutAnEnabledLane(t *testing.T) {
 func TestSetRequesterOrdersByTheRequestingFamily(t *testing.T) {
 	for addr, wantV4 := range map[string]bool{"203.0.113.9:1234": true, "[2001:db8::7]:1234": false, "[::ffff:203.0.113.9]:1234": true, "garbage": false} {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
-		c.Request = httptest.NewRequest("GET", "/sub/x", nil)
+		c.Request = httptest.NewRequest(http.MethodGet, "/sub/x", nil)
 		c.Request.RemoteAddr = addr
 		s := &SubService{}
 		s.setRequester(c)

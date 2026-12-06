@@ -59,7 +59,7 @@ func newManager(r runner) *Manager { return &Manager{run: r, applied: map[int]st
 func (m *Manager) listTables() (map[string]bool, error) {
 	out, err := m.run("", "list", "tables")
 	if err != nil {
-		return nil, fmt.Errorf("nft list tables: %v: %s", err, strings.TrimSpace(out))
+		return nil, fmt.Errorf("nft list tables: %w: %s", err, strings.TrimSpace(out))
 	}
 	owned := map[string]bool{}
 	for _, l := range strings.Split(out, "\n") {
