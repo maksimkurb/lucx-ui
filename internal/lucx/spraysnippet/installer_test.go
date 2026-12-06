@@ -165,8 +165,10 @@ func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) 
 			t.Fatalf("run %d: %v\n%s", i, err, out)
 		}
 	}
-	for _, f := range []string{"etc/lucx/spray.nft", "etc/lucx/refresh.sh", "etc/lucx/rotate.sh", "etc/lucx/spray.port",
-		"etc/systemd/system/lucx-spray-load.service", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-rotate.timer"} {
+	for _, f := range []string{
+		"etc/lucx/spray.nft", "etc/lucx/refresh.sh", "etc/lucx/rotate.sh", "etc/lucx/spray.port",
+		"etc/systemd/system/lucx-spray-load.service", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-rotate.timer",
+	} {
 		if !sb.exists(f) {
 			t.Errorf("%s was not installed", f)
 		}
@@ -195,8 +197,10 @@ func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) 
 
 func TestInstallerRefusesATakenPortAndTouchesNothing(t *testing.T) {
 	for name, stubs := range map[string]func(*sandbox){
-		"ss":      func(sb *sandbox) { sb.stub("ss", "printf '"+strings.ReplaceAll(udpTaken, "\n", "\\n")+"'") },
-		"netstat": func(sb *sandbox) { sb.stub("netstat", "printf 'Proto Recv-Q Send-Q Local Address Foreign Address State\\nudp 0 0 0.0.0.0:51821 0.0.0.0:*\\n'") },
+		"ss": func(sb *sandbox) { sb.stub("ss", "printf '"+strings.ReplaceAll(udpTaken, "\n", "\\n")+"'") },
+		"netstat": func(sb *sandbox) {
+			sb.stub("netstat", "printf 'Proto Recv-Q Send-Q Local Address Foreign Address State\\nudp 0 0 0.0.0.0:51821 0.0.0.0:*\\n'")
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sb := newSandbox(t)
