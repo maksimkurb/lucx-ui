@@ -19,6 +19,14 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.411 - A dual-stack AWG outbound comes up on a fresh host (2026-12-07)
+
+- lucx.410 deleted the old IPv6 rule of the tunnel before adding it, and awg-quick runs hooks under `set -e`: with no rule to delete the interface was torn down and the outbound stayed down. The delete is now guarded.
+
+**lucxVersion:** lucx.411
+
+---
+
 ## lucx.410 - IPv6 through a dual-stack AWG outbound (2026-12-07)
 
 - An AWG outbound with an IPv6 tunnel address and `::/0` in AllowedIPs gets an IPv6 default route through its `awgo-N` interface in table `47000+id`, chosen by `oif`. With `Table = off` IPv6 had no route through the tunnel, so Xray's IPv6 connections through the outbound failed at once (IPv4 works without one through the bound socket).

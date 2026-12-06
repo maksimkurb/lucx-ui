@@ -132,9 +132,10 @@ func renderClientConf(ci ClientInstance) string {
 	}
 	// Table = off leaves IPv6 with no route through the tunnel, and unlike IPv4 a socket bound to the
 	// interface gets no on-link fallback: give it a default route in its own table, chosen by oif.
+	// awg-quick runs hooks under set -e, so a delete of a missing rule must not fail the hook.
 	if t := clientV6Table(ci); t > 0 {
 		fmt.Fprintf(&b, "PostUp = ip -6 route replace default dev %%i table %d\n", t)
-		fmt.Fprintf(&b, "PostUp = ip -6 rule del pref %d 2>/dev/null; ip -6 rule add oif %%i lookup %d pref %d\n", t, t, t)
+		fmt.Fprintf(&b, "PostUp = ip -6 rule del pref %d 2>/dev/null || true; ip -6 rule add oif %%i lookup %d pref %d\n", t, t, t)
 		fmt.Fprintf(&b, "PreDown = ip -6 rule del pref %d 2>/dev/null || true\n", t)
 	}
 	// In the .conf so the FIRST handshake carries CPS mimicry — a post-up `awg
