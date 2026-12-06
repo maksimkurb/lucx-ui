@@ -9,10 +9,12 @@ package spraysnippet
 import (
 	"fmt"
 	"strings"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
 )
 
 // BootUnit loads the saved rules at boot on a systemd host; the timers only refresh and rotate them.
-const bootUnit = "[Unit]\nDescription=Load lucx spray rules\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/sh -c 'exec nft -f /etc/lucx/spray.nft'\nExecStop=-/bin/sh -c 'nft delete table inet %s'\n\n[Install]\nWantedBy=multi-user.target\n"
+const bootUnit = "[Unit]\nDescription=Load lucx spray rules\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/sh -c 'exec nft -f /etc/lucx/spray.nft'\nExecStartPost=-/etc/lucx/fw.sh\nExecStop=-/bin/sh -c 'nft delete table inet %s'\n\n[Install]\nWantedBy=multi-user.target\n"
 
 const rotateLoop = "#!/bin/sh\n# lucx-ui: rotate the path every %d seconds on a host with no systemd timers.\nwhile :; do\n    /etc/lucx/rotate.sh\n    sleep %d\ndone\n"
 
@@ -33,6 +35,7 @@ func RenderInstaller(p Params) (string, error) {
 	var w strings.Builder
 	w.WriteString(installerHead)
 	fmt.Fprintf(&w, "PORT='%d'\nTABLE='%s'\nROTATE='%s'\nREFRESH='%s'\n", p.ClientListen, p.table(), yesNo(p.Pick == "interval"), yesNo(p.FetchURL != ""))
+	fmt.Fprintf(&w, "REPLY='%s'\nSRC='%s'\nSPORT='%d'\nFAMILY='%s'\n", yesNo(p.Lane != addrpool.LaneHop), p.canonical(), p.ServerPort, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6])
 	w.WriteString(installerLib)
 	heredoc(&w, "put \"$DIR/spray.nft.new\" 644", ow.Nft)
 	w.WriteString("\n}\n\n")
@@ -48,6 +51,7 @@ func RenderInstaller(p Params) (string, error) {
 			putFile(&w, f)
 		}
 	}
+	putFile(&w, File{Path: "/etc/lucx/fw.sh", Content: fwScript(p), Exec: true})
 	w.WriteString("    if [ \"$HAS_SYSTEMD\" = yes ]; then\n")
 	for _, f := range lx.Files {
 		if strings.HasPrefix(f.Path, "/etc/systemd/") {
@@ -60,6 +64,26 @@ func RenderInstaller(p Params) (string, error) {
 	w.WriteString("    fi\n}\n\n")
 	w.WriteString(installerTail)
 	return w.String(), nil
+}
+
+// fwScript re-applies the iptables accept for the untracked replies at boot; it does nothing unless the installer chose iptables.
+func fwScript(p Params) string {
+	bin := map[bool]string{true: "ip6tables", false: "iptables"}[p.V6]
+	dport := ""
+	if p.ClientListen > 0 {
+		dport = fmt.Sprintf(" --dport %d", p.ClientListen)
+	}
+	rule := fmt.Sprintf(`-s %s -p udp --sport %d%s -m comment --comment lucx-spray-installer -j ACCEPT`, p.canonical(), p.ServerPort, dport)
+	return fmt.Sprintf(`#!/bin/sh
+# lucx-ui: accept the untracked spray replies in the host iptables INPUT chain (ufw and firewalld are handled by the installer).
+[ "$(cat /etc/lucx/spray.fw 2>/dev/null)" = iptables ] || exit 0
+command -v %[1]s >/dev/null 2>&1 || exit 0
+if [ "$1" = remove ]; then
+    while %[1]s -w 5 -D INPUT %[2]s 2>/dev/null; do :; done
+    exit 0
+fi
+%[1]s -w 5 -C INPUT %[2]s 2>/dev/null || %[1]s -w 5 -I INPUT 1 %[2]s
+`, bin, rule)
 }
 
 func yesNo(b bool) string {
@@ -175,6 +199,61 @@ cron_add() {
     { crontab -l 2>/dev/null | grep -v '# lucx-spray'; for l in "$@"; do printf '%s # lucx-spray\n' "$l"; done; } | crontab -
 }
 
+# udp_to is the destination-port part of the reply rule: empty when the client has no fixed listen port.
+udp_to() {
+    if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then printf ' port %s' "$PORT"; fi
+}
+
+# fw_open lets the untracked replies (source: the lane server port) through a host firewall that drops
+# everything but established traffic; ufw and firewalld keep the rule themselves, iptables gets fw.sh.
+fw_open() {
+    FW=none
+    [ "$REPLY" = yes ] || return 0
+    if have ufw && ufw status 2>/dev/null | grep -qi '^Status: active'; then
+        # shellcheck disable=SC2046
+        ufw allow in proto udp from "$SRC" port "$SPORT" to any$(udp_to) comment lucx-spray >/dev/null 2>&1 || say "lucx: warning: ufw refused the rule for the replies from $SRC port $SPORT"
+        FW=ufw
+    elif have firewall-cmd && firewall-cmd --state >/dev/null 2>&1; then
+        rich=$(fw_rich)
+        firewall-cmd --permanent --add-rich-rule="$rich" >/dev/null 2>&1 || say "lucx: warning: firewalld refused the rule for the replies from $SRC"
+        firewall-cmd --add-rich-rule="$rich" >/dev/null 2>&1
+        FW=firewalld
+    elif have iptables || have ip6tables; then
+        FW=iptables
+    fi
+    printf '%s\n' "$FW" > "$DIR/spray.fw"
+    if [ "$FW" = iptables ] && [ -z "$ROOT" ]; then
+        "$DIR/fw.sh" || say "lucx: warning: iptables refused the rule for the replies from $SRC port $SPORT"
+    fi
+}
+
+# fw_rich is the firewalld rich rule: it cannot match the source port, so it accepts the pool address on the listen port.
+fw_rich() {
+    fam=ipv4
+    [ "$FAMILY" = ipv6 ] && fam=ipv6
+    if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then
+        printf 'rule family="%s" source address="%s" port port="%s" protocol="udp" accept' "$fam" "$SRC" "$PORT"
+    else
+        printf 'rule family="%s" source address="%s" protocol value="udp" accept' "$fam" "$SRC"
+    fi
+}
+
+fw_close() {
+    [ "$REPLY" = yes ] || return 0
+    if have ufw; then
+        # shellcheck disable=SC2046
+        ufw delete allow in proto udp from "$SRC" port "$SPORT" to any$(udp_to) >/dev/null 2>&1
+    fi
+    if have firewall-cmd; then
+        rich=$(fw_rich)
+        firewall-cmd --permanent --remove-rich-rule="$rich" >/dev/null 2>&1
+        firewall-cmd --remove-rich-rule="$rich" >/dev/null 2>&1
+    fi
+    [ -x "$DIR/fw.sh" ] && "$DIR/fw.sh" remove
+    rm -f "$DIR/spray.fw"
+    return 0
+}
+
 files_common() {
     `
 
@@ -192,6 +271,7 @@ install_openwrt() {
 
 install_linux() {
     files_linux
+    fw_open
     nft -f "$DIR/spray.nft" || die "nft could not load the rules"
     if [ "$HAS_SYSTEMD" = yes ]; then
         systemctl daemon-reload
@@ -201,6 +281,7 @@ install_linux() {
         return 0
     fi
     set -- "@reboot nft -f /etc/lucx/spray.nft"
+    [ "$FW" = iptables ] && set -- "$@" "@reboot /etc/lucx/fw.sh"
     [ "$REFRESH" = yes ] && set -- "$@" "*/10 * * * * /etc/lucx/refresh.sh"
     [ "$ROTATE" = yes ] && set -- "$@" "@reboot nohup /etc/lucx/rotate-loop.sh >/dev/null 2>&1"
     if cron_add "$@"; then
@@ -250,12 +331,13 @@ do_uninstall() {
         done
     fi
     pkill -f rotate-loop.sh 2>/dev/null
+    fw_close
     cron_drop
     if have nft; then nft delete table inet "$TABLE" 2>/dev/null; fi
     rm -f "$ROOT/etc/init.d/lucx-spray" "$ROOT"/etc/systemd/system/lucx-spray.service "$ROOT"/etc/systemd/system/lucx-spray.timer \
         "$ROOT"/etc/systemd/system/lucx-rotate.service "$ROOT"/etc/systemd/system/lucx-rotate.timer "$ROOT"/etc/systemd/system/lucx-spray-load.service
     have systemctl && systemctl daemon-reload >/dev/null 2>&1
-    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port"
+    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw"
     rmdir "$DIR" 2>/dev/null
     say "lucx: rules removed."
 }

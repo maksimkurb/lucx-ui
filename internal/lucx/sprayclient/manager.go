@@ -48,6 +48,7 @@ func execNft(stdin string, args ...string) (string, error) {
 type Manager struct {
 	mu      sync.Mutex
 	run     runner
+	fw      fwRunner
 	now     func() time.Time
 	entries map[string]Entry
 	applied map[string]string
@@ -64,7 +65,10 @@ var (
 
 // GetManager returns the process-wide manager.
 func GetManager() *Manager {
-	defaultOnce.Do(func() { defaultMgr = newManager(execNft, time.Now) })
+	defaultOnce.Do(func() {
+		defaultMgr = newManager(execNft, time.Now)
+		defaultMgr.fw = execFw
+	})
 	return defaultMgr
 }
 
@@ -113,6 +117,7 @@ func (m *Manager) Reconcile(entries []Entry) {
 	}
 	m.sweep(next)
 	m.entries = next
+	m.syncFirewall(next)
 	now := m.now()
 	for _, e := range entries {
 		m.apply(e, now)
@@ -232,4 +237,5 @@ func (m *Manager) StopAll() {
 		m.drop(k)
 	}
 	m.entries = map[string]Entry{}
+	m.syncFirewall(nil)
 }

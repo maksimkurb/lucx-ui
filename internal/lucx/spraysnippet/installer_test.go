@@ -130,7 +130,9 @@ func (sb *sandbox) run(script string, args ...string) (string, error) {
 	}
 	cmd := exec.Command("/bin/sh", append([]string{f}, args...)...)
 	cmd.Env = []string{"PATH=" + sb.bin, "LUCX_ROOT=" + sb.root}
+	ownGroup(cmd)
 	out, err := cmd.CombinedOutput()
+	settle(cmd)
 	return string(out), err
 }
 
@@ -277,6 +279,97 @@ func TestInstallerWithoutSystemdFallsBackToCron(t *testing.T) {
 	}
 	if sb.exists("etc/systemd/system/lucx-spray.timer") || strings.Contains(sb.calls(), "systemctl enable") {
 		t.Errorf("no systemd here:\n%s", sb.calls())
+	}
+	// The stubbed nohup logs instead of running the loop, so no process outlives the test.
+	if !strings.Contains(sb.calls(), "nohup "+filepath.Join(sb.root, "etc/lucx/rotate-loop.sh")) {
+		t.Errorf("the rotate loop was not started:\n%s", sb.calls())
+	}
+	if !strings.Contains(sb.calls(), "pkill -f rotate-loop.sh") {
+		t.Errorf("an old rotate loop was not stopped:\n%s", sb.calls())
+	}
+}
+
+func fwInstall(t *testing.T, stubs func(*sandbox)) (*sandbox, string) {
+	t.Helper()
+	sb := newSandbox(t)
+	stubs(sb)
+	script := mustInstaller(t, params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))
+	if out, err := sb.run(script); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return sb, script
+}
+
+const replyArgs = "allow in proto udp from 2001:db8:1::1 port 51820 to any port 51821"
+
+func TestInstallerOpensTheReplyPortInUfwAndClosesIt(t *testing.T) {
+	sb, script := fwInstall(t, func(sb *sandbox) { sb.stub("ufw", "[ \"$1\" = status ] && echo 'Status: active'; exit 0") })
+	if !strings.Contains(sb.calls(), "ufw "+replyArgs+" comment lucx-spray") {
+		t.Fatalf("no ufw rule:\n%s", sb.calls())
+	}
+	if out, err := sb.run(script, "--uninstall"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(sb.calls(), "ufw delete "+replyArgs) {
+		t.Fatalf("the ufw rule was not removed:\n%s", sb.calls())
+	}
+}
+
+func TestInstallerSkipsAnInactiveUfw(t *testing.T) {
+	sb, _ := fwInstall(t, func(sb *sandbox) { sb.stub("ufw", "[ \"$1\" = status ] && echo 'Status: inactive'; exit 0") })
+	if strings.Contains(sb.calls(), "ufw allow") {
+		t.Fatalf("ufw is off:\n%s", sb.calls())
+	}
+}
+
+func TestInstallerOpensTheReplyPortInFirewalld(t *testing.T) {
+	sb, script := fwInstall(t, func(sb *sandbox) { sb.stub("firewall-cmd", "exit 0") })
+	rich := `--add-rich-rule=rule family="ipv6" source address="2001:db8:1::1" port port="51821" protocol="udp" accept`
+	if !strings.Contains(sb.calls(), "--permanent "+rich) || !strings.Contains(sb.calls(), "firewall-cmd "+rich) {
+		t.Fatalf("no firewalld rule:\n%s", sb.calls())
+	}
+	if out, err := sb.run(script, "--uninstall"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(sb.calls(), "--permanent --remove-rich-rule=rule family=\"ipv6\"") {
+		t.Fatalf("the firewalld rule was not removed:\n%s", sb.calls())
+	}
+}
+
+func TestInstallerFallsBackToIptablesAndRestoresItAtBoot(t *testing.T) {
+	var tab string
+	sb, script := fwInstall(t, func(sb *sandbox) {
+		tab = filepath.Join(sb.t.TempDir(), "tab")
+		sb.stub("iptables", "exit 0")
+		sb.stub("ip6tables", "exit 0")
+		sb.stub("crontab", "if [ \"$1\" = -l ]; then :; else cat > '"+tab+"'; fi")
+	})
+	b, _ := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.fw"))
+	if strings.TrimSpace(string(b)) != "iptables" {
+		t.Fatalf("spray.fw = %q", b)
+	}
+	fw, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/fw.sh"))
+	if err != nil || !strings.Contains(string(fw), "ip6tables -w 5 -C INPUT -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821") {
+		t.Fatalf("fw.sh: %v\n%s", err, fw)
+	}
+	cron, _ := os.ReadFile(tab)
+	if !strings.Contains(string(cron), "@reboot /etc/lucx/fw.sh") {
+		t.Fatalf("the rule is not restored at boot:\n%s", cron)
+	}
+	if out, err := sb.run(script, "--uninstall"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if sb.exists("etc/lucx/fw.sh") || sb.exists("etc/lucx/spray.fw") {
+		t.Error("fw.sh survived the uninstall")
+	}
+}
+
+func TestInstallerTouchesNoFirewallWhenThereIsNone(t *testing.T) {
+	sb, _ := fwInstall(t, func(*sandbox) {})
+	for _, w := range []string{"ufw", "firewall-cmd", "iptables"} {
+		if strings.Contains(sb.calls(), w) {
+			t.Errorf("%s was called:\n%s", w, sb.calls())
+		}
 	}
 }
 

@@ -9,7 +9,6 @@ package controller
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -263,13 +262,12 @@ func (a *AwgOutboundController) status(c *gin.Context) {
 	}, nil)
 }
 
-// test pings a public target through the outbound's "awgo-{Id}" interface
-// (ping -I) to prove the tunnel actually carries traffic — a successful
-// handshake is necessary but not sufficient. If the interface is down we
-// short-circuit with a clear message rather than letting ping fail opaquely.
-// IPv6 fall: when the row's Settings contains an IPv6 Address we switch to
-// ping6 and an IPv6 target. Ping output parsing is Linux-oriented (the deploy
-// target); on other platforms the raw output is still returned for debugging.
+// test proves the tunnel carries traffic with an HTTP request bound to the
+// "awgo-{Id}" interface (the panel's connectivity-check URL, expecting 204/200):
+// a successful handshake is necessary but not sufficient, and ICMP cannot be
+// used because the server AWG inbound hands only TCP/UDP to Xray. Ping runs
+// as an informational extra and never fails the test. A down interface
+// short-circuits with a clear message.
 func (a *AwgOutboundController) test(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
@@ -286,29 +284,24 @@ func (a *AwgOutboundController) test(c *gin.Context) {
 		jsonMsg(c, "interface "+ifname+" is down — traffic bypasses VPN", nil)
 		return
 	}
-	target := "1.1.1.1"
-	binName := "ping"
-	if strings.Contains(o.Settings, "fd00::") || strings.Contains(o.Settings, "::/128") {
-		binName = "ping6"
-		target = "2606:4700:4700::1111"
+	url, _ := (&service.SettingService{}).GetXrayOutboundTestUrl()
+	if strings.TrimSpace(url) == "" {
+		url = awgProbeURL
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
+	v6 := strings.Contains(o.Settings, "fd00::") || strings.Contains(o.Settings, "::/128")
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 25*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binName, "-c", "3", "-W", "2", "-I", ifname, target)
-	out, err := cmd.CombinedOutput()
-	// ping can be killed by the context timeout (or exit non-zero on partial
-	// loss) AFTER it already received replies — the output then still proves
-	// the tunnel carries traffic. Judge success by the presence of a reply
-	// line, not by the process exit code (lucx.74, tester VladufQa: "ping
-	// failed … signal: killed" despite "64 bytes from 1.1.1.1").
-	if !strings.Contains(string(out), "bytes from") {
-		jsonMsg(c, "ping failed: "+string(out), err)
+	status, ms, err := awgHTTPProbe(ctx, ifname, url, bindToDevice)
+	info := awgPingInfo(ctx, ifname, v6)
+	if err != nil {
+		jsonMsg(c, fmt.Sprintf("HTTP check failed through %s (%s): %v. %s", ifname, url, err, info), err)
 		return
 	}
 	jsonObj(c, gin.H{
 		"ok":         true,
-		"latency_ms": parsePingLatency(string(out)),
-		"raw":        string(out),
+		"latency_ms": ms,
+		"status":     status,
+		"raw":        fmt.Sprintf("GET %s via %s: HTTP %d in %d ms. %s", url, ifname, status, ms, info),
 	}, nil)
 }
 

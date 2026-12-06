@@ -89,3 +89,18 @@ shown as an error badge.
 Replies of `mirror`, `canonical` and `spray` are untracked, so a host firewall that drops
 everything except established traffic (ufw, firewalld) drops them. Add an accept rule for UDP
 from the main server address and the server port. The generated notes name both.
+
+The one-line installer does this itself on a plain Linux host and removes the rule on
+`--uninstall`: with an active **ufw** it runs `ufw allow in proto udp from <main address> port <server port> to any port <listen port>`;
+with **firewalld** it adds a rich rule for the main address and the listen port (firewalld
+cannot match a source port), in the runtime and the permanent configuration; otherwise it
+inserts an iptables or ip6tables `INPUT` rule marked `lucx-spray-installer` and restores it at boot
+(`/etc/lucx/fw.sh`). On OpenWrt the installer adds the firewall rule itself. If you load `spray.nft`
+by hand, add the rule yourself: an accept inside the nft table of the rules does not help,
+because a `DROP` in the ufw or firewalld chains still applies.
+
+The AWG outbound of the panel itself needs the same rule. The panel inserts it at the top of
+`INPUT` (iptables or ip6tables, comment `lucx-spray-reply:awgo-<id>:…`) for the main server address,
+the server port and the **Listen port** of the outbound, and removes it when the outbound is
+deleted, disabled or its lane changes. Stale rules are swept at start. It works under ufw
+and firewalld, because their rules come after it.

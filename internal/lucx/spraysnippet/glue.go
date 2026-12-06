@@ -19,7 +19,7 @@ func notes(p Params) []string {
 		n = append(n, "spray.fallback.nft is for an nft that cannot hash the session: it holds one fixed path until you load it again. Use pick interval to rotate on a router.")
 	}
 	if p.Format != FormatOpenWrt && p.Lane != addrpool.LaneHop {
-		n = append(n, fmt.Sprintf("Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from %s port %d.", p.canonical(), p.ServerPort))
+		n = append(n, fmt.Sprintf("Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from %s port %d (the installer adds it for ufw, firewalld and iptables).", p.canonical(), p.ServerPort))
 	}
 	switch p.Lane {
 	case addrpool.LaneSpray, addrpool.LaneCanonical, addrpool.LaneMirror:

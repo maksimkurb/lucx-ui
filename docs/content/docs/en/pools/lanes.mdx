@@ -51,6 +51,11 @@ The server side is a dedicated nftables table per inbound (`lucx_pool_<id>`).
 The panel only ever replaces or removes tables it created, and it checks the
 rules with `nft -c` before loading them. The **New epoch** button rotates immediately.
 
+The server rewrites the packets of every lane in `prerouting` (priorities `raw` and `dstnat`), before the
+host firewall sees them: they reach `INPUT` addressed to the main server address and the
+inbound port. So a ufw or firewalld that lets the inbound port in (it has to anyway) needs no
+extra rule for the lane port range.
+
 ## Profiles
 
 A profile is what the client gets: the lane, how it chooses an address and how many
