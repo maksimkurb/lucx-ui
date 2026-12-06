@@ -1,0 +1,44 @@
+---
+title: AWG dual-stack (IPv4+IPv6) TPROXY
+description: Router configuration needed after a panel update to enable IPv6 egress through an AWG tunnel in TPROXY mode.
+icon: Network
+---
+
+This guide documents the extra router configuration required to enable IPv6 egress
+through an AmneziaWG (AWG) tunnel running in `xrayRoutingMode: tproxy`, without
+breaking pure-IPv4 setups. All IP ranges below are documentation-only examples:
+`fd00::/8` for ULA and `2001:db8::/32` for documentation.
+
+## Overview
+
+In TPROXY mode the panel steers decrypted IPv4 (and, when dual-stack is
+enabled, IPv6) from the AWG tunnel interface into the local Xray instance
+(`127.0.0.1` / `::1`). The router in front of the panel only needs to keep the
+tunnel interface reachable and provide a return path; the panel does the
+TPROXY steering itself.
+
+## After the panel update
+
+1. **ULA address on the tunnel interface.** Add a ULA address (for example
+   `fd00::1/64`) to the AWG tunnel interface on the panel host, alongside the
+   existing IPv4 subnet (for example `10.8.0.1/24`). The panel's inbound
+   `address6` setting must match (for example `fd00::1/64`).
+2. **`::/0` route via the tunnel in the routing table.** In the `keen-pbr`
+   table (or the equivalent policy-routing table used for the AWG tunnel), add
+   a default IPv6 route `::/0` via the tunnel interface so IPv6 egress follows
+   the same path as IPv4. Use a neutral table name such as `awg-tproxy`.
+3. **NAT66 `masq6` in the tunnel firewall zone.** In the tunnel `fw4` zone,
+   enable `masq6` (NAT66 masquerade) so clients behind the tunnel get a
+   routable IPv6 source, mirroring the IPv4 `masquerade` already present.
+
+## Pure-IPv4 setups
+
+When no `address6` is configured the panel keeps the previous behaviour: IPv6
+traffic from the tunnel interface is dropped by `ip6tables` and only IPv4 is
+steered into Xray. No router changes are required.
+
+## Notes
+
+- Use neutral interface/table names (`awg0`, `awg-tproxy`) and documented
+  ranges (`fd00::/8`, `2001:db8::/32`) only.
+- Do not push, merge, tag, or touch live nodes from this documentation.
