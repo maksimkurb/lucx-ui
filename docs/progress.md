@@ -1,5 +1,15 @@
 # LucX-UI — Прогресс
 
+## lucx.398 - Tunnel as the server's IPv6 egress, lanes-only nodes, faster release build (2026-12-06)
+
+- IPv6 tunnels: option "Use for this server's outgoing IPv6" adds a main-table default route via `lx6t<id>` (proto 210, metric 2048) with the pool's main address as source, so AWG/Xray outbounds reach IPv6 endpoints on hosts without native IPv6. A native default route is never replaced (warning in the tunnel status); one tunnel at most.
+- Nodes: inbound sync mode `lanes` ("Lanes and status only") for a node owned by another master. The panel only reads it (heartbeat, hello with pools and lanes); every write to the node is refused, inbounds are never adopted, traffic sync and reset-all skip it. Its lanes appear in the profile's "Lane for an AWG outbound" select.
+- Release workflow: built sidecars and a per-arch Go cache are cached (saved by main pushes only, SHA256SUMS checked on restore); no Windows build on main pushes; a newer main push cancels the older dev build; wgobfs fallback in pack-sidecars.sh targets the matrix arch; release caches kept 14 days.
+
+**lucxVersion:** lucx.398
+
+---
+
 ## lucx.397 - Pools labels match the docs (2026-12-06)
 
 - Inbound lanes: the field is "Inbound" (a list now), not "Inbound ID", in all 14 locales.
