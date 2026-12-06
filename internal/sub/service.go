@@ -3922,10 +3922,21 @@ func (s *SubService) genAwgLink(inbound *model.Inbound, email string) string {
 			params["disablecookies"] = "true"
 		}
 	}
+	// A client panel reads the lane here instead of fetching spray.json (an older server has no such link parameter).
+	laneURL := service.SprayLaneURL(s.address, client.SubID, inbound.Id)
+	if laneURL != "" {
+		params["lane"] = laneURL
+		if lp := service.AwgClientListenPort(inbound, client.Email, client.ListenPort); lp > 0 {
+			params["listenport"] = strconv.Itoa(lp)
+		}
+	}
 	render := func(dest string, port int, remark string) string {
 		link := fmt.Sprintf("amneziawg://%s@%s", encodeUserinfo(client.PrivateKey), joinHostPort(dest, port))
 		out := buildLinkWithParams(link, params, remark)
 		if conf, err := service.BuildAwgClientConf(inbound, client, dest); err == nil {
+			if laneURL != "" {
+				conf = "# lucx-lane: " + laneURL + "\n" + conf
+			}
 			conf = stampAwgShare(conf, dest, port, remark)
 			if s.incyAwgExport {
 				// LUCX-HOOK: INCY sub format — the whole stamped .conf as

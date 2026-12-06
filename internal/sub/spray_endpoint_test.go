@@ -3,6 +3,7 @@ package sub
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -94,7 +95,7 @@ func TestAwgLinksCarryThePoolMainAddress(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(all, "@"+want) || strings.Contains(all, "awg.example.com") {
+		if !strings.Contains(all, "@"+want) || strings.Contains(all, "@awg.example.com") {
 			t.Fatalf("legacy link lacks the main address:\n%s", all)
 		}
 		for _, l := range splitLinkLines(all) {
@@ -167,5 +168,54 @@ func TestAwgClientConfIsWhatTheServerRenders(t *testing.T) {
 	}
 	if _, err := NewSubAwgService(&SubService{}).GetAwgClientConf("nobody@example.com", ib.Id, "awg.example.com"); err == nil {
 		t.Fatal("an unknown client must be an error")
+	}
+}
+
+// A client panel finds the lane in the link itself, without an extra fetch of spray.json.
+func TestAwgLinksCarryTheLaneOfTheInbound(t *testing.T) {
+	for _, incy := range []bool{false, true} {
+		id, ib := laneAwgSub(t, "spray", []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, "2001:db8::10", "")
+		s := NewSubService("")
+		s.incyAwgExport = incy
+		links, _, _, _, err := s.GetSubs(id, "awg.example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantLane := fmt.Sprintf("/spray.json?inbound=%d", ib.Id)
+		if incy {
+			conf := incyConf(t, links)
+			if !strings.Contains(conf, "# lucx-lane: http") || !strings.Contains(conf, wantLane) || !strings.Contains(conf, "ListenPort = ") {
+				t.Fatalf("INCY conf lacks the lane:\n%s", conf)
+			}
+			continue
+		}
+		var legacy, vpn string
+		for _, l := range splitLinkLines(strings.Join(links, "\n")) {
+			switch {
+			case strings.HasPrefix(l, "amneziawg://"):
+				legacy = l
+			case strings.HasPrefix(l, "vpn://"):
+				vpn = l
+			}
+		}
+		q, _ := url.Parse(legacy)
+		if lane := q.Query().Get("lane"); !strings.Contains(lane, wantLane) || q.Query().Get("listenport") == "" {
+			t.Fatalf("legacy link lacks lane or listenport: %s", legacy)
+		}
+		if conf := decodeVpn(t, vpn); !strings.Contains(conf, "# lucx-lane: http") {
+			t.Fatalf("vpn:// conf lacks the lane:\n%s", conf)
+		}
+	}
+}
+
+func TestAwgLinksCarryNoLaneWithoutOne(t *testing.T) {
+	id, _ := laneAwgSub(t, "spray", []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, "2001:db8::10", "")
+	database.GetDB().Model(&model.InboundLane{}).Where("1 = 1").Update("enable", false)
+	links, _, _, _, err := NewSubService("").GetSubs(id, "awg.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all := strings.Join(links, "\n"); strings.Contains(all, "lane=") || strings.Contains(all, "lucx-lane") {
+		t.Fatalf("no lane, no marker:\n%s", all)
 	}
 }
