@@ -1675,7 +1675,9 @@
       "fieldGroup": "Grup",
       "changes": "Değişiklikler",
       "awgListenPort": "Dinleme portu",
-      "awgListenPortTip": "İstemcinin tünelinin kullandığı UDP portu (ListenPort). Spray veya Mirror şeridi olan bir gelen bağlantıda yönlendirici kurallarında da kullanılır; bir gelen bağlantının portu olamaz ve şerit aralığına düşemez. Boş: sunucu 40000-60000 arasında sabit bir port atar."
+      "awgListenPortTip": "İstemcinin tünelinin kullandığı UDP portu (ListenPort). Spray veya Mirror şeridi olan bir gelen bağlantıda yönlendirici kurallarında da kullanılır; bir gelen bağlantının portu olamaz ve şerit aralığına düşemez. Boş: sunucu 40000-60000 arasında sabit bir port atar.",
+      "awgClientPool": "İstemci adres havuzu (önekler, her satırda bir)",
+      "awgClientPoolTip": "Spray şeritli bir gelen bağlantı için: istemcinin gönderebileceği önekler. Sunucu havuzdan rastgele bir adrese yanıt verir. Boş bırakılırsa istemci adresi değişmez; istemci bildirimi yalnızca bu alan boşken geçerlidir."
     },
     "groups": {
       "name": "İsim",
@@ -3202,6 +3204,8 @@
         "sprayProfileTip": "Profilin yol kurallarını bu makinede outbound için uygular; uç nokta havuzun kanonik adresi olmalıdır.",
         "sprayLaneUrl": "Abonelikten şerit URL'si",
         "sprayLaneUrlTip": "İsteğe bağlı. Sunucu panelindeki aboneliğin spray.json adresi veya abonelik adresinin kendisi. Panel o zaman şeridi, S4'ü ve istemci dinleme portunu her 5 dakikada bir sunucudan alır ve kuralları kendisi uygular; profil gerekmez.",
+        "sourcePool": "Kaynak adres havuzu",
+        "sourcePoolTip": "Spray giden bağlantısı bu havuzdan rastgele bir adresten gönderir ve sunucu rastgele bir adrese yanıt verir. Boş bırakılırsa şeridin istemci havuzu kullanılır.",
         "sprayPick": "Yol seçimi",
         "sprayPickTip": "Kuralların yolu nasıl seçtiği: spray ve canonical için varsayılan olarak paket başına, mirror için kaynak portuna göre. «Aralıklı» yolu zamanlayıcıyla değiştirir.",
         "sprayPickDefault": "Şerit varsayılanı",
@@ -3215,7 +3219,10 @@
         "managedBy": "Abonelik: {name}",
         "managedDeleteTip": "Bir çıkış aboneliği tarafından yönetiliyor: kaydını abonelikten ya da aboneliğin kendisini silin",
         "laneWaiting": "İlk alma bekleniyor",
-        "laneEndpointReplaced": "Uç nokta, havuzun ana adresi {addr} ile değiştirildi"
+        "laneEndpointReplaced": "Uç nokta, havuzun ana adresi {addr} ile değiştirildi",
+        "sprayTestOk": "Spray: {n} isteğin {ok} tanesi başarılı, istemci havuzu {pool}; {req} istek ve {rep} yanıt uç noktası",
+        "sprayTest": "Spray testi",
+        "laneClientPool": "istemci havuzu: {n} önek ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Dinleme portu",
         "defaultEgress": "Bu sunucunun giden IPv6 trafiği için kullan",
         "target": "AWG çıkışı için şerit (isteğe bağlı)",
-        "overrideS4": "S4'ü geçersiz kıl"
+        "overrideS4": "S4'ü geçersiz kıl",
+        "clientPoolMode": "İstemci adres havuzu",
+        "clientPoolPrefixes": "Havuz önekleri",
+        "installDiag": "Tanılama"
       },
       "tip": {
         "conntrack": "En fazla {n} conntrack girdisi.",
@@ -3951,7 +3961,9 @@
         "s4": "Varsayılan olarak S4, şeridin AWG gelen bağlantısından alınır, bu yüzden sunucuyla her zaman aynıdır. Yalnızca «S4'ü geçersiz kıl» açıkken kullanılır.",
         "fetchUrl": "Yönlendiricinin kuralları güncel kalsın diye cron ile indirdiği adres, örneğin https://panel.example.com/sub/<subId>/spray.nft. Boş: kurallar bir kez oluşturulur ve elle kurarsınız.",
         "target": "Yalnızca bir AWG çıkışı bu profili kullanıyorsa gerekir: çıkışın bağlandığı sunucu şeridini (yerel veya bir düğümde) seçin. Hedef şerit türünü belirler, bu yüzden Şerit alanı gizlenir. Abonelik ana bilgisayarları için boş bırakın: şerit, ana bilgisayarın gelen bağlantısından bulunur.",
-        "overrideS4": "Yalnızca değeri elle vermeniz gerekiyorsa açın, örneğin gelen bağlantısı bu panelde olmayan bir sunucu için."
+        "overrideS4": "Yalnızca değeri elle vermeniz gerekiyorsa açın, örneğin gelen bağlantısı bu panelde olmayan bir sunucu için.",
+        "clientPoolMode": "Yönlendiricide spray.sh devredilen IPv6 önekini algılayabilir (otomatik), öneklerinizi kullanabilir veya istemci adresini değiştirmez (kapalı).",
+        "clientPool": "Yönlendiricinin bildirdiği ve gönderdiği önekler, virgül veya boşlukla ayrılmış."
       },
       "state": {
         "up": "Çalışıyor",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "curl olmayan OpenWrt (wget)",
       "installUninstall": "Kuralları kaldır",
-      "filesTitle": "Dosyalar (elle kurulum)"
+      "filesTitle": "Dosyalar (elle kurulum)",
+      "clientPool": {
+        "off": "Kapalı",
+        "auto": "Otomatik algıla",
+        "fixed": "Sabit önekler"
+      },
+      "diagSummary": "İstekler sunucunun {req} adres:port çiftine gitti; yanıtlar istemcinin {rep} çiftini kapsadı",
+      "installDiag": "Tanılama"
     }
   },
   "tgbot": {

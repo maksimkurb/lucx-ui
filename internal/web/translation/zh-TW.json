@@ -1675,7 +1675,9 @@
       "fieldGroup": "分組",
       "changes": "變更",
       "awgListenPort": "監聽連接埠",
-      "awgListenPortTip": "客戶端隧道占用的 UDP 連接埠（ListenPort）。對於有 Spray 或 Mirror 通道的入站，它也用於路由器規則；不能是入站的連接埠，也不能落在通道範圍內。留空：伺服器會在 40000-60000 內指派一個固定連接埠。"
+      "awgListenPortTip": "客戶端隧道占用的 UDP 連接埠（ListenPort）。對於有 Spray 或 Mirror 通道的入站，它也用於路由器規則；不能是入站的連接埠，也不能落在通道範圍內。留空：伺服器會在 40000-60000 內指派一個固定連接埠。",
+      "awgClientPool": "用戶端位址池（前綴，每行一個）",
+      "awgClientPoolTip": "用於帶 spray 通道的入站：用戶端可使用的來源前綴。伺服器會回覆到池中的隨機位址。留空則用戶端位址不變；用戶端通告僅在此欄位為空時生效。"
     },
     "groups": {
       "name": "名稱",
@@ -3202,6 +3204,8 @@
         "sprayProfileTip": "在本機為該出站套用設定檔的路徑規則；端點必須是位址池的正規位址。",
         "sprayLaneUrl": "訂閱中的通道 URL",
         "sprayLaneUrlTip": "選填。伺服器面板中訂閱的 spray.json 位址，或訂閱位址本身。面板接著每 5 分鐘從伺服器取得通道、S4 和客戶端監聽連接埠並自行套用規則，不需要設定檔。",
+        "sourcePool": "來源位址池",
+        "sourcePoolTip": "spray 出站從該池中的隨機位址傳送，伺服器回覆到隨機位址。留空則使用通道的用戶端池。",
         "sprayPick": "路徑選擇",
         "sprayPickTip": "規則如何選擇路徑：spray 和 canonical 預設依每個封包，mirror 依來源連接埠。「依間隔」以計時器切換路徑。",
         "sprayPickDefault": "通道預設",
@@ -3215,7 +3219,10 @@
         "managedBy": "訂閱：{name}",
         "managedDeleteTip": "由出站訂閱管理：請從訂閱中刪除對應條目或刪除訂閱本身",
         "laneWaiting": "等待首次取得",
-        "laneEndpointReplaced": "端點已替換為位址池主位址 {addr}"
+        "laneEndpointReplaced": "端點已替換為位址池主位址 {addr}",
+        "sprayTestOk": "Spray：{n} 個請求中 {ok} 個成功，用戶端池 {pool}；請求端點 {req} 個，回覆端點 {rep} 個",
+        "sprayTest": "Spray 測試",
+        "laneClientPool": "用戶端池：{n} 個前綴（{origin}）"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "監聽連接埠",
         "defaultEgress": "用於本伺服器的出站 IPv6",
         "target": "AWG 出站使用的通道（選填）",
-        "overrideS4": "覆寫 S4"
+        "overrideS4": "覆寫 S4",
+        "clientPoolMode": "用戶端位址池",
+        "clientPoolPrefixes": "池前綴",
+        "installDiag": "診斷"
       },
       "tip": {
         "conntrack": "最多 {n} 筆 conntrack 記錄。",
@@ -3951,7 +3961,9 @@
         "s4": "預設從該通道的 AWG 入站取得 S4，因此一律與伺服器一致。僅在開啟「覆寫 S4」時使用。",
         "fetchUrl": "路由器透過 cron 下載規則的位址，使規則保持最新，例如 https://panel.example.com/sub/<subId>/spray.nft。留空：規則只產生一次，由您手動安裝。",
         "target": "僅當 AWG 出站使用此設定檔時才需要：選擇它連線的伺服器通道（本機或節點上）。目標決定通道類型，因此「通道模式」欄位會隱藏。訂閱主機請留空：通道由主機的入站決定。",
-        "overrideS4": "僅在必須手動設定該值時才開啟，例如伺服器的入站不在此面板中。"
+        "overrideS4": "僅在必須手動設定該值時才開啟，例如伺服器的入站不在此面板中。",
+        "clientPoolMode": "在路由器上，spray.sh 可自動偵測委派的 IPv6 前綴（自動）、使用指定前綴，或不改變用戶端位址（關閉）。",
+        "clientPool": "路由器通告並使用的來源前綴，以逗號或空格分隔。"
       },
       "state": {
         "up": "執行中",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "沒有 curl 的 OpenWrt（wget）",
       "installUninstall": "移除規則",
-      "filesTitle": "檔案（手動安裝）"
+      "filesTitle": "檔案（手動安裝）",
+      "clientPool": {
+        "off": "關閉",
+        "auto": "自動偵測",
+        "fixed": "固定前綴"
+      },
+      "diagSummary": "請求送往 {req} 個伺服器位址:埠；回覆涵蓋 {rep} 個用戶端位址:埠",
+      "installDiag": "診斷"
     }
   },
   "tgbot": {

@@ -1675,7 +1675,9 @@
       "fieldGroup": "Grupo",
       "changes": "Cambios",
       "awgListenPort": "Puerto de escucha",
-      "awgListenPortTip": "Puerto UDP que ocupa el túnel del cliente (ListenPort). En una entrada con carril Spray o Mirror se usa también en las reglas del router; no puede ser el puerto de una entrada ni estar dentro del rango de un carril. Vacío: el servidor asigna un puerto fijo entre 40000 y 60000."
+      "awgListenPortTip": "Puerto UDP que ocupa el túnel del cliente (ListenPort). En una entrada con carril Spray o Mirror se usa también en las reglas del router; no puede ser el puerto de una entrada ni estar dentro del rango de un carril. Vacío: el servidor asigna un puerto fijo entre 40000 y 60000.",
+      "awgClientPool": "Grupo de direcciones del cliente (prefijos, uno por línea)",
+      "awgClientPoolTip": "Para una entrada con carril spray: prefijos desde los que el cliente puede enviar. El servidor responde a una dirección aleatoria del grupo. Vacío mantiene la dirección del cliente; el anuncio del cliente solo se aplica mientras este campo está vacío."
     },
     "groups": {
       "name": "Nombre",
@@ -3202,6 +3204,8 @@
         "sprayProfileTip": "Aplica las reglas de ruta del perfil en esta máquina para el outbound; el extremo debe ser la dirección canónica del pool.",
         "sprayLaneUrl": "URL del carril desde la suscripción",
         "sprayLaneUrlTip": "Opcional. La dirección spray.json de la suscripción del panel servidor, o la propia dirección de la suscripción. El panel obtiene entonces del servidor cada 5 minutos el carril, S4 y el puerto del cliente, y aplica las reglas por sí mismo; no hace falta perfil.",
+        "sourcePool": "Grupo de direcciones de origen",
+        "sourcePoolTip": "Una salida spray envía desde una dirección aleatoria de este grupo y el servidor responde a otra aleatoria. Vacío toma el grupo del carril.",
         "sprayPick": "Selección de ruta",
         "sprayPickTip": "Cómo eligen la ruta las reglas: por defecto por paquete en spray y canonical, por puerto de origen en mirror. «Por intervalo» cambia la ruta con un temporizador.",
         "sprayPickDefault": "Predeterminado del carril",
@@ -3215,7 +3219,10 @@
         "managedBy": "Suscripción: {name}",
         "managedDeleteTip": "Gestionada por una suscripción de salidas: elimine su entrada de la suscripción o la propia suscripción",
         "laneWaiting": "Esperando la primera obtención",
-        "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {addr}"
+        "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {addr}",
+        "sprayTestOk": "Spray: {ok} de {n} solicitudes correctas, grupo del cliente {pool}; {req} extremos de solicitud y {rep} de respuesta",
+        "sprayTest": "Prueba de spray",
+        "laneClientPool": "grupo del cliente: {n} prefijos ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Puerto de escucha",
         "defaultEgress": "Usar para el IPv6 saliente de este servidor",
         "target": "Carril para una salida AWG (opcional)",
-        "overrideS4": "Anular S4"
+        "overrideS4": "Anular S4",
+        "clientPoolMode": "Grupo de direcciones del cliente",
+        "clientPoolPrefixes": "Prefijos del grupo",
+        "installDiag": "Diagnóstico"
       },
       "tip": {
         "conntrack": "Como máximo {n} entradas de conntrack.",
@@ -3951,7 +3961,9 @@
         "s4": "Por defecto S4 se toma de la entrada AWG del carril, así que siempre coincide con el servidor. Solo se usa si «Anular S4» está activado.",
         "fetchUrl": "Una dirección desde la que el router descarga las reglas por cron para mantenerlas al día, por ejemplo https://panel.example.com/sub/<subId>/spray.nft. Vacío: las reglas se generan una vez y las instala a mano.",
         "target": "Solo hace falta si una salida AWG usa este perfil: elija el carril del servidor (local o de un nodo) al que se conecta. El destino fija el tipo de carril, por eso el campo Carril se oculta. Para los hosts de la suscripción déjelo vacío: el carril se toma de la entrada del host.",
-        "overrideS4": "Actívalo solo si debes fijar el valor a mano, por ejemplo para un servidor cuya entrada no está en este panel."
+        "overrideS4": "Actívalo solo si debes fijar el valor a mano, por ejemplo para un servidor cuya entrada no está en este panel.",
+        "clientPoolMode": "En un router, spray.sh puede detectar el prefijo IPv6 delegado (auto), usar tus prefijos o no cambiar la dirección del cliente (desactivado).",
+        "clientPool": "Prefijos que el router anuncia y desde los que envía, separados por comas o espacios."
       },
       "state": {
         "up": "Activo",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "OpenWrt sin curl (wget)",
       "installUninstall": "Quitar las reglas",
-      "filesTitle": "Archivos (instalación manual)"
+      "filesTitle": "Archivos (instalación manual)",
+      "clientPool": {
+        "off": "Desactivado",
+        "auto": "Detección automática",
+        "fixed": "Prefijos fijos"
+      },
+      "diagSummary": "Las solicitudes fueron a {req} pares dirección:puerto del servidor; las respuestas cubrieron {rep} pares del cliente",
+      "installDiag": "Diagnóstico"
     }
   },
   "tgbot": {

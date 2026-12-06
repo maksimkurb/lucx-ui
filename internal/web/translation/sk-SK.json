@@ -1675,7 +1675,9 @@
       "fieldGroup": "Skupina",
       "changes": "Zmeny",
       "awgListenPort": "Port počúvania",
-      "awgListenPortTip": "UDP port, ktorý obsadí tunel klienta (ListenPort). Pri prichádzajúcom pripojení s pruhom Spray alebo Mirror sa používa aj v pravidlách routera; nesmie byť portom prichádzajúceho pripojenia ani ležať v rozsahu pruhu. Prázdne: server pridelí pevný port z rozsahu 40000-60000."
+      "awgListenPortTip": "UDP port, ktorý obsadí tunel klienta (ListenPort). Pri prichádzajúcom pripojení s pruhom Spray alebo Mirror sa používa aj v pravidlách routera; nesmie byť portom prichádzajúceho pripojenia ani ležať v rozsahu pruhu. Prázdne: server pridelí pevný port z rozsahu 40000-60000.",
+      "awgClientPool": "Pul adries klienta (prefixy, jeden na riadok)",
+      "awgClientPoolTip": "Pre prichádzajúce pripojenie s pruhom spray: prefixy, z ktorých klient môže odosielať. Server odpovedá na náhodnú adresu z pulu. Prázdne ponechá adresu klienta; oznámenie klienta platí len kým je toto pole prázdne."
     },
     "groups": {
       "name": "Názov",
@@ -3328,6 +3330,8 @@
         "sprayProfileTip": "Použije pravidlá ciest profilu na tomto stroji pre outbound; koncový bod musí byť kanonická adresa poolu.",
         "sprayLaneUrl": "URL pruhu z predplatného",
         "sprayLaneUrlTip": "Voliteľné. Adresa spray.json predplatného v paneli servera alebo samotná adresa predplatného. Panel potom každých 5 minút získa zo servera pruh, S4 a port klienta a pravidlá použije sám; profil netreba.",
+        "sourcePool": "Pul zdrojových adries",
+        "sourcePoolTip": "Odchádzajúce spojenie so spray odosiela z náhodnej adresy tohto pulu a server odpovedá na náhodnú adresu. Prázdne použije pul klienta z pruhu.",
         "sprayPick": "Výber cesty",
         "sprayPickTip": "Ako pravidlá vyberajú cestu: predvolene na každý paket pri spray a canonical, podľa zdrojového portu pri mirror. «Podľa intervalu» mení cestu časovačom.",
         "sprayPickDefault": "Predvolené pre pruh",
@@ -3341,7 +3345,10 @@
         "managedBy": "Predplatné: {name}",
         "managedDeleteTip": "Spravuje predplatné výstupov: odstráňte záznam z predplatného alebo samotné predplatné",
         "laneWaiting": "Čaká sa na prvé získanie",
-        "laneEndpointReplaced": "Koncový bod nahradený hlavnou adresou poolu {addr}"
+        "laneEndpointReplaced": "Koncový bod nahradený hlavnou adresou poolu {addr}",
+        "sprayTestOk": "Spray: {ok} z {n} požiadaviek uspelo, pul klienta {pool}; {req} koncových bodov požiadaviek a {rep} odpovedí",
+        "sprayTest": "Test spray",
+        "laneClientPool": "pul klienta: {n} prefixov ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Port počúvania",
         "defaultEgress": "Použiť pre odchádzajúce IPv6 tohto servera",
         "target": "Pruh pre AWG výstup (nepovinné)",
-        "overrideS4": "Prepísať S4"
+        "overrideS4": "Prepísať S4",
+        "clientPoolMode": "Pul adries klienta",
+        "clientPoolPrefixes": "Prefixy pulu",
+        "installDiag": "Diagnostika"
       },
       "tip": {
         "conntrack": "Najviac {n} záznamov conntrack.",
@@ -3951,7 +3961,9 @@
         "s4": "Predvolene sa S4 berie z AWG prichádzajúceho pripojenia pruhu, takže vždy zodpovedá serveru. Použije sa iba pri zapnutom «Prepísať S4».",
         "fetchUrl": "Adresa, z ktorej smerovač cez cron sťahuje pravidlá, aby boli aktuálne, napríklad https://panel.example.com/sub/<subId>/spray.nft. Prázdne: pravidlá sa vygenerujú raz a nainštalujete ich ručne.",
         "target": "Potrebné len vtedy, ak tento profil používa AWG výstup: vyberte pruh servera (lokálny alebo na uzle), ku ktorému sa pripája. Cieľ určuje typ pruhu, preto je pole Pruh skryté. Pri hostiteľoch predplatného nechajte prázdne: pruh sa nájde podľa vstupu hostiteľa.",
-        "overrideS4": "Zapnite iba vtedy, ak musíte hodnotu zadať ručne, napríklad pre server, ktorého prichádzajúce pripojenie nie je v tomto paneli."
+        "overrideS4": "Zapnite iba vtedy, ak musíte hodnotu zadať ručne, napríklad pre server, ktorého prichádzajúce pripojenie nie je v tomto paneli.",
+        "clientPoolMode": "Na routeri spray.sh dokáže zistiť delegovaný prefix IPv6 (auto), použiť vaše prefixy alebo nemeniť adresu klienta (vypnuté).",
+        "clientPool": "Prefixy, ktoré router oznamuje a z ktorých odosiela, oddelené čiarkou alebo medzerou."
       },
       "state": {
         "up": "Beží",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "OpenWrt bez curl (wget)",
       "installUninstall": "Odstrániť pravidlá",
-      "filesTitle": "Súbory (ručná inštalácia)"
+      "filesTitle": "Súbory (ručná inštalácia)",
+      "clientPool": {
+        "off": "Vypnuté",
+        "auto": "Automatická detekcia",
+        "fixed": "Pevné prefixy"
+      },
+      "diagSummary": "Požiadavky smerovali na {req} párov adresa:port servera; odpovede pokryli {rep} párov klienta",
+      "installDiag": "Diagnostika"
     }
   },
   "tgbot": {

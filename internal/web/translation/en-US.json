@@ -1675,7 +1675,9 @@
       "fieldGroup": "Group",
       "changes": "Changes",
       "awgListenPort": "Listen port",
-      "awgListenPortTip": "The UDP port the client's tunnel binds (ListenPort). For an inbound with a Spray or Mirror lane it is also used in the router rules; it must not be an inbound port or inside a lane range. Empty: the server assigns a fixed port from 40000-60000."
+      "awgListenPortTip": "The UDP port the client's tunnel binds (ListenPort). For an inbound with a Spray or Mirror lane it is also used in the router rules; it must not be an inbound port or inside a lane range. Empty: the server assigns a fixed port from 40000-60000.",
+      "awgClientPool": "Client address pool (prefixes, one per line)",
+      "awgClientPoolTip": "For an inbound with a spray lane: prefixes this client may send from. The server answers to a random address of the pool. Empty keeps the client address unchanged; an announcement from the client applies only while this field is empty."
     },
     "groups": {
       "name": "Name",
@@ -3325,6 +3327,8 @@
         "sprayProfileTip": "Applies the profile's path rules on this machine for the outbound; the endpoint must be the pool's canonical address.",
         "sprayLaneUrl": "Lane URL from the subscription",
         "sprayLaneUrlTip": "Optional. The spray.json address of the subscription in the server panel, or the subscription address itself. The panel then fetches the lane, S4 and the client listen port from the server every 5 minutes and applies the rules itself; no profile is needed.",
+        "sourcePool": "Source address pool",
+        "sourcePoolTip": "A spray outbound sends from a random address of this pool and the server answers to a random one. Empty takes the client pool of the lane.",
         "sprayPick": "Path pick",
         "sprayPickTip": "How the rules choose the path: per packet by default for spray and canonical, by source port for mirror. \"By interval\" switches the path on a timer.",
         "sprayPickDefault": "Lane default",
@@ -3338,7 +3342,10 @@
         "managedBy": "Subscription: {name}",
         "managedDeleteTip": "Managed by an outbound subscription: remove its entry from the subscription or the subscription itself",
         "laneWaiting": "Waiting for the first fetch",
-        "laneEndpointReplaced": "Endpoint replaced by the pool main address {addr}"
+        "laneEndpointReplaced": "Endpoint replaced by the pool main address {addr}",
+        "sprayTestOk": "Spray: {ok} of {n} requests succeeded, client pool {pool}; {req} request endpoints and {rep} reply endpoints seen",
+        "sprayTest": "Spray test",
+        "laneClientPool": "client pool: {n} prefixes ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Listen port",
         "defaultEgress": "Use for this server's outgoing IPv6",
         "target": "Lane for an AWG outbound (optional)",
-        "overrideS4": "Override S4"
+        "overrideS4": "Override S4",
+        "clientPoolMode": "Client address pool",
+        "clientPoolPrefixes": "Pool prefixes",
+        "installDiag": "Diagnostics"
       },
       "tip": {
         "conntrack": "About {n} conntrack entries at most.",
@@ -3951,7 +3961,9 @@
         "s4": "By default S4 is taken from the AWG inbound of the lane, so it always matches the server. It is used only when \"Override S4\" is on.",
         "fetchUrl": "An address from which the router downloads the rules by cron, so they stay current, for example https://panel.example.com/sub/<subId>/spray.nft. Empty: the rules are generated once and you install them by hand.",
         "target": "Only needed when an AWG outbound uses this profile: choose the server lane (local or on a node) the outbound connects to. The target fixes the lane type, so the Lane field is hidden. For subscription hosts leave it empty: the lane is found from the host's inbound.",
-        "overrideS4": "Turn this on only if you must set the value by hand, for example for a server whose inbound is not in this panel."
+        "overrideS4": "Turn this on only if you must set the value by hand, for example for a server whose inbound is not in this panel.",
+        "clientPoolMode": "On a router, spray.sh can detect the delegated IPv6 prefix (auto), use your prefixes, or leave the client address unchanged (off).",
+        "clientPool": "Prefixes the router announces and sends from, comma or space separated."
       },
       "state": {
         "up": "Up",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "OpenWrt without curl (wget)",
       "installUninstall": "Remove the rules",
-      "filesTitle": "Files (manual installation)"
+      "filesTitle": "Files (manual installation)",
+      "clientPool": {
+        "off": "Off",
+        "auto": "Auto-detect",
+        "fixed": "Fixed prefixes"
+      },
+      "diagSummary": "Requests went to {req} server address:port pairs; replies covered {rep} client address:port pairs",
+      "installDiag": "Diagnostics"
     }
   },
   "tgbot": {

@@ -1675,7 +1675,9 @@
       "fieldGroup": "Grup",
       "changes": "Perubahan",
       "awgListenPort": "Port dengar",
-      "awgListenPortTip": "Port UDP yang dipakai terowongan klien (ListenPort). Pada inbound dengan lajur Spray atau Mirror, port ini juga dipakai di aturan router; tidak boleh sama dengan port inbound atau berada di rentang lajur. Kosong: server menetapkan port tetap dari 40000-60000."
+      "awgListenPortTip": "Port UDP yang dipakai terowongan klien (ListenPort). Pada inbound dengan lajur Spray atau Mirror, port ini juga dipakai di aturan router; tidak boleh sama dengan port inbound atau berada di rentang lajur. Kosong: server menetapkan port tetap dari 40000-60000.",
+      "awgClientPool": "Kumpulan alamat klien (prefiks, satu per baris)",
+      "awgClientPoolTip": "Untuk inbound dengan lajur spray: prefiks sumber yang boleh dipakai klien. Server menjawab ke alamat acak dari kumpulan. Kosong menjaga alamat klien tetap; pengumuman klien hanya berlaku selama kolom ini kosong."
     },
     "groups": {
       "name": "Nama",
@@ -3202,6 +3204,8 @@
         "sprayProfileTip": "Menerapkan aturan jalur profil di mesin ini untuk outbound; endpoint harus alamat kanonik pool.",
         "sprayLaneUrl": "URL lajur dari langganan",
         "sprayLaneUrlTip": "Opsional. Alamat spray.json langganan di panel server, atau alamat langganannya sendiri. Panel lalu mengambil lajur, S4, dan port klien dari server setiap 5 menit dan menerapkan aturan sendiri; profil tidak diperlukan.",
+        "sourcePool": "Kumpulan alamat sumber",
+        "sourcePoolTip": "Outbound spray mengirim dari alamat acak kumpulan ini dan server menjawab ke alamat acak. Kosong memakai kumpulan klien dari lajur.",
         "sprayPick": "Pemilihan jalur",
         "sprayPickTip": "Cara aturan memilih jalur: bawaan per paket untuk spray dan canonical, berdasarkan port sumber untuk mirror. «Per interval» mengganti jalur dengan pengatur waktu.",
         "sprayPickDefault": "Bawaan lajur",
@@ -3215,7 +3219,10 @@
         "managedBy": "Langganan: {name}",
         "managedDeleteTip": "Dikelola oleh langganan outbound: hapus entrinya dari langganan atau langganannya",
         "laneWaiting": "Menunggu pengambilan pertama",
-        "laneEndpointReplaced": "Endpoint diganti dengan alamat utama pool {addr}"
+        "laneEndpointReplaced": "Endpoint diganti dengan alamat utama pool {addr}",
+        "sprayTestOk": "Spray: {ok} dari {n} permintaan berhasil, kumpulan klien {pool}; {req} endpoint permintaan dan {rep} endpoint balasan",
+        "sprayTest": "Uji spray",
+        "laneClientPool": "kumpulan klien: {n} prefiks ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Port mendengarkan",
         "defaultEgress": "Pakai untuk IPv6 keluar server ini",
         "target": "Lane untuk outbound AWG (opsional)",
-        "overrideS4": "Timpa S4"
+        "overrideS4": "Timpa S4",
+        "clientPoolMode": "Kumpulan alamat klien",
+        "clientPoolPrefixes": "Prefiks kumpulan",
+        "installDiag": "Diagnostik"
       },
       "tip": {
         "conntrack": "Paling banyak {n} entri conntrack.",
@@ -3951,7 +3961,9 @@
         "s4": "Secara bawaan S4 diambil dari inbound AWG lajur tersebut, sehingga selalu cocok dengan server. Hanya dipakai saat «Timpa S4» aktif.",
         "fetchUrl": "Alamat tempat router mengunduh aturan lewat cron agar tetap mutakhir, misalnya https://panel.example.com/sub/<subId>/spray.nft. Kosong: aturan dibuat sekali dan Anda memasangnya manual.",
         "target": "Hanya perlu jika outbound AWG memakai profil ini: pilih lane server (lokal atau di node) tempat outbound terhubung. Target menetapkan jenis lane, jadi kolom Lane disembunyikan. Untuk host langganan biarkan kosong: lane diambil dari inbound host.",
-        "overrideS4": "Aktifkan hanya jika Anda harus mengisi nilainya secara manual, misalnya untuk server yang inbound-nya tidak ada di panel ini."
+        "overrideS4": "Aktifkan hanya jika Anda harus mengisi nilainya secara manual, misalnya untuk server yang inbound-nya tidak ada di panel ini.",
+        "clientPoolMode": "Di router, spray.sh dapat mendeteksi prefiks IPv6 yang didelegasikan (otomatis), memakai prefiks Anda, atau tidak mengubah alamat klien (mati).",
+        "clientPool": "Prefiks yang diumumkan dan dipakai router, dipisah koma atau spasi."
       },
       "state": {
         "up": "Aktif",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "OpenWrt tanpa curl (wget)",
       "installUninstall": "Hapus aturan",
-      "filesTitle": "File (pemasangan manual)"
+      "filesTitle": "File (pemasangan manual)",
+      "clientPool": {
+        "off": "Mati",
+        "auto": "Deteksi otomatis",
+        "fixed": "Prefiks tetap"
+      },
+      "diagSummary": "Permintaan menuju {req} pasangan alamat:port server; balasan mencakup {rep} pasangan klien",
+      "installDiag": "Diagnostik"
     }
   },
   "tgbot": {
