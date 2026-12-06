@@ -26743,6 +26743,141 @@
         }
       }
     },
+    "/panel/api/xray/masqueHealth": {
+      "get": {
+        "tags": [
+          "Xray Settings"
+        ],
+        "summary": "Health check of the MASQUE outbounds (Cloudflare WARP): the settings and, per outbound of the running core, the last probe time, both probe results with latency, the failure streak and the number of reconnects since the panel started.",
+        "operationId": "get_panel_api_xray_masqueHealth",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "settings": {
+                      "enabled": true,
+                      "intervalSec": 60,
+                      "failThreshold": 3,
+                      "maxReconnectsPerHour": 4,
+                      "probeUrl": "https://www.google.com/generate_204",
+                      "cloudflareUrl": "https://cloudflare.com/cdn-cgi/trace"
+                    },
+                    "outbounds": [
+                      {
+                        "tag": "warp-masque",
+                        "state": "ok",
+                        "lastProbeAt": 1790000000000,
+                        "probe": {
+                          "nonCloudflare": {
+                            "ok": true,
+                            "latencyMs": 120,
+                            "status": 204
+                          },
+                          "cloudflare": {
+                            "ok": true,
+                            "latencyMs": 80,
+                            "status": 200
+                          }
+                        },
+                        "consecutiveFailures": 0,
+                        "reconnects": 0,
+                        "lastReconnectAt": 0,
+                        "nextReconnectAt": 0
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xray/masqueHealth/settings": {
+      "post": {
+        "tags": [
+          "Xray Settings"
+        ],
+        "summary": "Save the MASQUE health-check settings. The probe inbounds are added to or removed from the running core without a restart. Zero or empty values mean the defaults; out-of-range values are rejected.",
+        "operationId": "post_panel_api_xray_masqueHealth_settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Turn the check on or off."
+                  },
+                  "intervalSec": {
+                    "type": "integer",
+                    "description": "Seconds between probe cycles, 10-3600. Default 60."
+                  },
+                  "failThreshold": {
+                    "type": "integer",
+                    "description": "Consecutive cycles in which only the non-Cloudflare probe fails before the outbound is reconnected, 1-20. Default 3."
+                  },
+                  "maxReconnectsPerHour": {
+                    "type": "integer",
+                    "description": "Cap of reconnects per outbound in a sliding hour, 1-60. Default 4."
+                  },
+                  "probeUrl": {
+                    "type": "string",
+                    "description": "Non-Cloudflare http(s) URL. Default https://www.google.com/generate_204."
+                  },
+                  "cloudflareUrl": {
+                    "type": "string",
+                    "description": "Cloudflare http(s) URL. Default https://cloudflare.com/cdn-cgi/trace."
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/xray/geodata/files": {
       "get": {
         "tags": [

@@ -4709,6 +4709,66 @@ export const sections: readonly Section[] = [
         ],
         body: 'domain=example.com&port=443&network=tcp',
       },
+      // LUCX-HOOK: masque outbound health check
+      {
+        method: 'GET',
+        path: '/panel/api/xray/masqueHealth',
+        summary:
+          'Health check of the MASQUE outbounds (Cloudflare WARP): the settings and, per outbound of the running core, the last probe time, both probe results with latency, the failure streak and the number of reconnects since the panel started.',
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "settings": {"enabled": true, "intervalSec": 60, "failThreshold": 3, "maxReconnectsPerHour": 4, "probeUrl": "https://www.google.com/generate_204", "cloudflareUrl": "https://cloudflare.com/cdn-cgi/trace"},\n    "outbounds": [{"tag": "warp-masque", "state": "ok", "lastProbeAt": 1790000000000, "probe": {"nonCloudflare": {"ok": true, "latencyMs": 120, "status": 204}, "cloudflare": {"ok": true, "latencyMs": 80, "status": 200}}, "consecutiveFailures": 0, "reconnects": 0, "lastReconnectAt": 0, "nextReconnectAt": 0}]\n  }\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xray/masqueHealth/settings',
+        summary:
+          'Save the MASQUE health-check settings. The probe inbounds are added to or removed from the running core without a restart. Zero or empty values mean the defaults; out-of-range values are rejected.',
+        params: [
+          {
+            name: 'enabled',
+            in: 'body (form)',
+            type: 'boolean',
+            desc: 'Turn the check on or off.',
+          },
+          {
+            name: 'intervalSec',
+            in: 'body (form)',
+            type: 'integer',
+            desc: 'Seconds between probe cycles, 10-3600. Default 60.',
+            optional: true,
+          },
+          {
+            name: 'failThreshold',
+            in: 'body (form)',
+            type: 'integer',
+            desc: 'Consecutive cycles in which only the non-Cloudflare probe fails before the outbound is reconnected, 1-20. Default 3.',
+            optional: true,
+          },
+          {
+            name: 'maxReconnectsPerHour',
+            in: 'body (form)',
+            type: 'integer',
+            desc: 'Cap of reconnects per outbound in a sliding hour, 1-60. Default 4.',
+            optional: true,
+          },
+          {
+            name: 'probeUrl',
+            in: 'body (form)',
+            type: 'string',
+            desc: 'Non-Cloudflare http(s) URL. Default https://www.google.com/generate_204.',
+            optional: true,
+          },
+          {
+            name: 'cloudflareUrl',
+            in: 'body (form)',
+            type: 'string',
+            desc: 'Cloudflare http(s) URL. Default https://cloudflare.com/cdn-cgi/trace.',
+            optional: true,
+          },
+        ],
+        body: 'enabled=true&intervalSec=60&failThreshold=3&maxReconnectsPerHour=4',
+      },
+      // END LUCX-HOOK
       {
         method: 'GET',
         path: '/panel/api/xray/geodata/files',

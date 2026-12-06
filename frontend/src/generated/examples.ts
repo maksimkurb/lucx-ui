@@ -1224,6 +1224,94 @@ export const EXAMPLES: Record<string, unknown> = {
     "client": "mlkem768-client",
     "seed": "mlkem768-seed"
   },
+  "MasqueHealthSettings": {
+    "cloudflareUrl": "https://cloudflare.com/cdn-cgi/trace",
+    "enabled": true,
+    "failThreshold": 3,
+    "intervalSec": 60,
+    "maxReconnectsPerHour": 4,
+    "probeUrl": "https://www.google.com/generate_204"
+  },
+  "MasqueHealthStatus": {
+    "consecutiveFailures": 0,
+    "lastError": "",
+    "lastProbeAt": 1790000000000,
+    "lastReconnectAt": 1790000000000,
+    "nextReconnectAt": 0,
+    "probe": {
+      "cloudflare": {
+        "error": "",
+        "latencyMs": 120,
+        "ok": true,
+        "status": 204
+      },
+      "nonCloudflare": {
+        "error": "",
+        "latencyMs": 120,
+        "ok": true,
+        "status": 204
+      }
+    },
+    "reconnects": 1,
+    "state": "ok",
+    "tag": "warp-masque"
+  },
+  "MasqueHealthView": {
+    "outbounds": [
+      {
+        "consecutiveFailures": 0,
+        "lastError": "",
+        "lastProbeAt": 1790000000000,
+        "lastReconnectAt": 1790000000000,
+        "nextReconnectAt": 0,
+        "probe": {
+          "cloudflare": {
+            "error": "",
+            "latencyMs": 120,
+            "ok": true,
+            "status": 204
+          },
+          "nonCloudflare": {
+            "error": "",
+            "latencyMs": 120,
+            "ok": true,
+            "status": 204
+          }
+        },
+        "reconnects": 1,
+        "state": "ok",
+        "tag": "warp-masque"
+      }
+    ],
+    "settings": {
+      "cloudflareUrl": "https://cloudflare.com/cdn-cgi/trace",
+      "enabled": true,
+      "failThreshold": 3,
+      "intervalSec": 60,
+      "maxReconnectsPerHour": 4,
+      "probeUrl": "https://www.google.com/generate_204"
+    }
+  },
+  "MasqueProbePair": {
+    "cloudflare": {
+      "error": "",
+      "latencyMs": 120,
+      "ok": true,
+      "status": 204
+    },
+    "nonCloudflare": {
+      "error": "",
+      "latencyMs": 120,
+      "ok": true,
+      "status": 204
+    }
+  },
+  "MasqueProbeResult": {
+    "error": "",
+    "latencyMs": 120,
+    "ok": true,
+    "status": 204
+  },
   "Msg": {
     "msg": "",
     "obj": null,

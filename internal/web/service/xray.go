@@ -647,6 +647,12 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		injectNodeEgresses(xrayConfig, nodes)
 	}
 
+	// LUCX-HOOK: masque health check probes the live tunnel through a loopback SOCKS inbound.
+	if (&MasqueHealthService{}).MasqueHealthEnabled() {
+		injectMasqueProbeInbounds(xrayConfig)
+	}
+	// END LUCX-HOOK
+
 	xrayConfig.RouterConfig = dropRefusedScript(xrayConfig.RouterConfig, "routing", routingScriptRefused)
 	xrayConfig.DNSConfig = dropRefusedScript(xrayConfig.DNSConfig, "dns", dnsScriptRefused)
 	if excludedClients > 0 {

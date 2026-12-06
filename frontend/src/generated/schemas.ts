@@ -4759,6 +4759,174 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "MasqueHealthSettings": {
+    "description": "MasqueHealthSettings of the health check; the zero numeric fields mean defaults.",
+    "properties": {
+      "cloudflareUrl": {
+        "example": "https://cloudflare.com/cdn-cgi/trace",
+        "format": "uri",
+        "type": "string"
+      },
+      "enabled": {
+        "example": true,
+        "type": "boolean"
+      },
+      "failThreshold": {
+        "example": 3,
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "intervalSec": {
+        "example": 60,
+        "maximum": 3600,
+        "minimum": 10,
+        "type": "integer"
+      },
+      "maxReconnectsPerHour": {
+        "example": 4,
+        "maximum": 60,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "probeUrl": {
+        "example": "https://www.google.com/generate_204",
+        "format": "uri",
+        "type": "string"
+      }
+    },
+    "required": [
+      "cloudflareUrl",
+      "enabled",
+      "failThreshold",
+      "intervalSec",
+      "maxReconnectsPerHour",
+      "probeUrl"
+    ],
+    "type": "object"
+  },
+  "MasqueHealthStatus": {
+    "description": "MasqueHealthStatus is what the panel shows for one MASQUE outbound.",
+    "properties": {
+      "consecutiveFailures": {
+        "example": 0,
+        "type": "integer"
+      },
+      "lastError": {
+        "type": "string"
+      },
+      "lastProbeAt": {
+        "example": 1790000000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "lastReconnectAt": {
+        "example": 1790000000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "nextReconnectAt": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
+      "probe": {
+        "$ref": "#/components/schemas/MasqueProbePair"
+      },
+      "reconnects": {
+        "example": 1,
+        "type": "integer"
+      },
+      "state": {
+        "enum": [
+          "unknown",
+          "ok",
+          "degraded",
+          "network_down",
+          "recovering",
+          "limited"
+        ],
+        "example": "ok",
+        "type": "string"
+      },
+      "tag": {
+        "example": "warp-masque",
+        "type": "string"
+      }
+    },
+    "required": [
+      "consecutiveFailures",
+      "lastProbeAt",
+      "lastReconnectAt",
+      "nextReconnectAt",
+      "probe",
+      "reconnects",
+      "state",
+      "tag"
+    ],
+    "type": "object"
+  },
+  "MasqueHealthView": {
+    "description": "MasqueHealthView is the GET /masqueHealth payload.",
+    "properties": {
+      "outbounds": {
+        "items": {
+          "$ref": "#/components/schemas/MasqueHealthStatus"
+        },
+        "type": "array"
+      },
+      "settings": {
+        "$ref": "#/components/schemas/MasqueHealthSettings"
+      }
+    },
+    "required": [
+      "outbounds",
+      "settings"
+    ],
+    "type": "object"
+  },
+  "MasqueProbePair": {
+    "description": "MasqueProbePair holds both probes of a cycle.",
+    "properties": {
+      "cloudflare": {
+        "$ref": "#/components/schemas/MasqueProbeResult"
+      },
+      "nonCloudflare": {
+        "$ref": "#/components/schemas/MasqueProbeResult"
+      }
+    },
+    "required": [
+      "cloudflare",
+      "nonCloudflare"
+    ],
+    "type": "object"
+  },
+  "MasqueProbeResult": {
+    "description": "MasqueProbeResult is one request through the outbound.",
+    "properties": {
+      "error": {
+        "type": "string"
+      },
+      "latencyMs": {
+        "example": 120,
+        "format": "int64",
+        "type": "integer"
+      },
+      "ok": {
+        "example": true,
+        "type": "boolean"
+      },
+      "status": {
+        "example": 204,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "latencyMs",
+      "ok"
+    ],
+    "type": "object"
+  },
   "Msg": {
     "properties": {
       "msg": {

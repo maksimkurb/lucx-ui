@@ -3371,6 +3371,33 @@
       },
       "tabs": {
         "xrayOutbounds": "Xray outbounds"
+      },
+      "masqueHealth": {
+        "title": "Kontrola stavu WARP / MASQUE",
+        "settingsButton": "Nastavenia kontroly",
+        "enabled": "Zapnutá",
+        "interval": "Interval sond, s",
+        "threshold": "Neúspešných cyklov pred opätovným pripojením",
+        "maxReconnects": "Maximum opätovných pripojení za hodinu",
+        "probeUrl": "URL sondy mimo Cloudflare",
+        "cloudflareUrl": "URL sondy Cloudflare",
+        "colState": "Stav",
+        "colLastProbe": "Posledná sonda",
+        "colNonCloudflare": "Mimo Cloudflare",
+        "colCloudflare": "Cloudflare",
+        "colReconnects": "Opätovné pripojenia",
+        "never": "nikdy",
+        "stateUnknown": "Ešte nesondované",
+        "stateOk": "V poriadku",
+        "stateDegraded": "Zhoršený",
+        "stateNetworkDown": "Sieť nedostupná",
+        "stateRecovering": "Znovu pripojené, čaká sa",
+        "stateLimited": "Dosiahnutý limit opätovných pripojení",
+        "failedCycles": "neúspešných cyklov: {count}",
+        "latencyMs": "{ms} ms",
+        "lastReconnect": "Posledné opätovné pripojenie: {time}",
+        "disabled": "Kontrola je vypnutá.",
+        "balancerHint": "WARP degradation does not have to cut off clients: put MASQUE outbounds behind an Xray balancer with a fallback outbound (e.g. a direct or another WARP outbound) so traffic switches over when this outbound is reconnecting."
       }
     },
     "sponsors": {

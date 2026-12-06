@@ -337,6 +337,7 @@ const (
 	cadenceScanguard     = "@every 30m" // LUCX-HOOK: scanner guard list refresh + INPUT rule re-ensure
 	cadenceAmneziaWG     = "@every 10s"
 	cadenceTuic          = "@every 10s"
+	cadenceMasqueHealth  = "@every 10s" // LUCX-HOOK: masque outbound probe tick
 	cadenceClientIPScan  = "@every 10s"
 	cadenceNodeHeartbeat = "@every 5s"
 	cadenceNodeTraffic   = "@every 5s"
@@ -399,6 +400,9 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	scanguardJob := job.NewScanguardJob()
 	_, _ = s.cron.AddJob(cadenceScanguard, scanguardJob)
 	go scanguardJob.Run()
+	// END LUCX-HOOK
+	// LUCX-HOOK: masque outbound health check (probe + reconnect)
+	_, _ = s.cron.AddJob(cadenceMasqueHealth, job.NewMasqueHealthJob())
 	// END LUCX-HOOK
 
 	// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats

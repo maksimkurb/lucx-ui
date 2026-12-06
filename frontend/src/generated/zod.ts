@@ -6,6 +6,9 @@ export type AwgTimer = z.infer<typeof AwgTimerSchema>;
 export const BlockerCodeSchema = z.string();
 export type BlockerCode = z.infer<typeof BlockerCodeSchema>;
 
+export const EventKindSchema = z.string();
+export type EventKind = z.infer<typeof EventKindSchema>;
+
 export const GeoKindSchema = z.string();
 export type GeoKind = z.infer<typeof GeoKindSchema>;
 
@@ -1138,6 +1141,49 @@ export const MLKEM768ResponseSchema = z.object({
   seed: z.string(),
 });
 export type MLKEM768Response = z.infer<typeof MLKEM768ResponseSchema>;
+
+export const MasqueHealthSettingsSchema = z.object({
+  cloudflareUrl: z.string().url(),
+  enabled: z.boolean(),
+  failThreshold: z.number().int().min(1).max(20),
+  intervalSec: z.number().int().min(10).max(3600),
+  maxReconnectsPerHour: z.number().int().min(1).max(60),
+  probeUrl: z.string().url(),
+});
+export type MasqueHealthSettings = z.infer<typeof MasqueHealthSettingsSchema>;
+
+export const MasqueHealthStatusSchema = z.object({
+  consecutiveFailures: z.number().int(),
+  lastError: z.string().optional(),
+  lastProbeAt: z.number().int(),
+  lastReconnectAt: z.number().int(),
+  nextReconnectAt: z.number().int(),
+  probe: z.lazy(() => MasqueProbePairSchema),
+  reconnects: z.number().int(),
+  state: z.enum(['unknown', 'ok', 'degraded', 'network_down', 'recovering', 'limited']),
+  tag: z.string(),
+});
+export type MasqueHealthStatus = z.infer<typeof MasqueHealthStatusSchema>;
+
+export const MasqueHealthViewSchema = z.object({
+  outbounds: z.array(z.lazy(() => MasqueHealthStatusSchema)),
+  settings: z.lazy(() => MasqueHealthSettingsSchema),
+});
+export type MasqueHealthView = z.infer<typeof MasqueHealthViewSchema>;
+
+export const MasqueProbePairSchema = z.object({
+  cloudflare: z.lazy(() => MasqueProbeResultSchema),
+  nonCloudflare: z.lazy(() => MasqueProbeResultSchema),
+});
+export type MasqueProbePair = z.infer<typeof MasqueProbePairSchema>;
+
+export const MasqueProbeResultSchema = z.object({
+  error: z.string().optional(),
+  latencyMs: z.number().int(),
+  ok: z.boolean(),
+  status: z.number().int().optional(),
+});
+export type MasqueProbeResult = z.infer<typeof MasqueProbeResultSchema>;
 
 export const MsgSchema = z.object({
   msg: z.string(),

@@ -4785,6 +4785,174 @@
         ],
         "type": "object"
       },
+      "MasqueHealthSettings": {
+        "description": "MasqueHealthSettings of the health check; the zero numeric fields mean defaults.",
+        "properties": {
+          "cloudflareUrl": {
+            "example": "https://cloudflare.com/cdn-cgi/trace",
+            "format": "uri",
+            "type": "string"
+          },
+          "enabled": {
+            "example": true,
+            "type": "boolean"
+          },
+          "failThreshold": {
+            "example": 3,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "intervalSec": {
+            "example": 60,
+            "maximum": 3600,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "maxReconnectsPerHour": {
+            "example": 4,
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "probeUrl": {
+            "example": "https://www.google.com/generate_204",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cloudflareUrl",
+          "enabled",
+          "failThreshold",
+          "intervalSec",
+          "maxReconnectsPerHour",
+          "probeUrl"
+        ],
+        "type": "object"
+      },
+      "MasqueHealthStatus": {
+        "description": "MasqueHealthStatus is what the panel shows for one MASQUE outbound.",
+        "properties": {
+          "consecutiveFailures": {
+            "example": 0,
+            "type": "integer"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "example": 1790000000000,
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastReconnectAt": {
+            "example": 1790000000000,
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextReconnectAt": {
+            "example": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/MasqueProbePair"
+          },
+          "reconnects": {
+            "example": 1,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "unknown",
+              "ok",
+              "degraded",
+              "network_down",
+              "recovering",
+              "limited"
+            ],
+            "example": "ok",
+            "type": "string"
+          },
+          "tag": {
+            "example": "warp-masque",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consecutiveFailures",
+          "lastProbeAt",
+          "lastReconnectAt",
+          "nextReconnectAt",
+          "probe",
+          "reconnects",
+          "state",
+          "tag"
+        ],
+        "type": "object"
+      },
+      "MasqueHealthView": {
+        "description": "MasqueHealthView is the GET /masqueHealth payload.",
+        "properties": {
+          "outbounds": {
+            "items": {
+              "$ref": "#/components/schemas/MasqueHealthStatus"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/MasqueHealthSettings"
+          }
+        },
+        "required": [
+          "outbounds",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "MasqueProbePair": {
+        "description": "MasqueProbePair holds both probes of a cycle.",
+        "properties": {
+          "cloudflare": {
+            "$ref": "#/components/schemas/MasqueProbeResult"
+          },
+          "nonCloudflare": {
+            "$ref": "#/components/schemas/MasqueProbeResult"
+          }
+        },
+        "required": [
+          "cloudflare",
+          "nonCloudflare"
+        ],
+        "type": "object"
+      },
+      "MasqueProbeResult": {
+        "description": "MasqueProbeResult is one request through the outbound.",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "latencyMs": {
+            "example": 120,
+            "format": "int64",
+            "type": "integer"
+          },
+          "ok": {
+            "example": true,
+            "type": "boolean"
+          },
+          "status": {
+            "example": 204,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "latencyMs",
+          "ok"
+        ],
+        "type": "object"
+      },
       "Msg": {
         "properties": {
           "msg": {
@@ -26824,6 +26992,141 @@
                       "ip"
                     ]
                   }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xray/masqueHealth": {
+      "get": {
+        "tags": [
+          "Xray Settings"
+        ],
+        "summary": "Health check of the MASQUE outbounds (Cloudflare WARP): the settings and, per outbound of the running core, the last probe time, both probe results with latency, the failure streak and the number of reconnects since the panel started.",
+        "operationId": "get_panel_api_xray_masqueHealth",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "settings": {
+                      "enabled": true,
+                      "intervalSec": 60,
+                      "failThreshold": 3,
+                      "maxReconnectsPerHour": 4,
+                      "probeUrl": "https://www.google.com/generate_204",
+                      "cloudflareUrl": "https://cloudflare.com/cdn-cgi/trace"
+                    },
+                    "outbounds": [
+                      {
+                        "tag": "warp-masque",
+                        "state": "ok",
+                        "lastProbeAt": 1790000000000,
+                        "probe": {
+                          "nonCloudflare": {
+                            "ok": true,
+                            "latencyMs": 120,
+                            "status": 204
+                          },
+                          "cloudflare": {
+                            "ok": true,
+                            "latencyMs": 80,
+                            "status": 200
+                          }
+                        },
+                        "consecutiveFailures": 0,
+                        "reconnects": 0,
+                        "lastReconnectAt": 0,
+                        "nextReconnectAt": 0
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xray/masqueHealth/settings": {
+      "post": {
+        "tags": [
+          "Xray Settings"
+        ],
+        "summary": "Save the MASQUE health-check settings. The probe inbounds are added to or removed from the running core without a restart. Zero or empty values mean the defaults; out-of-range values are rejected.",
+        "operationId": "post_panel_api_xray_masqueHealth_settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Turn the check on or off."
+                  },
+                  "intervalSec": {
+                    "type": "integer",
+                    "description": "Seconds between probe cycles, 10-3600. Default 60."
+                  },
+                  "failThreshold": {
+                    "type": "integer",
+                    "description": "Consecutive cycles in which only the non-Cloudflare probe fails before the outbound is reconnected, 1-20. Default 3."
+                  },
+                  "maxReconnectsPerHour": {
+                    "type": "integer",
+                    "description": "Cap of reconnects per outbound in a sliding hour, 1-60. Default 4."
+                  },
+                  "probeUrl": {
+                    "type": "string",
+                    "description": "Non-Cloudflare http(s) URL. Default https://www.google.com/generate_204."
+                  },
+                  "cloudflareUrl": {
+                    "type": "string",
+                    "description": "Cloudflare http(s) URL. Default https://cloudflare.com/cdn-cgi/trace."
+                  }
+                },
+                "required": [
+                  "enabled"
                 ]
               }
             }
