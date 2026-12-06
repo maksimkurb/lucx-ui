@@ -89,6 +89,15 @@ itself, and rotates the **By interval** choice with a timer. The outbound endpoi
 be the pool's main server address. The outbound gets a fixed local `ListenPort`
 when the profile is attached (mirror and spray need it to restore replies).
 
+#### A lane on a panel another master manages
+
+When the lane lives on a panel that another master manages as a node (alpha and delta under
+bravo) and the AWG outbound with the profile is on a third panel (charlie), add alpha and delta
+on charlie as nodes with **Inbound import** = **Lanes and status only (leave the node's inbounds
+alone)**. Charlie then reads their hello and lists their lanes in **Lane for an AWG outbound**,
+but imports and changes none of their inbounds or clients
+([Lanes-only node](/docs/operations/multi-node#lanes-only-node)).
+
 ### Several variants of one inbound
 
 Each host (or profile) on an inbound produces its own entries in the subscription,

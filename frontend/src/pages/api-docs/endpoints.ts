@@ -3820,7 +3820,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/add',
         summary:
-          'Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. Responses expose hasApiToken only.',
+          'Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. inboundSyncMode is all (default), selected (with inboundTags) or lanes: lanes only reads the node (status and published lanes), imports no inbound and never writes to it. Responses expose hasApiToken only.',
         body: '{\n  "name": "de-fra-1",\n  "remark": "",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef...",\n  "clearApiToken": false,\n  "enable": true,\n  "allowPrivateAddress": false\n}',
         responseSchema: 'NodeView',
       },

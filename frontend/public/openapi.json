@@ -4918,7 +4918,8 @@
           "inboundSyncMode": {
             "enum": [
               "all",
-              "selected"
+              "selected",
+              "lanes"
             ],
             "type": "string"
           },
@@ -5215,7 +5216,8 @@
           "inboundSyncMode": {
             "enum": [
               "all",
-              "selected"
+              "selected",
+              "lanes"
             ],
             "type": "string"
           },
@@ -22917,7 +22919,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. Responses expose hasApiToken only.",
+        "summary": "Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. inboundSyncMode is all (default), selected (with inboundTags) or lanes: lanes only reads the node (status and published lanes), imports no inbound and never writes to it. Responses expose hasApiToken only.",
         "operationId": "post_panel_api_nodes_add",
         "requestBody": {
           "required": true,

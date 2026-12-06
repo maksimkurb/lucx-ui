@@ -4892,7 +4892,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundSyncMode": {
         "enum": [
           "all",
-          "selected"
+          "selected",
+          "lanes"
         ],
         "type": "string"
       },
@@ -5189,7 +5190,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundSyncMode": {
         "enum": [
           "all",
-          "selected"
+          "selected",
+          "lanes"
         ],
         "type": "string"
       },
