@@ -84,7 +84,7 @@ describe('address pool UI', () => {
     } as never);
     renderWithProviders(<RulesTab />);
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-    fireEvent.click(await screen.findByText('#3 spray'));
+    fireEvent.click(await screen.findByText('#3 - spray'));
     fireEvent.click(screen.getByText('Generate rules'));
     expect(await screen.findByText('note one')).toBeTruthy();
     expect(screen.getByText('table inet lucx_spray {}')).toBeTruthy();

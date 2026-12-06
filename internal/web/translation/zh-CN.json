@@ -3840,6 +3840,7 @@
         "inbound": "入站",
         "pool": "地址池",
         "lane": "通道模式",
+        "laneRef": "通道",
         "portStart": "服务器起始端口",
         "portEnd": "服务器结束端口",
         "clientPortStart": "客户端起始端口",

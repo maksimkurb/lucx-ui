@@ -3840,6 +3840,7 @@
         "inbound": "Entrada",
         "pool": "Pool",
         "lane": "Modo del carril",
+        "laneRef": "Carril",
         "portStart": "Primer puerto del servidor",
         "portEnd": "Último puerto del servidor",
         "clientPortStart": "Primer puerto del cliente",

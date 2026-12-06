@@ -3840,6 +3840,7 @@
         "inbound": "Đầu vào",
         "pool": "Nhóm",
         "lane": "Chế độ làn",
+        "laneRef": "Làn",
         "portStart": "Cổng máy chủ đầu tiên",
         "portEnd": "Cổng máy chủ cuối cùng",
         "clientPortStart": "Cổng máy khách đầu tiên",

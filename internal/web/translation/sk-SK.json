@@ -3840,6 +3840,7 @@
         "inbound": "Príchodzí",
         "pool": "Pool",
         "lane": "Režim pruhu",
+        "laneRef": "Pruh",
         "portStart": "Prvý port servera",
         "portEnd": "Posledný port servera",
         "clientPortStart": "Prvý port klienta",

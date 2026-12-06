@@ -3840,6 +3840,7 @@
         "inbound": "Gelen bağlantı",
         "pool": "Havuz",
         "lane": "Şerit modu",
+        "laneRef": "Şerit",
         "portStart": "İlk sunucu portu",
         "portEnd": "Son sunucu portu",
         "clientPortStart": "İlk istemci portu",

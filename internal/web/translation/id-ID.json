@@ -3840,6 +3840,7 @@
         "inbound": "Inbound",
         "pool": "Pool",
         "lane": "Mode lane",
+        "laneRef": "Lane",
         "portStart": "Port server pertama",
         "portEnd": "Port server terakhir",
         "clientPortStart": "Port klien pertama",

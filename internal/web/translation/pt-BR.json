@@ -3840,6 +3840,7 @@
         "inbound": "Entrada",
         "pool": "Pool",
         "lane": "Modo da faixa",
+        "laneRef": "Faixa",
         "portStart": "Primeira porta do servidor",
         "portEnd": "Última porta do servidor",
         "clientPortStart": "Primeira porta do cliente",

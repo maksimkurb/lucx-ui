@@ -3840,6 +3840,7 @@
         "inbound": "受信",
         "pool": "プール",
         "lane": "レーンのモード",
+        "laneRef": "レーン",
         "portStart": "サーバーの先頭ポート",
         "portEnd": "サーバーの最終ポート",
         "clientPortStart": "クライアントの先頭ポート",
