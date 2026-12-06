@@ -119,5 +119,5 @@ OnUnitActiveSec=10min
 WantedBy=timers.target
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
-Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from 2001:db8:1::1 port 51820.
+Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from 2001:db8:1::1 port 51820 (the installer adds it for ufw, firewalld and iptables).
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

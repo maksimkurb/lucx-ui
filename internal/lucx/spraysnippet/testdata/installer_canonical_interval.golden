@@ -7,6 +7,10 @@ PORT='51821'
 TABLE='lucx_spray'
 ROTATE='yes'
 REFRESH='yes'
+REPLY='yes'
+SRC='2001:db8:1::1'
+SPORT='51820'
+FAMILY='ipv6'
 
 ROOT="${LUCX_ROOT:-}"
 DIR="$ROOT/etc/lucx"
@@ -80,6 +84,61 @@ cron_drop() {
 cron_add() {
     have crontab || return 1
     { crontab -l 2>/dev/null | grep -v '# lucx-spray'; for l in "$@"; do printf '%s # lucx-spray\n' "$l"; done; } | crontab -
+}
+
+# udp_to is the destination-port part of the reply rule: empty when the client has no fixed listen port.
+udp_to() {
+    if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then printf ' port %s' "$PORT"; fi
+}
+
+# fw_open lets the untracked replies (source: the lane server port) through a host firewall that drops
+# everything but established traffic; ufw and firewalld keep the rule themselves, iptables gets fw.sh.
+fw_open() {
+    FW=none
+    [ "$REPLY" = yes ] || return 0
+    if have ufw && ufw status 2>/dev/null | grep -qi '^Status: active'; then
+        # shellcheck disable=SC2046
+        ufw allow in proto udp from "$SRC" port "$SPORT" to any$(udp_to) comment lucx-spray >/dev/null 2>&1 || say "lucx: warning: ufw refused the rule for the replies from $SRC port $SPORT"
+        FW=ufw
+    elif have firewall-cmd && firewall-cmd --state >/dev/null 2>&1; then
+        rich=$(fw_rich)
+        firewall-cmd --permanent --add-rich-rule="$rich" >/dev/null 2>&1 || say "lucx: warning: firewalld refused the rule for the replies from $SRC"
+        firewall-cmd --add-rich-rule="$rich" >/dev/null 2>&1
+        FW=firewalld
+    elif have iptables || have ip6tables; then
+        FW=iptables
+    fi
+    printf '%s\n' "$FW" > "$DIR/spray.fw"
+    if [ "$FW" = iptables ] && [ -z "$ROOT" ]; then
+        "$DIR/fw.sh" || say "lucx: warning: iptables refused the rule for the replies from $SRC port $SPORT"
+    fi
+}
+
+# fw_rich is the firewalld rich rule: it cannot match the source port, so it accepts the pool address on the listen port.
+fw_rich() {
+    fam=ipv4
+    [ "$FAMILY" = ipv6 ] && fam=ipv6
+    if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then
+        printf 'rule family="%s" source address="%s" port port="%s" protocol="udp" accept' "$fam" "$SRC" "$PORT"
+    else
+        printf 'rule family="%s" source address="%s" protocol value="udp" accept' "$fam" "$SRC"
+    fi
+}
+
+fw_close() {
+    [ "$REPLY" = yes ] || return 0
+    if have ufw; then
+        # shellcheck disable=SC2046
+        ufw delete allow in proto udp from "$SRC" port "$SPORT" to any$(udp_to) >/dev/null 2>&1
+    fi
+    if have firewall-cmd; then
+        rich=$(fw_rich)
+        firewall-cmd --permanent --remove-rich-rule="$rich" >/dev/null 2>&1
+        firewall-cmd --remove-rich-rule="$rich" >/dev/null 2>&1
+    fi
+    [ -x "$DIR/fw.sh" ] && "$DIR/fw.sh" remove
+    rm -f "$DIR/spray.fw"
+    return 0
 }
 
 files_common() {
@@ -235,6 +294,17 @@ fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
 LUCX_EOF
+    put "$ROOT/etc/lucx/fw.sh" 755 <<'LUCX_EOF'
+#!/bin/sh
+# lucx-ui: accept the untracked spray replies in the host iptables INPUT chain (ufw and firewalld are handled by the installer).
+[ "$(cat /etc/lucx/spray.fw 2>/dev/null)" = iptables ] || exit 0
+command -v ip6tables >/dev/null 2>&1 || exit 0
+if [ "$1" = remove ]; then
+    while ip6tables -w 5 -D INPUT -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821 -m comment --comment lucx-spray-installer -j ACCEPT 2>/dev/null; do :; done
+    exit 0
+fi
+ip6tables -w 5 -C INPUT -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821 -m comment --comment lucx-spray-installer -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT 1 -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821 -m comment --comment lucx-spray-installer -j ACCEPT
+LUCX_EOF
     if [ "$HAS_SYSTEMD" = yes ]; then
         put "$ROOT/etc/systemd/system/lucx-rotate.service" 644 <<'LUCX_EOF'
 [Unit]
@@ -285,6 +355,7 @@ Wants=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/sh -c 'exec nft -f /etc/lucx/spray.nft'
+ExecStartPost=-/etc/lucx/fw.sh
 ExecStop=-/bin/sh -c 'nft delete table inet lucx_spray'
 
 [Install]
@@ -316,6 +387,7 @@ install_openwrt() {
 
 install_linux() {
     files_linux
+    fw_open
     nft -f "$DIR/spray.nft" || die "nft could not load the rules"
     if [ "$HAS_SYSTEMD" = yes ]; then
         systemctl daemon-reload
@@ -325,6 +397,7 @@ install_linux() {
         return 0
     fi
     set -- "@reboot nft -f /etc/lucx/spray.nft"
+    [ "$FW" = iptables ] && set -- "$@" "@reboot /etc/lucx/fw.sh"
     [ "$REFRESH" = yes ] && set -- "$@" "*/10 * * * * /etc/lucx/refresh.sh"
     [ "$ROTATE" = yes ] && set -- "$@" "@reboot nohup /etc/lucx/rotate-loop.sh >/dev/null 2>&1"
     if cron_add "$@"; then
@@ -374,12 +447,13 @@ do_uninstall() {
         done
     fi
     pkill -f rotate-loop.sh 2>/dev/null
+    fw_close
     cron_drop
     if have nft; then nft delete table inet "$TABLE" 2>/dev/null; fi
     rm -f "$ROOT/etc/init.d/lucx-spray" "$ROOT"/etc/systemd/system/lucx-spray.service "$ROOT"/etc/systemd/system/lucx-spray.timer \
         "$ROOT"/etc/systemd/system/lucx-rotate.service "$ROOT"/etc/systemd/system/lucx-rotate.timer "$ROOT"/etc/systemd/system/lucx-spray-load.service
     have systemctl && systemctl daemon-reload >/dev/null 2>&1
-    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port"
+    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw"
     rmdir "$DIR" 2>/dev/null
     say "lucx: rules removed."
 }
