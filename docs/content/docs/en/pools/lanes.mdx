@@ -86,8 +86,22 @@ Hosts whose lane is on a node are expanded by the subscription only; the panel s
 
 An AWG outbound with a profile applies the client rules on the panel machine
 itself, and rotates the **By interval** choice with a timer. The outbound endpoint must
-be the pool's main server address. The outbound gets a fixed local `ListenPort`
-when the profile is attached (mirror and spray need it to restore replies).
+be the pool's main server address.
+
+Instead of a profile, the outbound can fetch its lane from the server's subscription:
+
+1. Import the subscription config into the AWG outbound: **Lane URL from the subscription** is
+   filled in from the config's `# lucx-lane` line. You can also type it.
+2. The panel downloads `spray.json` (version `"v":1`, with a digest) on save, every 5 minutes and
+   after an epoch boundary, and on errors retries with a growing pause (30 seconds up to 5 minutes).
+   The last good copy is kept in the database, so the outbound keeps working while the server is down.
+   The data is validated and unsafe values (too wide prefixes, a canonical address outside the pool, a wrong digest) are refused.
+3. **Path pick** sets how the address is chosen (the default is the lane's value).
+4. In the outbound list the **Lane** column shows the lane, epoch, port, fetch time and the last error.
+
+The outbound's listen port comes from the server: it is the client's **Listen port** (40000-60000 by a hash of the email, outside the inbound's lane ranges; you can change it). If another outbound on this panel already uses the port, saving is refused with a clear error and the port is never changed silently. A profile and a lane URL are mutually exclusive.
+
+`spray.json` is served at `<sub path>/<subId>/spray.json` (optional `?inbound=<id>`) and carries the lane rules, `S4` and the client port. To install the lane on a router with one command use `spray.sh` ([OpenWrt step by step](/docs/pools/openwrt)).
 
 #### A lane on a panel another master manages
 

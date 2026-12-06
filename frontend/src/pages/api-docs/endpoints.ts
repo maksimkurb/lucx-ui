@@ -803,7 +803,7 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/awg-outbounds/list',
         summary:
-          'List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: "up; handshake <duration> ago; rx=N tx=N" when the interface is up, "down (fallback to default route active — WARNING)" when it is enabled but has no handshake (traffic is bypassing the VPN), or "disabled" when the row is switched off. LucX-UI only.',
+          'List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: "up; handshake <duration> ago; rx=N tx=N" when the interface is up, "down (fallback to default route active — WARNING)" when it is enabled but has no handshake (traffic is bypassing the VPN), or "disabled" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch and the listen port taken from the server. LucX-UI only.',
         response:
           '{\n  "success": true,\n  "obj": [\n    {\n      "id": 1,\n      "tag": "awgo-upstream",\n      "remark": "Amnezia NL",\n      "enable": true,\n      "settings": "{\\"privateKey\\":\\"…\\",\\"address\\":\\"10.9.0.5/32\\",\\"endpoint\\":\\"vpn.example.com:51820\\"}",\n      "created_at": 1753000000,\n      "updated_at": 1753000000,\n      "status": "up; handshake 12s ago; rx=1048576 tx=524288"\n    }\n  ]\n}',
       },
@@ -839,6 +839,27 @@ export const sections: readonly Section[] = [
             in: 'body (json)',
             type: 'string',
             desc: 'JSON-encoded string (not an object) holding the connection: privateKey, address (mandatory tunnel IP, e.g. "10.9.0.5/32"), publicKey (upstream), psk, endpoint ("host:port"), mtu, keepalive, allowedIPs, dns, plus obfuscation jc/jmin/jmax, s1-s4, h1-h4, i1-i5 and headerProtectionKey. Leave empty for generated defaults.',
+            optional: true,
+          },
+          {
+            name: 'sprayLaneUrl',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Subscription URL or spray.json URL of the server panel. The outbound then takes its lane, S4 and listen port from the server (fetched on save, every 5 minutes and right after an epoch boundary, last good copy kept in the database) and applies the rules itself; mutually exclusive with sprayProfileId.',
+            optional: true,
+          },
+          {
+            name: 'sprayPick',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Path pick for a lane taken from sprayLaneUrl: packet, interval, session or mirror. Empty takes the lane default.',
+            optional: true,
+          },
+          {
+            name: 'sprayIntervalSec',
+            in: 'body (json)',
+            type: 'number',
+            desc: 'Seconds between path switches for pick interval (at least 5; 0 means 30).',
             optional: true,
           },
         ],
@@ -1235,16 +1256,16 @@ export const sections: readonly Section[] = [
     id: 'spray-rules',
     title: 'Spray router rules',
     description:
-      'Renders the client-side firewall rules of an inbound lane for a router or host that has no spray logic of its own (OpenWrt fw4, plain nftables, iptables). The tables are derived from the same pool, lane and epoch as the server, so both sides agree. The subscription server also serves the plain nft text at <subscription path>/<subId>/spray.nft. LucX-UI only.',
+      'Renders the client-side firewall rules of an inbound lane for a router or host that has no spray logic of its own (OpenWrt fw4, plain nftables, iptables). The tables are derived from the same pool, lane and epoch as the server, so both sides agree. The subscription server serves, under <subscription path>/<subId>/ with the subId as the only credential: spray.nft (the plain nft text), spray.sh (a POSIX sh installer: curl -fsSL URL | sh installs the rules, the automatic update and the interval rotation on OpenWrt or a plain nftables host, checks that the client listen port is free and never changes it, and sh -s -- --uninstall removes everything) and spray.json (version 1 document with the pool, lane config, sizing, epoch, server port, the S4 of the AWG inbound, the client listen port and a digest of the derived tables for every spray, mirror or canonical lane of the subscription; ?inbound=<id> keeps one inbound; an AWG outbound of another panel reads it). S4 is taken from the AWG inbound of the lane and the client listen port from the client of the subscription; s4, listen and wan in the query are optional overrides. LucX-UI only.',
     endpoints: [
       {
         method: 'POST',
         path: '/panel/api/spray/rules',
         summary:
-          'Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd) and operator notes. iptables supports lane hop only and states that it picks a path per connection, never per packet. With subId the server picks the lane of the inbounds of that subscription (laneId optional) and builds the fetch URL of the router with every parameter. LucX-UI only.',
+          'Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd), operator notes and, with subId, the one-line installer commands (install, installWget). s4 empty or 0 takes the S4 of the AWG inbound; wanDev is optional and only adds an incoming-interface match to the reply rule; clientListen 0 takes the listen port of the client of the subscription. iptables supports lane hop only and states that it picks a path per connection, never per packet. With subId the server picks the lane of the inbounds of that subscription (laneId optional) and builds the fetch URL of the router with every parameter. LucX-UI only.',
         body: '{\n  "laneId": 1,\n  "format": "openwrt",\n  "v6": true,\n  "pick": "packet",\n  "intervalSec": 30,\n  "wanDev": "wan",\n  "clientListen": 51821,\n  "s4": 0,\n  "fetchUrl": "",\n  "subId": ""\n}',
         response:
-          '{\n  "success": true,\n  "obj": {\n    "nft": "add table inet lucx_spray\\n...",\n    "fallback": "",\n    "files": [{ "path": "/etc/lucx/spray.nft", "content": "...", "exec": false }],\n    "notes": ["..."]\n  }\n}',
+          '{\n  "success": true,\n  "obj": {\n    "nft": "add table inet lucx_spray\\n...",\n    "fallback": "",\n    "files": [{ "path": "/etc/lucx/spray.nft", "content": "...", "exec": false }],\n    "notes": ["..."],\n    "install": "curl -fsSL \'https://panel.example.com/sub/abc/spray.sh?lane=1\' | sh",\n    "installWget": "wget -qO- \'https://panel.example.com/sub/abc/spray.sh?lane=1\' | sh"\n  }\n}',
       },
     ],
   },

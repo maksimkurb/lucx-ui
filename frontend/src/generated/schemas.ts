@@ -2355,6 +2355,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "IP limit for this client",
         "type": "integer"
       },
+      "listenPort": {
+        "description": "ListenPort is the UDP port the client's tunnel binds, which spray and mirror rules key on; 0 takes the hashed default.",
+        "example": 51821,
+        "type": "integer"
+      },
       "neverLogIps": {
         "description": "NeverLogIPs keeps this client's addresses out of the panel: no live IP\nlist, no device last-IP, no IP-limit log. The IP limit can't apply to it.",
         "type": "boolean"
@@ -2684,6 +2689,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "limitIp": {
         "type": "integer"
       },
+      "listenPort": {
+        "type": "integer"
+      },
       "neverLogIps": {
         "type": "boolean"
       },
@@ -2768,6 +2776,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "keepAlive",
       "limitHwid",
       "limitIp",
+      "listenPort",
       "neverLogIps",
       "password",
       "preSharedKey",

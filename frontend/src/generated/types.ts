@@ -555,6 +555,7 @@ export interface Client {
   keepAlive?: number | string;
   limitHwid?: number;
   limitIp: number;
+  listenPort?: number;
   neverLogIps?: boolean;
   password?: string;
   preSharedKey?: string;
@@ -628,6 +629,7 @@ export interface ClientRecord {
   keepAlive: number | string;
   limitHwid: number;
   limitIp: number;
+  listenPort: number;
   neverLogIps: boolean;
   password: string;
   preSharedKey: string;
