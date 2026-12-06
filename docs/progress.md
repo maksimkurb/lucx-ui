@@ -1,5 +1,17 @@
 # LucX-UI — Прогресс
 
+## lucx.403 - Spray replies pass the host firewall, the AWG outbound test uses HTTP, nft 1.0–1.1 no longer crashes (2026-12-06)
+
+- The panel inserts an INPUT accept (`lucx-spray-reply:` comment, iptables and ip6tables) for the untracked replies of each AWG outbound with a spray, mirror or canonical lane, and removes it when the outbound or lane goes away. ufw and firewalld hosts with a default drop now receive the replies.
+- `spray.sh` opens the reply port in ufw, firewalld or iptables (restored at boot by `/etc/lucx/fw.sh`) and `--uninstall` closes it.
+- The AWG outbound test sends an HTTP request through the `awgo-N` interface (the connectivity-check URL, 204/200 expected); ICMP is shown for information only, since the server inbound passes only TCP and UDP.
+- The client nft maps are declared with `typeof numgen` instead of `typeof jhash`, which made `nft list table` segfault on nft 1.0.9 and 1.1.3.
+- The installer sandbox tests no longer leave a background rotate loop behind.
+
+**lucxVersion:** lucx.403
+
+---
+
 ## lucx.402 - AWG tunnels with a lane from outbound subscriptions become kernel AWG outbounds (2026-12-06)
 
 - An outbound-subscription entry that is an AWG tunnel with a lane (`# lucx-lane` in the conf, `lane=` on a legacy `amneziawg://` link, or the subscription's `spray.json`) becomes a kernel AWG outbound with the lane URL, `ListenPort`, endpoint and obfuscation, instead of a userspace Xray outbound that lost the spray replies. It keeps the subscription tag, so routing and balancers still point at it.
