@@ -154,11 +154,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		w.l(1, "}")
 		rule := fmt.Sprintf("%s notrack%s %s daddr set %s udp dport set %s", match, flow, ip, p.pickExpr(mode, na, "dst_addrs"), p.pickExpr(mode, nd, "dst_ports"))
 		if p.Lane == addrpool.LaneSpray {
-			ks := len(ft.Ports)
-			if cp := ft.ClientPorts; len(cp) > 0 {
-				ks = len(cp)
-			}
-			ports := clientSprayPorts(p)
+			ports := clientSprayPorts(p, p.Epoch)
 			w.l(1, "map src_ports {")
 			w.l(2, "typeof numgen random mod %d : udp sport", len(ports))
 			items = make([]string, len(ports))
@@ -167,10 +163,14 @@ func renderNft(p Params, mode addrpool.Mode) string {
 			}
 			elems(&w, items)
 			w.l(1, "}")
-			_ = ks
+			// Replies come back to the last source port the server saw: this epoch's or the previous one's.
+			w.l(1, "set sports {")
+			w.l(2, "type inet_service")
+			w.l(2, "elements = { %s }", strings.Join(portStrings(append(append([]uint16{}, ports...), clientSprayPorts(p, max(p.Epoch-1, 1))...)), ", "))
+			w.l(1, "}")
 			rule += fmt.Sprintf(" udp sport set numgen random mod %d map @src_ports", len(ports))
-			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport %d notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
-				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, p.ClientListen, ip, p.canonical(), p.ServerPort, dportBack(p)))
+			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @sports notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
+				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, p.canonical(), p.ServerPort, dportBack(p)))
 		} else {
 			pre = append(pre, fmt.Sprintf(`%s%s saddr %s udp sport %d notrack counter comment "lucx canonical reply"`, wan, ip, p.canonical(), p.ServerPort))
 		}
@@ -222,12 +222,12 @@ func hopPort(ft addrpool.FamilyTables, p Params, i int) uint16 {
 }
 
 // clientSprayPorts are the source ports a spray client picks from: the client range when the lane has one.
-func clientSprayPorts(p Params) []uint16 {
+func clientSprayPorts(p Params, epoch int) []uint16 {
 	cfg := p.Cfg
 	if cfg.ClientPortEnd <= cfg.ClientPortStart {
 		cfg.ClientPortStart, cfg.ClientPortEnd = 49152, 49152+1023
 	}
-	lo, hi := addrpool.ClientHalf(cfg, p.Epoch)
+	lo, hi := addrpool.ClientHalf(cfg, epoch)
 	n := p.Plan.ClientPorts
 	if n <= 0 {
 		n = 64
@@ -239,6 +239,18 @@ func clientSprayPorts(p Params) []uint16 {
 	out := make([]uint16, n)
 	for i := range out {
 		out[i] = uint16(lo + i*span/n)
+	}
+	return out
+}
+
+func portStrings(ports []uint16) []string {
+	seen := map[uint16]bool{}
+	var out []string
+	for _, v := range ports {
+		if !seen[v] {
+			seen[v] = true
+			out = append(out, fmt.Sprint(v))
+		}
 	}
 	return out
 }

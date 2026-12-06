@@ -42,6 +42,7 @@ type linuxBackend struct {
 	lo   map[netip.Addr]bool
 	// statePath remembers the addresses this process put on lo, so a restart removes only those.
 	statePath string
+	saved     string
 	mkLink    func(c Config) (netlink.Link, error)
 }
 
@@ -67,6 +68,7 @@ func (b *linuxBackend) loadLo() {
 			b.lo[a] = true
 		}
 	}
+	b.saved = string(raw)
 }
 
 func (b *linuxBackend) saveLo() {
@@ -76,6 +78,10 @@ func (b *linuxBackend) saveLo() {
 	}
 	sort.Strings(list)
 	raw, _ := json.Marshal(list)
+	if string(raw) == b.saved {
+		return
+	}
+	b.saved = string(raw)
 	if err := os.WriteFile(b.statePath, raw, 0o600); err != nil {
 		logger.Warningf("ip6tunnel: remember lo addresses: %v", err)
 	}
@@ -358,7 +364,8 @@ func (b *linuxBackend) ensureLocal(addrs []netip.Addr) error {
 	want := map[netip.Addr]bool{}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	existing, _ := netlink.AddrList(lo, netlink.FAMILY_ALL)
+	// An address any interface already carries answers there: it is neither copied to lo nor removed later.
+	existing, _ := netlink.AddrList(nil, netlink.FAMILY_ALL)
 	for _, a := range addrs {
 		want[a] = true
 		if !b.lo[a] && hasAddr(existing, a) {

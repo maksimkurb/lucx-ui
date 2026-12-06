@@ -15,6 +15,9 @@ import (
 
 func notes(p Params) []string {
 	n := []string{"The rules live in their own nft table and never touch the router's firewall chains."}
+	if p.Pick == addrpool.PickSession && p.Lane != addrpool.LaneHop {
+		n = append(n, "spray.fallback.nft is for an nft that cannot hash the session: it holds one fixed path until you load it again. Use pick interval to rotate on a router.")
+	}
 	if p.Format != FormatOpenWrt && p.Lane != addrpool.LaneHop {
 		n = append(n, fmt.Sprintf("Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from %s port %d.", p.canonical(), p.ServerPort))
 	}
@@ -137,7 +140,9 @@ func rotateScript(p Params) string {
 	t := p.table()
 	var w strings.Builder
 	fmt.Fprintf(&w, "#!/bin/sh\n# lucx-ui: rotate the path every %d seconds.\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.IntervalSec)
-	fmt.Fprintf(&w, "get() { nft get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | sed -n 's/.*elements = { *[0-9]* : \\([^ ,}]*\\).*/\\1/p'; }\n", t)
+	// -n keeps ports numeric; the output is joined to one line so both the one-line and the wrapped
+	// forms of nft 1.0.x and 1.1.x parse the same way.
+	fmt.Fprintf(&w, "get() { nft -n get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | tr '\\n\\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\\([^[:space:],}]*\\).*/\\1/p'; }\n", t)
 	w.WriteString("na=$(get rot_n 0); np=$(get rot_n 1)\n[ -n \"$na\" ] && [ -n \"$np\" ] || exit 1\n")
 	w.WriteString("a=$(get rot_a $(( slot % na ))); p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\n")
 	w.WriteString("nft -f - <<EOF\n")
@@ -165,11 +170,11 @@ func destPortLine(p Params) string {
 	return ""
 }
 
-// refreshScript replaces the rules only with a download that nft accepts: a truncated file or an error
-// page left in an fw4 include would stop the firewall from loading.
+// refreshScript swaps rules in only after nft -c accepts the download, which sits next to the
+// target so the final mv is a rename, never a copy across filesystems.
 func refreshScript(p Params, fetch string) string {
 	return fmt.Sprintf(`#!/bin/sh
-tmp=/tmp/lucx-spray.new
+tmp=/etc/lucx/.spray.nft.new
 %s "$tmp" '%s' || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft

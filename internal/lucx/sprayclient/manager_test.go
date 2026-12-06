@@ -152,3 +152,22 @@ func TestSessionEntryRendersJhashAndAFallback(t *testing.T) {
 		t.Fatalf("main has jhash %v, fallback %q, err %v", strings.Contains(main, "jhash"), fb, err)
 	}
 }
+
+func TestFallbackKeepsRotatingWithTheClock(t *testing.T) {
+	f := &fakeNft{noJhash: true}
+	now := time.Unix(0, 0)
+	m := newManager(f.run, func() time.Time { return now })
+	m.Reconcile([]Entry{entry(addrpool.PickSession)})
+	if len(f.loads) != 1 {
+		t.Fatalf("fallback loads once: %d", len(f.loads))
+	}
+	now = now.Add(31 * time.Second)
+	m.Tick(now)
+	if len(f.loads) != 2 || f.loads[0] == f.loads[1] {
+		t.Fatalf("the fallback must move to the next slot: %d loads", len(f.loads))
+	}
+	m.Tick(now)
+	if len(f.loads) != 2 {
+		t.Fatal("an unchanged slot loads nothing")
+	}
+}

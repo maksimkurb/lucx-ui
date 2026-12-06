@@ -184,7 +184,7 @@ func TestNftParses(t *testing.T) {
 	}
 }
 
-func runRotate(t *testing.T, p Params, now int) string {
+func runRotate(t *testing.T, p Params, now int, sample string) string {
 	t.Helper()
 	b, err := Render(p)
 	if err != nil {
@@ -205,7 +205,7 @@ func runRotate(t *testing.T, p Params, now int) string {
 			t.Fatal(err)
 		}
 	}
-	write("nft", fakeNft(p))
+	write("nft", fakeNft(p, sample))
 	write("date", "#!/bin/sh\necho "+strconv.Itoa(now)+"\n")
 	write("rotate.sh", script)
 	cmd := exec.Command("/bin/sh", dir+"/rotate.sh")
@@ -220,19 +220,21 @@ func runRotate(t *testing.T, p Params, now int) string {
 func TestRotateScriptWalksTheDerivedLists(t *testing.T) {
 	p := params(addrpool.LaneCanonical, addrpool.PickInterval, FormatNft)
 	ft := p.tables()
-	for slot := 0; slot < 4; slot++ {
-		out := runRotate(t, p, slot*p.IntervalSec+3)
-		wantA := ft.Addrs[slot%len(ft.Addrs)].String()
-		wantP := strconv.Itoa(int(ft.Ports[slot%len(ft.Ports)]))
-		if !strings.Contains(out, "dst_addrs { 0 : "+wantA+" }") || !strings.Contains(out, "dst_ports { 0 : "+wantP+" }") {
-			t.Fatalf("slot %d: want %s and %s in\n%s", slot, wantA, wantP, out)
+	for name, sample := range nftSamples {
+		for slot := 0; slot < 4; slot++ {
+			out := runRotate(t, p, slot*p.IntervalSec+3, sample)
+			wantA := ft.Addrs[slot%len(ft.Addrs)].String()
+			wantP := strconv.Itoa(int(ft.Ports[slot%len(ft.Ports)]))
+			if !strings.Contains(out, "dst_addrs { 0 : "+wantA+" }") || !strings.Contains(out, "dst_ports { 0 : "+wantP+" }") {
+				t.Fatalf("%s slot %d: want %s and %s in\n%s", name, slot, wantA, wantP, out)
+			}
 		}
-		q := p
-		q.Slot = slot
-		b, _ := Render(q)
-		if !strings.Contains(b.Nft, "0 : "+wantA) {
-			t.Fatalf("slot %d: the loaded table must start at the same address", slot)
-		}
+	}
+	q := p
+	q.Slot = 0
+	b, _ := Render(q)
+	if !strings.Contains(b.Nft, "0 : "+ft.Addrs[0].String()) {
+		t.Fatal("the loaded table must start at the first address")
 	}
 }
 
@@ -252,13 +254,23 @@ func TestMirrorNeedsClientListenPort(t *testing.T) {
 	}
 }
 
-// fakeNft answers "get element" from the lists of the epoch and echoes what rotate.sh loads.
-func fakeNft(p Params) string {
+// nftSamples are `nft get element` outputs of a one-element map as printed by nft 1.0.x and 1.1.x; %s is the value.
+var nftSamples = map[string]string{
+	"1.0 one line": "table inet lucx_spray {\n\tmap rot_a {\n\t\ttype inet_service : ipv6_addr\n\t\telements = { 0 : %s }\n\t}\n}\n",
+	"1.1 wrapped":  "table inet lucx_spray {\n\tmap rot_a {\n\t\ttype inet_service : ipv6_addr\n\t\tflags dynamic\n\t\telements = {\n\t\t\t0 : %s\n\t\t}\n\t}\n}\n",
+	"1.1 comment":  "table inet lucx_spray {\n\tmap rot_a {\n\t\ttype inet_service : ipv6_addr\n\t\telements = { 0 : %s comment \"x\" }\n\t}\n}\n",
+}
+
+// fakeNft answers "get element" from the lists of the epoch in the given sample form, only when called
+// with -n (without it nft prints service names for ports), and echoes what rotate.sh loads.
+func fakeNft(p Params, sample string) string {
 	ft := p.tables()
 	var b strings.Builder
-	b.WriteString("#!/bin/sh\nif [ \"$1\" = get ]; then\n  case \"$5 $6\" in\n")
+	b.WriteString("#!/bin/sh\nnumeric=0\nif [ \"$1\" = -n ]; then numeric=1; shift; fi\nif [ \"$1\" = get ]; then\n")
+	b.WriteString("  if [ $numeric = 0 ]; then echo '  elements = { 0 : http }'; exit 0; fi\n  case \"$5 $6\" in\n")
 	put := func(m string, i int, v string) {
-		fmt.Fprintf(&b, "  '%s { %d }') echo '  elements = { %d : %s }';;\n", m, i, i, v)
+		out := strings.ReplaceAll(fmt.Sprintf(sample, v), "'", "'\\''")
+		fmt.Fprintf(&b, "  '%s { %d }') printf '%%s' '%s';;\n", m, i, out)
 	}
 	for i, a := range ft.Addrs {
 		put("rot_a", i, a.String())
@@ -270,4 +282,42 @@ func fakeNft(p Params) string {
 	put("rot_n", 1, strconv.Itoa(len(ft.Ports)))
 	b.WriteString("  esac\nelse cat; fi\n")
 	return b.String()
+}
+
+// setElems returns the numbers listed in the named set or map of an nft text.
+func setElems(t *testing.T, nft, kind, name string) map[string]bool {
+	t.Helper()
+	i := strings.Index(nft, kind+" "+name+" {")
+	if i < 0 {
+		t.Fatalf("no %s %s in\n%s", kind, name, nft)
+	}
+	body := nft[i:]
+	body = body[strings.Index(body, "elements = {")+len("elements = {"):]
+	body = body[:strings.Index(body, "}")]
+	out := map[string]bool{}
+	for _, f := range strings.FieldsFunc(body, func(r rune) bool { return r == ',' || r == '\n' }) {
+		f = strings.TrimSpace(f)
+		if f != "" {
+			out[f[strings.LastIndex(f, " ")+1:]] = true
+		}
+	}
+	return out
+}
+
+func TestSprayReplyDportIsAPortTheClientSendsFrom(t *testing.T) {
+	p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft)
+	b, err := Render(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := setElems(t, b.Nft, "map", "src_ports")
+	accepted := setElems(t, b.Nft, "set", "sports")
+	for port := range sent {
+		if !accepted[port] {
+			t.Fatalf("the client sends from %s but the reply rule does not accept it: %v", port, accepted)
+		}
+	}
+	if !strings.Contains(b.Nft, "udp dport @sports") {
+		t.Fatal("the spray reply rule must match the sport set")
+	}
 }

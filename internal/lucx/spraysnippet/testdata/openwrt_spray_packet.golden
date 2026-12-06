@@ -31,13 +31,17 @@ table inet lucx_spray {
             3 : 20028,
         }
     }
+    set sports {
+        type inet_service
+        elements = { 20016, 20020, 20024, 20028 }
+    }
     chain output {
         type filter hook output priority raw; policy accept;
         ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports counter comment "lucx spray"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport 51821 notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
     }
 }
 ### /etc/lucx/spray.nft
@@ -74,13 +78,17 @@ table inet lucx_spray {
             3 : 20028,
         }
     }
+    set sports {
+        type inet_service
+        elements = { 20016, 20020, 20024, 20028 }
+    }
     chain output {
         type filter hook output priority raw; policy accept;
         ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports counter comment "lucx spray"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport 51821 notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
     }
 }
 ### /etc/lucx/uci.sh
@@ -108,7 +116,7 @@ uci commit firewall
 /etc/init.d/cron restart
 ### /etc/lucx/refresh.sh
 #!/bin/sh
-tmp=/tmp/lucx-spray.new
+tmp=/etc/lucx/.spray.nft.new
 wget -qO "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft

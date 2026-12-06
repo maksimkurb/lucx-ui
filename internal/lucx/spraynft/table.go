@@ -29,6 +29,17 @@ type LaneTable struct {
 	Cfg   addrpool.LaneConfig
 	Plan  addrpool.Sizing
 	Epoch int
+	// Prev is the exact config the previous epoch was derived from, when a config change started this epoch.
+	// Without it the previous epoch is the current config at Epoch-1 (a timed epoch).
+	Prev *PrevEpoch
+}
+
+// PrevEpoch is the pool, lane config and sizing a router still holds from before the last change.
+type PrevEpoch struct {
+	Spec  addrpool.Spec
+	Cfg   addrpool.LaneConfig
+	Plan  addrpool.Sizing
+	Epoch int
 }
 
 // Table is everything one inbound's nft table is rendered from.
@@ -158,6 +169,13 @@ func mirrorTables(t Table, l LaneTable, v6 bool) (cur, prev addrpool.FamilyTable
 		return d.V4
 	}
 	cur = at(l.Epoch)
+	if l.Prev != nil {
+		d := addrpool.Derive(l.Prev.Spec, l.Prev.Cfg, l.Prev.Plan, l.Prev.Epoch)
+		if v6 {
+			return cur, d.V6
+		}
+		return cur, d.V4
+	}
 	if l.Epoch > 0 {
 		prev = at(l.Epoch - 1)
 	}
@@ -191,10 +209,15 @@ func Generate(t Table) (string, error) {
 		hasStateless = hasStateless || l.Cfg.Lane == addrpool.LaneMirror || l.Cfg.Lane == addrpool.LaneSpray
 	}
 	if hasStateless {
-		// peers learns the clients whose packets were folded here, so only their replies are rewritten
+		// peers learns the clients whose packets were folded here, so only their replies are rewritten.
+		// Spray keys on the client address alone: its source ports are many and would fill the set.
 		for _, f := range vs {
 			w.line(1, "set peers%s {", f.suffix)
-			w.line(2, "type %s_addr . inet_service", map[bool]string{true: "ipv6", false: "ipv4"}[f.v6])
+			typ := map[bool]string{true: "ipv6", false: "ipv4"}[f.v6] + "_addr"
+			if !hasSpray(lanes) {
+				typ += " . inet_service"
+			}
+			w.line(2, "type %s", typ)
 			w.line(2, "flags dynamic,timeout")
 			w.line(2, "timeout 3m")
 			w.line(2, "size 65536")
@@ -299,7 +322,7 @@ func writeRaw(w *writer, t Table, lanes []LaneTable, vs []famView) {
 			base := fmt.Sprintf("%s daddr @pool%s udp dport %s", f.ip, f.suffix, portRange(l))
 			fold := fmt.Sprintf("notrack %s daddr set %s udp dport set %d", f.ip, f.canonical, t.Listen)
 			if l.Cfg.Lane == addrpool.LaneMirror || l.Cfg.Lane == addrpool.LaneSpray {
-				fold = fmt.Sprintf("update @peers%s { %s saddr . udp sport } ", f.suffix, f.ip) + fold
+				fold = fmt.Sprintf("update @peers%s { %s saddr%s } ", f.suffix, f.ip, peerKey(lanes, "saddr", "sport")) + fold
 			}
 			switch l.Cfg.Lane {
 			case addrpool.LaneHop:
@@ -356,16 +379,16 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 		for _, l := range lanes {
 			switch l.Cfg.Lane {
 			case addrpool.LaneMirror:
-				w.line(2, `%s %s daddr . udp dport @peers%s udp dport @s2a%s notrack%s %s saddr set udp dport map @s2a%s udp sport set udp dport map @s2p%s counter comment "lucx mirror %s"`,
-					from, f.ip, f.suffix, f.suffix, flow, f.ip, f.suffix, f.suffix, OwnerComment)
+				w.line(2, `%s %s daddr%s @peers%s udp dport @s2a%s notrack%s %s saddr set udp dport map @s2a%s udp sport set udp dport map @s2p%s counter comment "lucx mirror %s"`,
+					from, f.ip, peerKey(lanes, "daddr", "dport"), f.suffix, f.suffix, flow, f.ip, f.suffix, f.suffix, OwnerComment)
 			case addrpool.LaneSpray:
 				d := addrpool.Derive(t.Spec, l.Cfg, l.Plan, l.Epoch)
 				ft := d.V4
 				if f.v6 {
 					ft = d.V6
 				}
-				w.line(2, `%s %s daddr . udp dport @peers%s notrack%s %s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s counter comment "lucx spray %s"`,
-					from, f.ip, f.suffix, flow, f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix, OwnerComment)
+				w.line(2, `%s %s daddr%s @peers%s notrack%s %s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s counter comment "lucx spray %s"`,
+					from, f.ip, peerKey(lanes, "daddr", "dport"), f.suffix, flow, f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix, OwnerComment)
 			}
 		}
 		if f.v6 && onlyFlowLanes(lanes) {
@@ -383,4 +406,21 @@ func onlyFlowLanes(lanes []LaneTable) bool {
 		}
 	}
 	return true
+}
+
+func hasSpray(lanes []LaneTable) bool {
+	for _, l := range lanes {
+		if l.Cfg.Lane == addrpool.LaneSpray {
+			return true
+		}
+	}
+	return false
+}
+
+// peerKey is the tail of the key expression of the peers set: a spray table keys on the address alone.
+func peerKey(lanes []LaneTable, addr, port string) string {
+	if hasSpray(lanes) {
+		return ""
+	}
+	return " . udp " + port
 }

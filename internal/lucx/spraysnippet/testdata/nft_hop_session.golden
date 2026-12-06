@@ -20,27 +20,6 @@ table inet lucx_spray {
         ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to jhash @th,96,32 mod 3 map @targets comment "lucx hop"
     }
 }
-### fallback
-# lucx-ui address pool rules: lane hop, pick interval, epoch 1
-add table inet lucx_spray
-delete table inet lucx_spray
-table inet lucx_spray {
-    set pool {
-        type ipv6_addr
-        flags interval
-        elements = { 2001:db8:1::/48 }
-    }
-    map targets {
-        typeof numgen inc mod 1 : ip6 daddr . udp dport
-        elements = {
-            0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
-        }
-    }
-    chain output_nat {
-        type nat hook output priority -100; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to numgen inc mod 1 map @targets comment "lucx hop"
-    }
-}
 ### /etc/lucx/spray.nft
 # lucx-ui address pool rules: lane hop, pick session, epoch 1
 add table inet lucx_spray
@@ -66,7 +45,7 @@ table inet lucx_spray {
 }
 ### /etc/lucx/refresh.sh
 #!/bin/sh
-tmp=/tmp/lucx-spray.new
+tmp=/etc/lucx/.spray.nft.new
 curl -fsSo "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft

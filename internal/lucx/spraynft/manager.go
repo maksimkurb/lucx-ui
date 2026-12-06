@@ -163,18 +163,21 @@ type Counter struct {
 	Bytes   uint64 `json:"bytes"`
 }
 
-// Counters sums the rule counters of the inbound's table per lane name. A missing table gives no entries.
-func (m *Manager) Counters(inboundId int) map[string]Counter {
+// Counters reports what the inbound's table matched per lane since it was loaded, and whether the table is
+// loaded at all. Only the lane's inbound rules count (the prerouting_raw chain, or the NAT chain of hop
+// without a ct timeout), so replies and the rules behind them are not added up twice.
+func (m *Manager) Counters(inboundId int) (map[string]Counter, bool) {
 	m.mu.Lock()
 	out, err := m.run("", "-j", "list", "table", "inet", TableName(inboundId))
 	m.mu.Unlock()
 	res := map[string]Counter{}
 	if err != nil {
-		return res
+		return res, false
 	}
 	var doc struct {
 		Nftables []struct {
 			Rule *struct {
+				Chain   string `json:"chain"`
 				Comment string `json:"comment"`
 				Expr    []struct {
 					Counter *Counter `json:"counter"`
@@ -183,8 +186,9 @@ func (m *Manager) Counters(inboundId int) map[string]Counter {
 		} `json:"nftables"`
 	}
 	if json.Unmarshal([]byte(out), &doc) != nil {
-		return res
+		return res, false
 	}
+	byChain := map[string]map[string]Counter{}
 	for _, it := range doc.Nftables {
 		if it.Rule == nil {
 			continue
@@ -194,15 +198,30 @@ func (m *Manager) Counters(inboundId int) map[string]Counter {
 			continue
 		}
 		for _, e := range it.Rule.Expr {
-			if e.Counter != nil {
-				c := res[f[1]]
-				c.Packets += e.Counter.Packets
-				c.Bytes += e.Counter.Bytes
-				res[f[1]] = c
+			if e.Counter == nil {
+				continue
+			}
+			if byChain[f[1]] == nil {
+				byChain[f[1]] = map[string]Counter{}
+			}
+			c := byChain[f[1]][it.Rule.Chain]
+			c.Packets += e.Counter.Packets
+			c.Bytes += e.Counter.Bytes
+			byChain[f[1]][it.Rule.Chain] = c
+		}
+	}
+	for lane, chains := range byChain {
+		if c, ok := chains["prerouting_raw"]; ok {
+			res[lane] = c
+			continue
+		}
+		for _, c := range chains {
+			if c.Packets >= res[lane].Packets {
+				res[lane] = c
 			}
 		}
 	}
-	return res
+	return res, true
 }
 
 // StopAll removes every owned table.

@@ -7,6 +7,7 @@
 package spraynft
 
 import (
+	"fmt"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -195,7 +196,13 @@ func TestRepliesAreRewrittenOnlyForLearnedPeers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{"set peers6 {", "flags dynamic,timeout", "update @peers6 { ip6 saddr . udp sport }", "ip6 daddr . udp dport @peers6"} {
+		key := " . udp sport }"
+		reply := "ip6 daddr . udp dport @peers6"
+		if name == "spray" {
+			// Many source ports would fill a set keyed on them: spray keys on the address alone.
+			key, reply = " }", "ip6 daddr @peers6"
+		}
+		for _, want := range []string{"set peers6 {", "flags dynamic,timeout", "update @peers6 { ip6 saddr" + key, reply} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: missing %q: a hop client or a direct canonical client would get its replies rewritten", name, want)
 			}
@@ -204,5 +211,25 @@ func TestRepliesAreRewrittenOnlyForLearnedPeers(t *testing.T) {
 	out, _ := Generate(goldenCases()["canonical"])
 	if strings.Contains(out, "peers") {
 		t.Error("canonical lane rewrites no replies and needs no peers set")
+	}
+}
+
+func TestMirrorPrevEpochComesFromTheStoredOldConfig(t *testing.T) {
+	tb := goldenCases()["mirror"]
+	l := tb.Lanes[0]
+	l.Epoch = 5
+	// The previous epoch was built with a smaller plan than the current one.
+	old := l.Plan
+	old.Addrs, old.Ports = max(old.Addrs-1, 1), max(old.Ports-1, 1)
+	l.Prev = &PrevEpoch{Spec: tb.Spec, Cfg: l.Cfg, Plan: old, Epoch: 4}
+	_, prev := mirrorTables(tb, l, true)
+	want := addrpool.Derive(tb.Spec, l.Cfg, old, 4).V6
+	if fmt.Sprint(prev.S2A) != fmt.Sprint(want.S2A) {
+		t.Fatalf("prev must be the old config's table")
+	}
+	l.Prev = nil
+	_, naive := mirrorTables(tb, l, true)
+	if fmt.Sprint(naive.S2A) == fmt.Sprint(want.S2A) {
+		t.Fatal("the test must tell the stored config from the recomputed one")
 	}
 }

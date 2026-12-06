@@ -141,7 +141,8 @@ func Render(p Params) (Bundle, error) {
 		return renderIptables(p), nil
 	}
 	b := Bundle{Nft: renderNft(p, p.Pick)}
-	if p.Pick == addrpool.PickSession {
+	// The fallback is an interval table; lane hop has no per-slot lists to fall back to.
+	if p.Pick == addrpool.PickSession && p.Lane != addrpool.LaneHop {
 		b.Fallback = renderNft(p, addrpool.PickInterval)
 	}
 	b.Notes = notes(p)

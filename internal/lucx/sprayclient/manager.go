@@ -51,8 +51,10 @@ type Manager struct {
 	now     func() time.Time
 	entries map[string]Entry
 	applied map[string]string
-	errs    map[string]string
-	stop    chan struct{}
+	// fallback marks keys loaded from the interval variant, which Tick keeps rotating.
+	fallback map[string]bool
+	errs     map[string]string
+	stop     chan struct{}
 }
 
 var (
@@ -67,7 +69,7 @@ func GetManager() *Manager {
 }
 
 func newManager(r runner, now func() time.Time) *Manager {
-	return &Manager{run: r, now: now, entries: map[string]Entry{}, applied: map[string]string{}, errs: map[string]string{}}
+	return &Manager{run: r, now: now, entries: map[string]Entry{}, applied: map[string]string{}, fallback: map[string]bool{}, errs: map[string]string{}}
 }
 
 func tableName(key string) string {
@@ -86,7 +88,7 @@ func (m *Manager) render(e Entry, now time.Time) (string, string, error) {
 	p := e.Params
 	p.Format = spraysnippet.FormatNft
 	p.Table = tableName(e.Key)
-	if p.Pick == addrpool.PickInterval && p.IntervalSec > 0 {
+	if p.IntervalSec > 0 {
 		p.Slot = int(now.Unix() / int64(p.IntervalSec))
 	}
 	b, err := spraysnippet.Render(p)
@@ -142,6 +144,7 @@ func (m *Manager) drop(key string) {
 		logger.Warningf("spray client: delete %s: %v %s", tableName(key), err, strings.TrimSpace(out))
 	}
 	delete(m.applied, key)
+	delete(m.fallback, key)
 	delete(m.errs, key)
 }
 
@@ -151,7 +154,7 @@ func (m *Manager) apply(e Entry, now time.Time) {
 		m.errs[e.Key] = err.Error()
 		return
 	}
-	if m.applied[e.Key] == text || (fallback != "" && m.applied[e.Key] == fallback) {
+	if m.applied[e.Key] == text && !m.fallback[e.Key] || (m.fallback[e.Key] && m.applied[e.Key] == fallback) {
 		return
 	}
 	if out, err := m.run(text, "-f", "-"); err != nil {
@@ -166,11 +169,11 @@ func (m *Manager) apply(e Entry, now time.Time) {
 			return
 		}
 		delete(m.errs, e.Key)
-		m.applied[e.Key] = fallback
+		m.applied[e.Key], m.fallback[e.Key] = fallback, true
 		return
 	}
 	delete(m.errs, e.Key)
-	m.applied[e.Key] = text
+	m.applied[e.Key], m.fallback[e.Key] = text, false
 }
 
 // Tick reloads the entries whose interval slot has moved on at time now.
@@ -178,7 +181,7 @@ func (m *Manager) Tick(now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range m.entries {
-		if e.Params.Pick == addrpool.PickInterval {
+		if e.Params.Pick == addrpool.PickInterval || m.fallback[e.Key] {
 			m.apply(e, now)
 		}
 	}

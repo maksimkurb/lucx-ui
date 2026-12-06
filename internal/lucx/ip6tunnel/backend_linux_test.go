@@ -14,7 +14,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/vishvananda/netlink"
 )
@@ -160,5 +162,28 @@ func TestBackendNetnsChild(t *testing.T) {
 	}
 	if !manualLeft {
 		t.Fatal("an address added by hand was removed")
+	}
+}
+
+func TestSaveLoWritesOnlyOnChange(t *testing.T) {
+	b := &linuxBackend{lo: map[netip.Addr]bool{netip.MustParseAddr("2001:db8::1"): true}, statePath: filepath.Join(t.TempDir(), "lo.json")}
+	b.saveLo()
+	first, err := os.Stat(b.statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(b.statePath, first.ModTime().Add(-time.Hour), first.ModTime().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	b.saveLo()
+	again, _ := os.Stat(b.statePath)
+	if !again.ModTime().Before(first.ModTime()) {
+		t.Fatal("an unchanged set must not rewrite the state file")
+	}
+	b.lo[netip.MustParseAddr("2001:db8::2")] = true
+	b.saveLo()
+	raw, _ := os.ReadFile(b.statePath)
+	if !strings.Contains(string(raw), "2001:db8::2") {
+		t.Fatalf("a changed set must be written: %s", raw)
 	}
 }

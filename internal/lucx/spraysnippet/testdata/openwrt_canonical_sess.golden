@@ -143,11 +143,12 @@ uci commit firewall
 /etc/init.d/cron restart
 ### /etc/lucx/refresh.sh
 #!/bin/sh
-tmp=/tmp/lucx-spray.new
+tmp=/etc/lucx/.spray.nft.new
 wget -qO "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
+spray.fallback.nft is for an nft that cannot hash the session: it holds one fixed path until you load it again. Use pick interval to rotate on a router.
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.
 Session pick hashes the WireGuard receiver index; spray.fallback.nft (interval pick) is provided in case your nft cannot load it.

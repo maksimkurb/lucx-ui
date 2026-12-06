@@ -91,7 +91,7 @@ table inet lucx_spray {
 }
 ### /etc/lucx/refresh.sh
 #!/bin/sh
-tmp=/tmp/lucx-spray.new
+tmp=/etc/lucx/.spray.nft.new
 curl -fsSo "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft

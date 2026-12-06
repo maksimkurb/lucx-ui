@@ -149,14 +149,20 @@ func TestManagerReportsInvalidTablesPerInbound(t *testing.T) {
 	}
 }
 
-func TestCountersSumRulesPerLane(t *testing.T) {
+func TestCountersCountInboundRulesOnce(t *testing.T) {
 	f := &fakeNft{tables: map[string]string{}, json: `{"nftables":[{"metainfo":{}},
-	{"rule":{"comment":"lucx mirror lucx-ui:address-pool","expr":[{"match":{}},{"counter":{"packets":3,"bytes":300}}]}},
-	{"rule":{"comment":"lucx mirror lucx-ui:address-pool","expr":[{"counter":{"packets":2,"bytes":100}}]}},
-	{"rule":{"comment":"lucx flowlabel lucx-ui:address-pool","expr":[{"counter":{"packets":9,"bytes":9}}]}},
-	{"rule":{"comment":"foreign","expr":[{"counter":{"packets":7,"bytes":7}}]}}]}`}
-	got := newManager(f.run).Counters(4)
-	if got["mirror"] != (Counter{Packets: 5, Bytes: 400}) || got["foreign"].Packets != 0 {
-		t.Fatalf("counters: %+v", got)
+	{"rule":{"chain":"prerouting_raw","comment":"lucx mirror lucx-ui:address-pool","expr":[{"match":{}},{"counter":{"packets":3,"bytes":300}}]}},
+	{"rule":{"chain":"prerouting_raw","comment":"lucx mirror lucx-ui:address-pool","expr":[{"counter":{"packets":2,"bytes":100}}]}},
+	{"rule":{"chain":"output_raw","comment":"lucx mirror lucx-ui:address-pool","expr":[{"counter":{"packets":50,"bytes":5000}}]}},
+	{"rule":{"chain":"prerouting_raw","comment":"lucx hop lucx-ui:address-pool","expr":[{"counter":{"packets":40,"bytes":4000}}]}},
+	{"rule":{"chain":"prerouting_nat","comment":"lucx hop","expr":[{"counter":{"packets":4,"bytes":400}}]}},
+	{"rule":{"chain":"prerouting_raw","comment":"lucx flowlabel lucx-ui:address-pool","expr":[{"counter":{"packets":9,"bytes":9}}]}},
+	{"rule":{"chain":"x","comment":"foreign","expr":[{"counter":{"packets":7,"bytes":7}}]}}]}`}
+	got, loaded := newManager(f.run).Counters(4)
+	if !loaded || got["mirror"] != (Counter{Packets: 5, Bytes: 400}) || got["hop"].Packets != 40 || got["foreign"].Packets != 0 {
+		t.Fatalf("counters: %+v loaded %v", got, loaded)
+	}
+	if _, loaded := newManager((&fakeNft{tables: map[string]string{}, json: ""}).run).Counters(4); loaded {
+		t.Fatal("an answer that is not nft JSON is not a loaded table")
 	}
 }
