@@ -61,6 +61,9 @@ type Bundle struct {
 	Fallback string   `json:"fallback"`
 	Files    []File   `json:"files"`
 	Notes    []string `json:"notes"`
+	// Install and InstallWget are the one-line commands that fetch and run the installer (spray.sh).
+	Install     string `json:"install"`
+	InstallWget string `json:"installWget"`
 }
 
 // off is where the one-element tables of an interval pick start in the derived lists.

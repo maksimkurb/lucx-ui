@@ -159,3 +159,32 @@ func TestSprayRulesTakeTheClientListenPortFromTheSubscription(t *testing.T) {
 		t.Fatalf("an explicit port overrides: %v", err)
 	}
 }
+
+func TestSprayRulesOfferTheOneLineInstaller(t *testing.T) {
+	id := sprayRulesFixture(t)
+	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "spray")
+	database.GetDB().Model(&model.ClientRecord{}).Where("email = ?", "a@x").Update("awg_listen_port", 51777)
+	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "openwrt", V6: true, Pick: "packet", Host: "p.example.com"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"curl -fsSL '", "/sub1/spray.sh?", "lane=" + strconv.Itoa(id), "| sh"} {
+		if !strings.Contains(b.Install, want) {
+			t.Fatalf("install command misses %q: %s", want, b.Install)
+		}
+	}
+	if !strings.HasPrefix(b.InstallWget, "wget -qO- '") || !strings.HasSuffix(b.InstallWget, "| sh") {
+		t.Fatalf("wget variant: %s", b.InstallWget)
+	}
+	if strings.Contains(b.Install, "listen=") {
+		t.Fatalf("the command must follow the panel port: %s", b.Install)
+	}
+	sh, err := (&SprayRulesService{}).BuildInstaller(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Pick: "packet", Host: "p.example.com"}, 0)
+	if err != nil || !strings.Contains(sh, "PORT='51777'") || !strings.Contains(sh, "spray.nft?") {
+		t.Fatalf("installer: %v\n%s", err, sh)
+	}
+	b, err = (&SprayRulesService{}).Build(SprayRulesRequest{LaneId: id, Format: "nft", V6: true, Pick: "packet", ClientListen: 51000}, 0)
+	if err != nil || b.Install != "" {
+		t.Fatalf("a request without a subscription has no one-liner: %v %q", err, b.Install)
+	}
+}

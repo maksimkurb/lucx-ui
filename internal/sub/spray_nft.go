@@ -50,3 +50,19 @@ func (a *SUBController) sprayJSON(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, doc)
 }
+
+// sprayScript serves the one-file installer of the rules of a subscription: ?lane=, ?v6=0, ?pick=, ?interval=, ?wan=, ?listen=, ?s4=.
+func (a *SUBController) sprayScript(c *gin.Context) {
+	q := func(k string) int { v, _ := strconv.Atoi(c.Query(k)); return v }
+	req := service.SprayRulesRequest{
+		Format: "nft", SubId: c.Param("subid"), LaneId: q("lane"), V6: c.Query("v6") != "0", Pick: c.Query("pick"), IntervalSec: q("interval"),
+		WanDev: c.Query("wan"), ClientListen: q("listen"), S4: q("s4"), Host: c.Request.Host,
+	}
+	body, err := (&service.SprayRulesService{}).BuildInstaller(req, time.Now().Unix())
+	if err != nil {
+		c.String(http.StatusNotFound, "not found")
+		return
+	}
+	c.Header("Content-Type", "text/x-shellscript; charset=utf-8")
+	c.String(http.StatusOK, body)
+}

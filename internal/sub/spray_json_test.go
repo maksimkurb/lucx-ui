@@ -3,6 +3,7 @@ package sub
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -47,6 +48,23 @@ func TestSubscriptionServesSprayJSON(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sub/nope/spray.json", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown subscription = %d", rec.Code)
+	}
+}
+
+func TestSubscriptionServesTheInstaller(t *testing.T) {
+	router, id := sprayRouter(t)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sub/"+id+"/spray.sh?pick=packet", nil))
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "#!/bin/sh\n") || !strings.Contains(rec.Header().Get("Content-Type"), "text/x-shellscript") {
+		t.Fatalf("status %d type %q:\n%s", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	if !regexp.MustCompile(`PORT='[45]\d{4}'`).MatchString(rec.Body.String()) {
+		t.Fatalf("the installer lacks the client listen port:\n%s", rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sub/nope/spray.sh", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown subscription = %d", rec.Code)
 	}
