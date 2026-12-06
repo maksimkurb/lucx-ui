@@ -91,3 +91,48 @@ func TestSprayRulesBuildsTheFetchURLFromTheSubscription(t *testing.T) {
 		t.Fatal("an unknown subscription must be refused")
 	}
 }
+
+func sessionPickJhashOffset(nft string) string {
+	i := strings.Index(nft, "jhash @th,")
+	if i < 0 {
+		return ""
+	}
+	rest := nft[i+len("jhash @th,"):]
+	j := strings.Index(rest, ",")
+	return rest[:j]
+}
+
+func TestSprayRulesTakeS4FromTheInbound(t *testing.T) {
+	id := sprayRulesFixture(t)
+	if err := database.GetDB().Model(&model.Inbound{}).Where("id = 1").Update("settings", `{"s4":7}`).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := &SprayRulesService{}
+	b, err := s.Build(SprayRulesRequest{LaneId: id, Format: "nft", V6: true, Pick: "session"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sessionPickJhashOffset(b.Nft), strconv.Itoa(64+(4+7)*8); got != want {
+		t.Fatalf("offset %q, want %q (S4 of the inbound)", got, want)
+	}
+	b, err = s.Build(SprayRulesRequest{LaneId: id, Format: "nft", V6: true, Pick: "session", S4: 3}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sessionPickJhashOffset(b.Nft), strconv.Itoa(64+(4+3)*8); got != want {
+		t.Fatalf("override: offset %q, want %q", got, want)
+	}
+}
+
+func TestSprayRulesFetchURLOmitsAutoS4(t *testing.T) {
+	sprayRulesFixture(t)
+	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Pick: "packet", Host: "p.example.com"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range b.Files {
+		if strings.HasSuffix(f.Path, "refresh.sh") && strings.Contains(f.Content, "s4=") {
+			t.Fatalf("the refresh URL must follow the inbound S4, got\n%s", f.Content)
+		}
+	}
+}

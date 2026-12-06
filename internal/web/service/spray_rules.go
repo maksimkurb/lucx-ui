@@ -7,6 +7,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -21,15 +22,17 @@ import (
 
 // SprayRulesRequest asks for the client rules of one inbound lane.
 type SprayRulesRequest struct {
-	LaneId       int    `json:"laneId" form:"laneId" validate:"required" example:"1"`
-	Format       string `json:"format" form:"format" validate:"oneof=openwrt nft iptables" example:"openwrt"`
-	V6           bool   `json:"v6" form:"v6" example:"true"`
-	Pick         string `json:"pick" form:"pick" example:"packet"`
-	IntervalSec  int    `json:"intervalSec" form:"intervalSec" example:"30"`
+	LaneId      int    `json:"laneId" form:"laneId" validate:"required" example:"1"`
+	Format      string `json:"format" form:"format" validate:"oneof=openwrt nft iptables" example:"openwrt"`
+	V6          bool   `json:"v6" form:"v6" example:"true"`
+	Pick        string `json:"pick" form:"pick" example:"packet"`
+	IntervalSec int    `json:"intervalSec" form:"intervalSec" example:"30"`
+	// WanDev is optional: it only adds iifname to the reply rule (several WANs, policy routing).
 	WanDev       string `json:"wanDev" form:"wanDev" example:"wan"`
 	ClientListen int    `json:"clientListen" form:"clientListen" example:"51821"`
-	S4           int    `json:"s4" form:"s4" example:"0"`
-	FetchURL     string `json:"fetchUrl" form:"fetchUrl" example:""`
+	// S4 overrides the S4 of the AWG inbound; 0 takes it from the inbound.
+	S4       int    `json:"s4" form:"s4" example:"0"`
+	FetchURL string `json:"fetchUrl" form:"fetchUrl" example:""`
 	// SubId makes the server build the fetch URL of the subscription from the other fields.
 	SubId string `json:"subId" form:"subId" example:""`
 	// Host is the host the panel was reached on; it is only a fallback for the subscription base URL.
@@ -68,6 +71,9 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 	if req.SubId != "" && req.FetchURL == "" {
 		req.FetchURL = s.fetchURL(req)
 	}
+	if req.S4 <= 0 {
+		req.S4 = inboundS4(&ib)
+	}
 	return spraysnippet.Render(spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
 		Spec: spec, Cfg: laneConfig(&l), Plan: lanePlan(&l, spec),
@@ -75,6 +81,17 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 		ServerPort: ib.Port, ClientListen: req.ClientListen, WanDev: req.WanDev,
 		IntervalSec: req.IntervalSec, S4: req.S4, FetchURL: req.FetchURL,
 	})
+}
+
+// inboundS4 is the S4 pad of an AWG inbound: the client and the server must use the same one.
+func inboundS4(ib *model.Inbound) int {
+	var st struct {
+		S4 int `json:"s4"`
+	}
+	if ib.Protocol != model.AWG || json.Unmarshal([]byte(ib.Settings), &st) != nil || st.S4 < 0 {
+		return 0
+	}
+	return st.S4
 }
 
 func defaultPick(l addrpool.Lane) addrpool.Mode {
