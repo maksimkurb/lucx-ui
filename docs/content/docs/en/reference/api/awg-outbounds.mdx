@@ -27,8 +27,11 @@ _openapi:
         checkedAt, the last error, the lane, its current epoch, the listen port
         taken from the server and, when the typed endpoint is not the pool main
         address, endpointReplacedBy: the main address the tunnel dials instead.
-        LucX-UI only.'
-      url: '#list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-lucx-ui-only'
+        A row created by an outbound subscription (an AWG entry with a spray
+        lane) carries subscriptionId and subscriptionRemark (the name of that
+        subscription); its tunnel, tag and lane URL are rewritten on every
+        refresh. LucX-UI only.'
+      url: '#list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-a-row-created-by-an-outbound-subscription-an-awg-entry-with-a-spray-lane-carries-subscriptionid-and-subscriptionremark-the-name-of-that-subscription-its-tunnel-tag-and-lane-url-are-rewritten-on-every-refresh-lucx-ui-only'
     - depth: 2
       title: 'Create an AWG outbound row. Tag is optional — when omitted the server
         assigns "awgo-{id}" after the row is inserted; when supplied it must not
@@ -39,18 +42,24 @@ _openapi:
         reconcile job, not by this call. Returns the created row. LucX-UI only.'
       url: '#create-an-awg-outbound-row-tag-is-optional--when-omitted-the-server-assigns-awgo-id-after-the-row-is-inserted-when-supplied-it-must-not-collide-with-an-existing-outbound-tag-or-an-outbound-tag-already-present-in-the-xray-template-settings-is-optional-too-an-empty-value-is-replaced-with-a-generated-default-fresh-keypair-mtu-1320-allowedips-00000-0-the-kernel-interface-itself-is-brought-up-by-the-reconcile-job-not-by-this-call-returns-the-created-row-lucx-ui-only'
     - depth: 2
-      title: Overwrite an AWG outbound row. The path id wins over any id in the body.
+      title: 'Overwrite an AWG outbound row. The path id wins over any id in the body.
         Tag uniqueness is re-checked, excluding this row. Settings changes
         (endpoint, keys, MTU, obfuscation) take effect on the kernel interface
-        at the next reconcile tick. LucX-UI only.
-      url: '#overwrite-an-awg-outbound-row-the-path-id-wins-over-any-id-in-the-body-tag-uniqueness-is-re-checked-excluding-this-row-settings-changes-endpoint-keys-mtu-obfuscation-take-effect-on-the-kernel-interface-at-the-next-reconcile-tick-lucx-ui-only'
+        at the next reconcile tick. A row with a non-zero subscriptionId belongs
+        to an outbound subscription: tag, remark, settings, sprayLaneUrl and
+        sprayProfileId in the body are ignored (the subscription rewrites them
+        on refresh); enable, sprayPick and sprayIntervalSec still apply. LucX-UI
+        only.'
+      url: '#overwrite-an-awg-outbound-row-the-path-id-wins-over-any-id-in-the-body-tag-uniqueness-is-re-checked-excluding-this-row-settings-changes-endpoint-keys-mtu-obfuscation-take-effect-on-the-kernel-interface-at-the-next-reconcile-tick-a-row-with-a-non-zero-subscriptionid-belongs-to-an-outbound-subscription-tag-remark-settings-spraylaneurl-and-sprayprofileid-in-the-body-are-ignored-the-subscription-rewrites-them-on-refresh-enable-spraypick-and-sprayintervalsec-still-apply-lucx-ui-only'
     - depth: 2
-      title: Delete an AWG outbound row and tear down its awgo-{id} kernel interface
+      title: 'Delete an AWG outbound row and tear down its awgo-{id} kernel interface
         immediately, without waiting for the next reconcile tick, so a removed
         outbound stops carrying traffic right away. The matching freedom
         outbound is dropped from the Xray config by the forced restart.
-        Destructive and cannot be undone. LucX-UI only.
-      url: '#delete-an-awg-outbound-row-and-tear-down-its-awgo-id-kernel-interface-immediately-without-waiting-for-the-next-reconcile-tick-so-a-removed-outbound-stops-carrying-traffic-right-away-the-matching-freedom-outbound-is-dropped-from-the-xray-config-by-the-forced-restart-destructive-and-cannot-be-undone-lucx-ui-only'
+        Destructive and cannot be undone. A row that belongs to an outbound
+        subscription is refused: remove its entry from the subscription, or the
+        subscription itself, which deletes the tunnel. LucX-UI only.'
+      url: '#delete-an-awg-outbound-row-and-tear-down-its-awgo-id-kernel-interface-immediately-without-waiting-for-the-next-reconcile-tick-so-a-removed-outbound-stops-carrying-traffic-right-away-the-matching-freedom-outbound-is-dropped-from-the-xray-config-by-the-forced-restart-destructive-and-cannot-be-undone-a-row-that-belongs-to-an-outbound-subscription-is-refused-remove-its-entry-from-the-subscription-or-the-subscription-itself-which-deletes-the-tunnel-lucx-ui-only'
     - depth: 2
       title: 'Toggle only the enable flag without serialising the whole settings JSON
         — the counterpart of the inbound enable switch. The reconcile job is
@@ -94,8 +103,11 @@ _openapi:
           fetchedAt, checkedAt, the last error, the lane, its current epoch, the
           listen port taken from the server and, when the typed endpoint is not
           the pool main address, endpointReplacedBy: the main address the tunnel
-          dials instead. LucX-UI only.'
-        id: list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-lucx-ui-only
+          dials instead. A row created by an outbound subscription (an AWG entry
+          with a spray lane) carries subscriptionId and subscriptionRemark (the
+          name of that subscription); its tunnel, tag and lane URL are rewritten
+          on every refresh. LucX-UI only.'
+        id: list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-a-row-created-by-an-outbound-subscription-an-awg-entry-with-a-spray-lane-carries-subscriptionid-and-subscriptionremark-the-name-of-that-subscription-its-tunnel-tag-and-lane-url-are-rewritten-on-every-refresh-lucx-ui-only
       - content: 'Create an AWG outbound row. Tag is optional — when omitted the server
           assigns "awgo-{id}" after the row is inserted; when supplied it must
           not collide with an existing outbound tag or an outbound tag already
@@ -105,17 +117,24 @@ _openapi:
           by the reconcile job, not by this call. Returns the created row.
           LucX-UI only.'
         id: create-an-awg-outbound-row-tag-is-optional--when-omitted-the-server-assigns-awgo-id-after-the-row-is-inserted-when-supplied-it-must-not-collide-with-an-existing-outbound-tag-or-an-outbound-tag-already-present-in-the-xray-template-settings-is-optional-too-an-empty-value-is-replaced-with-a-generated-default-fresh-keypair-mtu-1320-allowedips-00000-0-the-kernel-interface-itself-is-brought-up-by-the-reconcile-job-not-by-this-call-returns-the-created-row-lucx-ui-only
-      - content: Overwrite an AWG outbound row. The path id wins over any id in the
+      - content: 'Overwrite an AWG outbound row. The path id wins over any id in the
           body. Tag uniqueness is re-checked, excluding this row. Settings
           changes (endpoint, keys, MTU, obfuscation) take effect on the kernel
-          interface at the next reconcile tick. LucX-UI only.
-        id: overwrite-an-awg-outbound-row-the-path-id-wins-over-any-id-in-the-body-tag-uniqueness-is-re-checked-excluding-this-row-settings-changes-endpoint-keys-mtu-obfuscation-take-effect-on-the-kernel-interface-at-the-next-reconcile-tick-lucx-ui-only
-      - content: Delete an AWG outbound row and tear down its awgo-{id} kernel interface
-          immediately, without waiting for the next reconcile tick, so a removed
-          outbound stops carrying traffic right away. The matching freedom
-          outbound is dropped from the Xray config by the forced restart.
-          Destructive and cannot be undone. LucX-UI only.
-        id: delete-an-awg-outbound-row-and-tear-down-its-awgo-id-kernel-interface-immediately-without-waiting-for-the-next-reconcile-tick-so-a-removed-outbound-stops-carrying-traffic-right-away-the-matching-freedom-outbound-is-dropped-from-the-xray-config-by-the-forced-restart-destructive-and-cannot-be-undone-lucx-ui-only
+          interface at the next reconcile tick. A row with a non-zero
+          subscriptionId belongs to an outbound subscription: tag, remark,
+          settings, sprayLaneUrl and sprayProfileId in the body are ignored (the
+          subscription rewrites them on refresh); enable, sprayPick and
+          sprayIntervalSec still apply. LucX-UI only.'
+        id: overwrite-an-awg-outbound-row-the-path-id-wins-over-any-id-in-the-body-tag-uniqueness-is-re-checked-excluding-this-row-settings-changes-endpoint-keys-mtu-obfuscation-take-effect-on-the-kernel-interface-at-the-next-reconcile-tick-a-row-with-a-non-zero-subscriptionid-belongs-to-an-outbound-subscription-tag-remark-settings-spraylaneurl-and-sprayprofileid-in-the-body-are-ignored-the-subscription-rewrites-them-on-refresh-enable-spraypick-and-sprayintervalsec-still-apply-lucx-ui-only
+      - content: 'Delete an AWG outbound row and tear down its awgo-{id} kernel
+          interface immediately, without waiting for the next reconcile tick, so
+          a removed outbound stops carrying traffic right away. The matching
+          freedom outbound is dropped from the Xray config by the forced
+          restart. Destructive and cannot be undone. A row that belongs to an
+          outbound subscription is refused: remove its entry from the
+          subscription, or the subscription itself, which deletes the tunnel.
+          LucX-UI only.'
+        id: delete-an-awg-outbound-row-and-tear-down-its-awgo-id-kernel-interface-immediately-without-waiting-for-the-next-reconcile-tick-so-a-removed-outbound-stops-carrying-traffic-right-away-the-matching-freedom-outbound-is-dropped-from-the-xray-config-by-the-forced-restart-destructive-and-cannot-be-undone-a-row-that-belongs-to-an-outbound-subscription-is-refused-remove-its-entry-from-the-subscription-or-the-subscription-itself-which-deletes-the-tunnel-lucx-ui-only
       - content: 'Toggle only the enable flag without serialising the whole settings
           JSON — the counterpart of the inbound enable switch. The reconcile job
           is what actually brings the kernel interface up or down in response. A

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -58,7 +58,11 @@ import type {
 import './OutboundsTab.css';
 
 import type { OutboundRow } from './outbounds-tab-types';
-import { describeSubStatus, originalOutboundIndex } from './outbounds-tab-helpers';
+import {
+  OPEN_SUB_MANAGER_EVENT,
+  describeSubStatus,
+  originalOutboundIndex,
+} from './outbounds-tab-helpers';
 import { useOutboundColumns } from './useOutboundColumns';
 import OutboundCardList from './OutboundCardList';
 import SubscriptionOutbounds from './SubscriptionOutbounds';
@@ -219,6 +223,13 @@ export default function OutboundsTab({
     setSubDrawerOpen(true);
     loadSubs();
   }
+  const openSubManagerRef = useRef(openSubManager);
+  openSubManagerRef.current = openSubManager;
+  useEffect(() => {
+    const open = () => openSubManagerRef.current();
+    window.addEventListener(OPEN_SUB_MANAGER_EVENT, open);
+    return () => window.removeEventListener(OPEN_SUB_MANAGER_EVENT, open);
+  }, []);
   function openEdit(idx: number) {
     const target = originalOutboundIndex(rowsRef.current, idx);
     setEditingOutbound((templateSettings?.outbounds || [])[target] as Record<string, unknown>);

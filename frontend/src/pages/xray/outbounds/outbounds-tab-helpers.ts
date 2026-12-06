@@ -129,6 +129,9 @@ export function testResult<K extends string | number>(
   return states?.[idx]?.result || null;
 }
 
+// The AWG outbound form asks the page to open the outbound subscriptions manager with this window event.
+export const OPEN_SUB_MANAGER_EVENT = 'lucx:open-outbound-subscriptions';
+
 // The server marks a note about a spray lane in the status line of a subscription; the panel shows it translated.
 const LANE_WARNING = '[spray-lane-ignored]';
 

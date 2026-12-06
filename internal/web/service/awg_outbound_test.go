@@ -545,3 +545,16 @@ func TestValidateAwgSettingsJSON_IFieldBudget(t *testing.T) {
 		t.Fatalf("a set at exactly the budget must save, got %v", err)
 	}
 }
+
+func TestParseConfReadsLowercaseKeysOfALegacyLink(t *testing.T) {
+	s, err := ParseConf("# lucx-lane: https://d.example.com/sub/abc\n[Interface]\nPrivateKey = k\naddress = 10.8.1.2/32\nmtu = 1320\njc = 4\nh1 = 100-200\nlistenport = 51821\nrandomtrailers = on\n[Peer]\nPublicKey = p\nEndpoint = 1.2.3.4:51820\nPersistentKeepalive = 25\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Address != "10.8.1.2/32" || s.MTU != 1320 || s.Jc != 4 || s.H1 != "100-200" || s.ListenPort != 51821 || !s.RandomTrailers {
+		t.Fatalf("settings %+v", s)
+	}
+	if s.SprayLaneUrl != "https://d.example.com/sub/abc/spray.json" {
+		t.Fatalf("lane %q", s.SprayLaneUrl)
+	}
+}

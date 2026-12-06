@@ -132,6 +132,31 @@ pool changes. Supported link schemes: `vmess`, `vless`, `trojan`, `ss`,
 panel or an AmneziaVPN app key). The panel refreshes enabled
 subscriptions on a timer and reloads Xray when something changes.
 
+### AWG entries with a lane
+
+An AWG entry (`amneziawg://`, INCY or `vpn://`) without a lane stays an ordinary Xray outbound. For an entry
+**with a lane** (`spray` or `mirror` on the server inbound) the replies go to the client port range, while an Xray
+outbound has a random local port and no client rules: the handshake works, the traffic does not. So the panel turns
+such an entry into an AWG outbound (**Xray** → **AWG outbounds**), as if you had imported the config by hand:
+
+- **How the lane is found.** In order: the `# lucx-lane: <URL>` line of the `.conf` (INCY, `vpn://`); the `lane=`
+  (or `lucx-lane=`) parameter of an `amneziawg://` link; for an entry without a lane, the subscription's `spray.json`
+  (subscription URL + `/spray.json`), if it lists a lane with this entry's port and address. The server puts the
+  lane into its links and configs itself; `spray.json` is only for older servers.
+- **The tag is the same** the Xray outbound would have had (prefix + name), so routing rules and balancers keep
+  pointing at it.
+- **A refresh** of the subscription updates the tunnel (keys, endpoint, obfuscation, listen port, lane URL). The
+  path pick, the interval and the **Enable** switch of the outbound stay yours. Removing the entry or the whole
+  subscription deletes the created AWG outbound. Disabling the subscription disables it too.
+- **Read-only.** In the **AWG outbounds** list such an outbound reads "Subscription: …". In its form every field
+  except **Enable**, **Path pick** and the interval is locked and it cannot be deleted by hand; the
+  **Open outbound subscriptions** button leads to the subscriptions.
+- **No AmneziaWG kernel module:** the entry stays a userspace Xray outbound, and the subscription status (the warning
+  icon in the status column of **Outbound Subscriptions**) says spray does not work this way.
+- **Listen port taken** (by an inbound, a lane range or another outbound on this panel): the tunnel is not created,
+  and the subscription status has an error naming the entry and the port. The port is never changed silently: change it
+  on the client in the server panel.
+
 ## Routing rules
 
 **Routing rules** decide which outbound (or balancer) each connection uses. Each

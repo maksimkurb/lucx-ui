@@ -24,8 +24,12 @@ type AwgOutbound struct {
 	// SprayPick and SprayIntervalSec choose the path pick of a lane taken from SprayLaneUrl ("" = the lane default).
 	SprayPick        string `json:"sprayPick" form:"sprayPick" gorm:"column:spray_pick;default:''"`
 	SprayIntervalSec int    `json:"sprayIntervalSec" form:"sprayIntervalSec" gorm:"column:spray_interval_sec;default:0"`
-	CreatedAt        int64  `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt        int64  `json:"updated_at" gorm:"autoUpdateTime"`
+	// SubscriptionId is the outbound subscription that owns this tunnel and rewrites it on refresh (0 = made by hand).
+	SubscriptionId int `json:"subscriptionId" gorm:"column:subscription_id;default:0;index"`
+	// SubscriptionKey is the identity of the entry inside that subscription; never sent out, it embeds the client key.
+	SubscriptionKey string `json:"-" gorm:"column:subscription_key;default:''"`
+	CreatedAt       int64  `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt       int64  `json:"updated_at" gorm:"autoUpdateTime"`
 }
 
 // AwgOutboundLane keeps the last good spray.json of an outbound and the state of its fetches,

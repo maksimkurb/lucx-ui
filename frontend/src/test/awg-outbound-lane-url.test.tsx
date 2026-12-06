@@ -35,6 +35,7 @@ function row(over: Partial<AwgOutbound> = {}): AwgOutbound {
     sprayLaneUrl: '',
     sprayPick: '',
     sprayIntervalSec: 0,
+    subscriptionId: 0,
     created_at: 0,
     updated_at: 0,
     ...over,

@@ -9770,7 +9770,7 @@
         "tags": [
           "AWG Outbounds"
         ],
-        "summary": "List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: \"up; handshake <duration> ago; rx=N tx=N\" when the interface is up, \"down (fallback to default route active — WARNING)\" when it is enabled but has no handshake (traffic is bypassing the VPN), or \"disabled\" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch, the listen port taken from the server and, when the typed endpoint is not the pool main address, endpointReplacedBy: the main address the tunnel dials instead. LucX-UI only.",
+        "summary": "List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: \"up; handshake <duration> ago; rx=N tx=N\" when the interface is up, \"down (fallback to default route active — WARNING)\" when it is enabled but has no handshake (traffic is bypassing the VPN), or \"disabled\" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch, the listen port taken from the server and, when the typed endpoint is not the pool main address, endpointReplacedBy: the main address the tunnel dials instead. A row created by an outbound subscription (an AWG entry with a spray lane) carries subscriptionId and subscriptionRemark (the name of that subscription); its tunnel, tag and lane URL are rewritten on every refresh. LucX-UI only.",
         "operationId": "get_panel_api_awg_outbounds_list",
         "responses": {
           "200": {
@@ -9913,7 +9913,7 @@
         "tags": [
           "AWG Outbounds"
         ],
-        "summary": "Overwrite an AWG outbound row. The path id wins over any id in the body. Tag uniqueness is re-checked, excluding this row. Settings changes (endpoint, keys, MTU, obfuscation) take effect on the kernel interface at the next reconcile tick. LucX-UI only.",
+        "summary": "Overwrite an AWG outbound row. The path id wins over any id in the body. Tag uniqueness is re-checked, excluding this row. Settings changes (endpoint, keys, MTU, obfuscation) take effect on the kernel interface at the next reconcile tick. A row with a non-zero subscriptionId belongs to an outbound subscription: tag, remark, settings, sprayLaneUrl and sprayProfileId in the body are ignored (the subscription rewrites them on refresh); enable, sprayPick and sprayIntervalSec still apply. LucX-UI only.",
         "operationId": "post_panel_api_awg_outbounds_update_id",
         "parameters": [
           {
@@ -10007,7 +10007,7 @@
         "tags": [
           "AWG Outbounds"
         ],
-        "summary": "Delete an AWG outbound row and tear down its awgo-{id} kernel interface immediately, without waiting for the next reconcile tick, so a removed outbound stops carrying traffic right away. The matching freedom outbound is dropped from the Xray config by the forced restart. Destructive and cannot be undone. LucX-UI only.",
+        "summary": "Delete an AWG outbound row and tear down its awgo-{id} kernel interface immediately, without waiting for the next reconcile tick, so a removed outbound stops carrying traffic right away. The matching freedom outbound is dropped from the Xray config by the forced restart. Destructive and cannot be undone. A row that belongs to an outbound subscription is refused: remove its entry from the subscription, or the subscription itself, which deletes the tunnel. LucX-UI only.",
         "operationId": "post_panel_api_awg_outbounds_del_id",
         "parameters": [
           {

@@ -110,3 +110,35 @@ func TestSubscriptionTagSkipsTheLaneComment(t *testing.T) {
 		t.Fatalf("tag %v", res.Outbounds)
 	}
 }
+
+func TestSubscriptionBodyKeepsTheConfAndLaneOfEveryForm(t *testing.T) {
+	laneURL := "https://d.example.com/sub/abc/spray.json?inbound=3"
+	cases := map[string]string{
+		"legacy lane":      legacyAwgLink("&lane=" + url.QueryEscape(laneURL) + "&listenport=51821"),
+		"legacy lucx-lane": legacyAwgLink("&lucx-lane=" + url.QueryEscape(laneURL) + "&listenport=51821"),
+		"incy":             incyAwgLink(subConf + "\nListenPort = 51821"),
+		"vpn":              "vpn://" + base64.RawURLEncoding.EncodeToString([]byte(subConf+"\nListenPort = 51821")),
+	}
+	for name, line := range cases {
+		t.Run(name, func(t *testing.T) {
+			res := ParseSubscription([]byte(line))
+			if len(res.Outbounds) != 1 {
+				t.Fatalf("outbounds %d, skipped %v", len(res.Outbounds), res.Skipped)
+			}
+			id := res.Identities[0]
+			if res.Lanes[id] != laneURL {
+				t.Fatalf("lane %q", res.Lanes[id])
+			}
+			conf := strings.ToLower(res.Confs[id])
+			for _, want := range []string{"privatekey = cpriv+/=", "endpoint = [2001:db8::10]:51820", "listenport = 51821"} {
+				if !strings.Contains(conf, want) {
+					t.Fatalf("conf lacks %q:\n%s", want, conf)
+				}
+			}
+		})
+	}
+	res := ParseSubscription([]byte(legacyAwgLink("")))
+	if res.Confs[res.Identities[0]] == "" || len(res.Lanes) != 0 {
+		t.Fatalf("a lane-less entry keeps its conf and has no lane: %+v", res)
+	}
+}

@@ -36,6 +36,8 @@ type ParseResult struct {
 	Identity string
 	// Lane is the spray lane URL an AWG entry carries; only an AWG outbound with a lane URL applies it.
 	Lane string
+	// Conf is the AWG .conf text of an AmneziaWG entry, kept so the panel can build a kernel tunnel from it.
+	Conf string
 }
 
 // MaxSubscriptionOutbounds caps the outbounds one document yields: each is held, validated
@@ -958,7 +960,7 @@ func amneziaWGOutboundFromConf(conf, fallbackTag string) (*ParseResult, error) {
 	ob := Outbound{"protocol": "amneziawg", "tag": tag, "settings": settings}
 	// The private key tells apart clients of one server, as in the WireGuard identity.
 	identity := fmt.Sprintf("amneziawg:%s:%s@%s", settings["secretKey"], peer["publicKey"], peer["endpoint"])
-	return &ParseResult{Outbound: ob, Identity: identity, Lane: laneURL}, nil
+	return &ParseResult{Outbound: ob, Identity: identity, Lane: laneURL, Conf: conf}, nil
 }
 
 // --- helpers ---

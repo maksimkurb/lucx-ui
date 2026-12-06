@@ -78,6 +78,8 @@ export const AwgOutboundSchema = z.object({
   sprayLaneUrl: z.string().default(''),
   sprayPick: z.string().default(''),
   sprayIntervalSec: z.number().int().default(0),
+  // Set when an outbound subscription owns the tunnel and rewrites it on every refresh.
+  subscriptionId: z.number().int().default(0),
   created_at: z.number(),
   updated_at: z.number(),
 });
@@ -97,6 +99,7 @@ export const SprayLaneStatusSchema = z.object({
 export const AwgOutboundRowSchema = AwgOutboundSchema.extend({
   status: z.string().default(''),
   sprayLane: SprayLaneStatusSchema.optional(),
+  subscriptionRemark: z.string().optional(),
 });
 
 export const AwgOutboundStatusSchema = z.object({
