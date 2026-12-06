@@ -56,7 +56,16 @@ func serializeAwgOutbounds(t *testing.T, cfg *xray.Config) string {
 
 // LUCX-HOOK: AWG injectAwgOutbounds tests, mirroring the egress suite above.
 
+// stubAwgUp reports every client interface up, so a host with the AWG module loaded does not
+// blackhole the test outbounds.
+func stubAwgUp(t *testing.T) {
+	saved := awgOutboundIsUp
+	awgOutboundIsUp = func(string) bool { return true }
+	t.Cleanup(func() { awgOutboundIsUp = saved })
+}
+
 func TestInjectAwgOutbounds_DisabledBecomesBlackhole(t *testing.T) {
+	stubAwgUp(t)
 	cfg := awgOutboundTestConfig()
 	outbounds := []*model.AwgOutbound{
 		{Id: 1, Tag: "awgo-1", Enable: false, Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"up:51820"}`},
@@ -87,6 +96,7 @@ func outboundProtocolByTag(t *testing.T, cfg *xray.Config, tag string) string {
 }
 
 func TestInjectAwgOutbounds_SendThroughStripsCIDR(t *testing.T) {
+	stubAwgUp(t)
 	cfg := awgOutboundTestConfig()
 	outbounds := []*model.AwgOutbound{
 		{Id: 1, Tag: "vpn-frankfurt", Enable: true, Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"up:51820"}`},
@@ -102,6 +112,7 @@ func TestInjectAwgOutbounds_SendThroughStripsCIDR(t *testing.T) {
 }
 
 func TestInjectAwgOutbounds_UsesTagNotIfname(t *testing.T) {
+	stubAwgUp(t)
 	cfg := awgOutboundTestConfig()
 	outbounds := []*model.AwgOutbound{
 		{Id: 5, Tag: "vpn-frankfurt", Enable: true, Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"up:51820"}`},
@@ -117,6 +128,7 @@ func TestInjectAwgOutbounds_UsesTagNotIfname(t *testing.T) {
 }
 
 func TestInjectAwgOutbounds_PreservesTemplateOutbounds(t *testing.T) {
+	stubAwgUp(t)
 	// Pre-existing template outbounds (direct/block) must survive the injection:
 	// injectAwgOutbounds appends rather than overwriting, mirroring
 	// mergeSubscriptionOutbounds' safety contract.
@@ -135,6 +147,7 @@ func TestInjectAwgOutbounds_PreservesTemplateOutbounds(t *testing.T) {
 }
 
 func TestInjectAwgOutbounds_IncompleteSettingsSkipped(t *testing.T) {
+	stubAwgUp(t)
 	// ClientInstanceFromOutbound returns ok=false when Address/PublicKey/Endpoint
 	// is missing; the injector must skip such rows without mutating OutboundConfigs.
 	cfg := awgOutboundTestConfig()
@@ -174,6 +187,7 @@ func outboundByTag(t *testing.T, cfg *xray.Config, tag string) map[string]any {
 // errors out — into fail-open, leaking the host's real address whenever
 // sockopt.interface also fails, and that failure is only logged.
 func TestInjectAwgOutbounds_SendThroughSitsOnTheOutbound(t *testing.T) {
+	stubAwgUp(t)
 	cfg := awgOutboundTestConfig()
 	injectAwgOutbounds(cfg, []*model.AwgOutbound{
 		{Id: 1, Tag: "vpn-frankfurt", Enable: true, Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"up:51820"}`},
