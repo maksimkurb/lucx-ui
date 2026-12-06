@@ -19,7 +19,7 @@ func TestSprayDocForSubCarriesEverythingTheClientNeeds(t *testing.T) {
 	database.GetDB().Model(&model.Inbound{}).Where("id = 1").Update("settings", `{"s4":9}`)
 	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "spray")
 	database.GetDB().Model(&model.ClientRecord{}).Where("email = ?", "a@x").Update("awg_listen_port", 51777)
-	doc, err := SprayDocForSub("sub1", 1000)
+	doc, err := SprayDocForSub("sub1", 0, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSprayDocForSubCarriesEverythingTheClientNeeds(t *testing.T) {
 
 func TestSprayDocForSubRefusesAnUnknownSubscription(t *testing.T) {
 	sprayRulesFixture(t)
-	if _, err := SprayDocForSub("nope", 0); err == nil {
+	if _, err := SprayDocForSub("nope", 0, 0); err == nil {
 		t.Fatal("unknown subscription served")
 	}
 }

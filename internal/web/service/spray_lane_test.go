@@ -277,3 +277,33 @@ func TestUpdatingTheLaneURLDropsTheStoredCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestParseConfTakesTheLaneURLOfTheSubscription(t *testing.T) {
+	conf := "# Home awg\n# lucx-lane: https://d.example.com/sub/abc/spray.json?inbound=3\n[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\nListenPort = 51821\n[Peer]\nPublicKey = p\nEndpoint = 203.0.113.1:51820\n"
+	s, err := ParseConf(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.SprayLaneUrl != "https://d.example.com/sub/abc/spray.json?inbound=3" || s.ListenPort != 51821 {
+		t.Fatalf("got %+v", s)
+	}
+	s, _ = ParseConf("# lucx-lane: ftp://nope\n" + conf[strings.Index(conf, "[Interface]"):])
+	if s.SprayLaneUrl != "" {
+		t.Fatalf("an unusable URL must be dropped, got %q", s.SprayLaneUrl)
+	}
+}
+
+func TestSprayLaneURLOfAnInbound(t *testing.T) {
+	sprayRulesFixture(t)
+	got := SprayLaneURL("p.example.com", "sub1", 1)
+	if !strings.HasSuffix(got, "/sub1/spray.json?inbound=1") || !strings.HasPrefix(got, "http") {
+		t.Fatalf("got %q", got)
+	}
+	if SprayLaneURL("p.example.com", "sub1", 99) != "" {
+		t.Fatal("an inbound with no lane has no lane URL")
+	}
+	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "hop")
+	if SprayLaneURL("p.example.com", "sub1", 1) != "" {
+		t.Fatal("a hop lane needs no outbound lane")
+	}
+}

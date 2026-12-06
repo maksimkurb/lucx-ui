@@ -1,6 +1,7 @@
 package sub
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraydoc"
+	wgutil "github.com/mhsanaei/3x-ui/v3/internal/util/wireguard"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -67,5 +69,25 @@ func TestSubscriptionServesTheInstaller(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sub/nope/spray.sh", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown subscription = %d", rec.Code)
+	}
+}
+
+func TestAwgSubscriptionCarriesTheLaneURLAndListenPort(t *testing.T) {
+	_, id := sprayRouter(t)
+	spriv, _, _ := wgutil.GenerateWireguardKeypair()
+	cpriv, _, _ := wgutil.GenerateWireguardKeypair()
+	st := fmt.Sprintf(`{"privateKey":%q,"s4":5,"clients":[{"email":"route@example.com","subId":%q,"enable":true,"privateKey":%q,"allowedIPs":["10.0.0.2/32"]}]}`, spriv, id, cpriv)
+	database.GetDB().Model(&model.Inbound{}).Where("protocol = ?", model.AWG).Update("settings", st)
+	database.GetDB().Model(&model.ClientRecord{}).Where("sub_id = ?", id).Updates(map[string]any{"wg_private_key": cpriv, "wg_allowed_ips": "10.0.0.2/32"})
+	svc := NewSubAwgService(&SubService{})
+	body, _, err := svc.GetAwg(id, "awg.example.com", "conf", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "# lucx-lane: http") || !strings.Contains(body, "/spray.json?inbound=") {
+		t.Fatalf("the lane URL is missing:\n%s", body)
+	}
+	if !regexp.MustCompile(`(?m)^ListenPort = [45]\d{4}$`).MatchString(body) {
+		t.Fatalf("the listen port is missing:\n%s", body)
 	}
 }

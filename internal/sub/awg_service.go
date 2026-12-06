@@ -63,6 +63,10 @@ func (s *SubAwgService) GetAwg(subId, host, format string, inboundId int) (body,
 			if confErr != nil || strings.TrimSpace(conf) == "" {
 				continue
 			}
+			// A client panel reads this comment on import and prefills the lane URL of its outbound.
+			if u := service.SprayLaneURL(host, subId, inbound.Id); u != "" {
+				conf = "# lucx-lane: " + u + "\n" + conf
+			}
 			// Label multi-inbound confs so operators can split them.
 			if inbound.Remark != "" || inbound.Tag != "" {
 				label := inbound.Remark

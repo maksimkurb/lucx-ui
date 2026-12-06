@@ -502,6 +502,12 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 	section := ""
 	for _, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
+		if rest, ok := strings.CutPrefix(line, "# lucx-lane:"); ok {
+			if u, err := NormalizeLaneURL(rest); err == nil {
+				s.SprayLaneUrl = u
+			}
+			continue
+		}
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
 			continue
 		}
@@ -524,6 +530,8 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 				s.Address = val
 			case "MTU":
 				s.MTU, _ = strconv.Atoi(val)
+			case "ListenPort":
+				s.ListenPort, _ = strconv.Atoi(val)
 			case "DNS":
 				// Provider confs routinely list several nameservers
 				// ("DNS = 1.1.1.1, 1.0.0.1") but an AWG outbound carries a single

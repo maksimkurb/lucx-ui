@@ -43,7 +43,8 @@ func (a *SUBController) sprayNft(c *gin.Context) {
 
 // sprayJSON serves the lanes of a subscription as spray.json, which an AWG outbound of another panel reads.
 func (a *SUBController) sprayJSON(c *gin.Context) {
-	doc, err := service.SprayDocForSub(c.Param("subid"), time.Now().Unix())
+	inbound, _ := strconv.Atoi(c.Query("inbound"))
+	doc, err := service.SprayDocForSub(c.Param("subid"), inbound, time.Now().Unix())
 	if err != nil {
 		c.String(http.StatusNotFound, "not found")
 		return
