@@ -17,7 +17,7 @@ accepts traffic to it.
 
 ## Inbound lanes
 
-A lane binds a **local** inbound to a pool. To use a lane on another node,
+A lane is what is open on the server: it binds a **local** inbound (chosen from the list of this panel's inbounds) to a pool. To use a lane on another node,
 configure it on that node: the node publishes its pools and lanes, and the
 master builds subscriptions from them.
 
@@ -43,15 +43,19 @@ rules with `nft -c` before loading them. **New epoch** rotates immediately.
 
 ## Profiles
 
-A profile is the client policy, attached to a host (class A) or an AWG
-outbound.
+A profile is what the client gets: the lane type, how it picks a path and how many
+addresses it gets per host. It is the client policy, not a binding to one inbound:
+one profile serves the hosts of every inbound, because a host finds its lane from
+its own inbound. Adding the first `hop` lane creates a profile named `hop`
+(`hop-default` if the name is taken) with pick `interval`, `20-40` seconds and 8
+addresses per host, so a host can use it right away.
 
 | Field | Meaning |
 | --- | --- |
 | Lane, path choice | The pair is validated: `packet` is refused for `hop`, `mirror` goes with the mirror lane. On nftables and OpenWrt, `hop` rules use `session` only: conntrack keeps the first path of a connection while it lives, so rotating would not move it. |
 | Interval | Seconds, at least 5. `hop` accepts a range such as `20-40`. |
 | Addresses per host | How many addresses of the main family a host entry expands to (the other family gets up to two as a fallback). |
-| Pool, inbound, node | Which lane the profile points at. Set **node** when the lane lives on another node. |
+| Lane for an AWG outbound | Optional. Needed only when an AWG outbound uses the profile: pick the server lane it connects to, local or on a node (the list comes from the lanes of this panel and the hello of each node). The choice fixes the lane type, so the lane field is hidden. Leave it empty for hosts. |
 
 ### On a host
 
