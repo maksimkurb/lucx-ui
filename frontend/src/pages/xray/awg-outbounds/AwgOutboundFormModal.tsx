@@ -21,13 +21,15 @@ import {
   Switch,
   message,
 } from 'antd';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 
 import { FormField } from '@/components/form/rhf';
 import { awgOutboundsApi } from '@/api/awg-outbounds';
 import { keys } from '@/api/queryKeys';
 import { poolsApi } from '@/api/pools';
+import { renderOption } from '@/pages/pools/CrudTab';
+import { usePickOptions } from '@/pages/pools/tabs';
 import type { AwgOutbound, AwgOutboundSettings } from '@/schemas/awg-outbound';
 import type { AwgVersion } from '@/lib/xray/inbound-link';
 import { Wireguard } from '@/utils';
@@ -44,6 +46,9 @@ interface AwgOutboundFormValues {
   remark: string;
   enable: boolean;
   sprayProfileId: number;
+  sprayLaneUrl: string;
+  sprayPick: string;
+  sprayIntervalSec: number;
   // Settings fields, flattened for the form (re-packed into a JSON-string
   // settings object on submit, re-flattened on edit-load).
   privateKey: string;
@@ -131,6 +136,9 @@ function buildDefaultValues(): AwgOutboundFormValues {
     remark: '',
     enable: true,
     sprayProfileId: 0,
+    sprayLaneUrl: '',
+    sprayPick: '',
+    sprayIntervalSec: 0,
     ...DEFAULT_SETTINGS,
   };
 }
@@ -153,6 +161,9 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     remark: initial.remark ?? '',
     enable: initial.enable ?? true,
     sprayProfileId: initial.sprayProfileId ?? 0,
+    sprayLaneUrl: initial.sprayLaneUrl ?? '',
+    sprayPick: initial.sprayPick ?? '',
+    sprayIntervalSec: initial.sprayIntervalSec ?? 0,
     privateKey: parsed.privateKey ?? DEFAULT_SETTINGS.privateKey,
     address: parsed.address ?? DEFAULT_SETTINGS.address,
     mtu: parsed.mtu ?? DEFAULT_SETTINGS.mtu,
@@ -255,6 +266,10 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
   const profiles = profilesMsg?.success ? (profilesMsg.obj ?? []) : [];
 
   const methods = useForm<AwgOutboundFormValues>({ defaultValues: buildDefaultValues() });
+  const pickOptions = usePickOptions();
+  const laneUrl = useWatch({ control: methods.control, name: 'sprayLaneUrl' }) ?? '';
+  const lanePick = useWatch({ control: methods.control, name: 'sprayPick' }) ?? '';
+  const byLane = laneUrl.trim() !== '';
 
   const defaultValues = useMemo(() => {
     return initial ? settingsToFormValues(initial) : buildDefaultValues();
@@ -289,7 +304,11 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         tag: values.tag.trim(),
         remark: values.remark ?? '',
         enable: values.enable ?? true,
-        sprayProfileId: values.sprayProfileId ?? 0,
+        // A lane URL replaces the profile: the server refuses both together.
+        sprayProfileId: values.sprayLaneUrl.trim() ? 0 : (values.sprayProfileId ?? 0),
+        sprayLaneUrl: values.sprayLaneUrl.trim(),
+        sprayPick: values.sprayLaneUrl.trim() ? values.sprayPick : '',
+        sprayIntervalSec: values.sprayLaneUrl.trim() ? Number(values.sprayIntervalSec) || 0 : 0,
         settings: JSON.stringify(settings),
       };
       if (isEdit && initial) {
@@ -333,9 +352,12 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         return;
       }
       const current = methods.getValues();
+      const { sprayLaneUrl: parsedLane, ...parsedSettings } = parsed;
       const merged: AwgOutboundFormValues = {
         ...current,
-        ...parsed,
+        ...parsedSettings,
+        // A subscription config names its lane: the outbound needs no profile then.
+        sprayLaneUrl: parsedLane ?? current.sprayLaneUrl,
         // PersistentKeepalive may arrive as number from older JSON; form is string
         keepalive: parsed.keepalive != null ? String(parsed.keepalive) : current.keepalive,
       };
@@ -392,17 +414,65 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
             </FormField>
 
             <FormField
-              label={t('pages.hosts.fields.sprayProfile')}
-              name="sprayProfileId"
-              tooltip={t('pages.xray.awgOutbound.sprayProfileTip')}
+              label={t('pages.xray.awgOutbound.sprayLaneUrl')}
+              name="sprayLaneUrl"
+              tooltip={t('pages.xray.awgOutbound.sprayLaneUrlTip')}
             >
-              <Select
-                options={[
-                  { value: 0, label: t('none') },
-                  ...profiles.map((p) => ({ value: p.id, label: p.name })),
-                ]}
-              />
+              <Input placeholder="https://panel.example.com/sub/<subId>/spray.json" />
             </FormField>
+
+            {byLane ? (
+              <>
+                <Row gutter={16}>
+                  <Col span={12}>
+                    <FormField
+                      label={t('pages.xray.awgOutbound.sprayPick')}
+                      name="sprayPick"
+                      tooltip={t('pages.xray.awgOutbound.sprayPickTip')}
+                    >
+                      <Select
+                        allowClear
+                        placeholder={t('pages.xray.awgOutbound.sprayPickDefault')}
+                        options={pickOptions}
+                        optionLabelProp="label"
+                        optionRender={renderOption}
+                      />
+                    </FormField>
+                  </Col>
+                  <Col span={12}>
+                    {lanePick === 'interval' && (
+                      <FormField
+                        label={t('pages.pools.f.interval')}
+                        name="sprayIntervalSec"
+                        tooltip={t('pages.pools.tip.interval')}
+                      >
+                        <InputNumber min={5} placeholder="30" style={{ width: '100%' }} />
+                      </FormField>
+                    )}
+                  </Col>
+                </Row>
+                <FormField
+                  label={t('pages.xray.awgOutbound.listenPort')}
+                  name="listenPort"
+                  tooltip={t('pages.xray.awgOutbound.listenPortTip')}
+                >
+                  <InputNumber disabled style={{ width: '100%' }} />
+                </FormField>
+              </>
+            ) : (
+              <FormField
+                label={t('pages.hosts.fields.sprayProfile')}
+                name="sprayProfileId"
+                tooltip={t('pages.xray.awgOutbound.sprayProfileTip')}
+              >
+                <Select
+                  options={[
+                    { value: 0, label: t('none') },
+                    ...profiles.map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                />
+              </FormField>
+            )}
 
             <Row gutter={16}>
               <Col span={12}>

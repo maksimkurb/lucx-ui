@@ -19,6 +19,38 @@ import { SizeFormatter } from '@/utils';
 import { AwgOutboundStatusBadge, parseAwgOutboundStatus } from './AwgOutboundStatusBadge';
 import { AwgOutboundFormModal } from './AwgOutboundFormModal';
 
+// LaneStatus shows the state of a lane taken from a subscription: what was applied, or why not.
+function LaneStatus({ row }: { row: AwgOutboundRow }) {
+  const { t } = useTranslation();
+  if (!row.sprayLaneUrl || !row.sprayLane) {
+    return <Typography.Text type="secondary">—</Typography.Text>;
+  }
+  const st = row.sprayLane;
+  const when = st.fetchedAt ? new Date(st.fetchedAt * 1000).toLocaleString() : '';
+  return (
+    <Space direction="vertical" size={0}>
+      {st.lane && (
+        <Typography.Text>
+          {t(`pages.pools.lane.${st.lane}`, st.lane)}
+          {st.epoch ? ` · ${t('pages.pools.col.epochNow')} ${st.epoch}` : ''}
+          {st.listenPort ? ` · ${st.listenPort}` : ''}
+        </Typography.Text>
+      )}
+      {when && (
+        <Typography.Text type="secondary">
+          {t('pages.xray.awgOutbound.laneFetched', { time: when })}
+        </Typography.Text>
+      )}
+      {st.error && <Typography.Text type="danger">{st.error}</Typography.Text>}
+      {!st.error && !st.fetchedAt && (
+        <Typography.Text type="secondary">
+          {t('pages.xray.awgOutbound.laneWaiting')}
+        </Typography.Text>
+      )}
+    </Space>
+  );
+}
+
 export function AwgOutboundsTab() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -115,6 +147,11 @@ export function AwgOutboundsTab() {
           )}
         </Space>
       ),
+    },
+    {
+      title: t('pages.xray.awgOutbound.laneStatus'),
+      key: 'lane',
+      render: (_: unknown, row: AwgOutboundRow) => <LaneStatus row={row} />,
     },
     {
       title: t('pages.inbounds.traffic'),
