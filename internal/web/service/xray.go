@@ -1053,7 +1053,7 @@ func injectAnytlsEgress(cfg *xray.Config, inbound *model.Inbound) {
 // ponytail: one shared udp sink (first inbound wins the port, later routed
 // inbounds skip) — their marked udp lands in the winner's dokodeme and rides
 // the winner's routing rule, mirroring the shared socks-bridge limitation.
-func injectUdpTproxyEgress(cfg *xray.Config, tag string, outboundTag string) {
+func injectUdpTproxyEgress(cfg *xray.Config, tag, outboundTag string) {
 	const logPrefix = "anytls udp egress"
 	udpPort := tunnel.TproxySocksRedirectPort()
 	tag4, tag6 := tag+"-udp", tag+"-udp6"
