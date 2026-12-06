@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "Límite de HWID",
       "fieldAdTag": "Etiqueta publicitaria",
       "fieldGroup": "Grupo",
-      "changes": "Cambios"
+      "changes": "Cambios",
+      "awgListenPort": "Puerto de escucha",
+      "awgListenPortTip": "Puerto UDP que ocupa el túnel del cliente (ListenPort). En una entrada con carril Spray o Mirror se usa también en las reglas del router; no puede ser el puerto de una entrada ni estar dentro del rango de un carril. Vacío: el servidor asigna un puerto fijo entre 40000 y 60000."
     },
     "groups": {
       "name": "Nombre",
@@ -3196,7 +3198,17 @@
         "testOk": "Túnel correcto",
         "deleteConfirm": "¿Eliminar este outbound AWG?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Aplica las reglas de ruta del perfil en esta máquina para el outbound; el extremo debe ser la dirección canónica del pool."
+        "sprayProfileTip": "Aplica las reglas de ruta del perfil en esta máquina para el outbound; el extremo debe ser la dirección canónica del pool.",
+        "sprayLaneUrl": "URL del carril desde la suscripción",
+        "sprayLaneUrlTip": "Opcional. La dirección spray.json de la suscripción del panel servidor, o la propia dirección de la suscripción. El panel obtiene entonces del servidor cada 5 minutos el carril, S4 y el puerto del cliente, y aplica las reglas por sí mismo; no hace falta perfil.",
+        "sprayPick": "Selección de ruta",
+        "sprayPickTip": "Cómo eligen la ruta las reglas: por defecto por paquete en spray y canonical, por puerto de origen en mirror. «Por intervalo» cambia la ruta con un temporizador.",
+        "sprayPickDefault": "Predeterminado del carril",
+        "listenPort": "Puerto de escucha (del servidor)",
+        "listenPortTip": "Se toma del puerto de escucha del cliente en el panel servidor. Para cambiarlo, edita allí al cliente.",
+        "laneStatus": "Carril",
+        "laneFetched": "Obtenido: {{time}}",
+        "laneWaiting": "Esperando la primera obtención"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Direcciones por host",
         "format": "Cortafuegos",
         "v6": "Reglas IPv6",
-        "wan": "Interfaz de Internet",
-        "clientListen": "Puerto del cliente WireGuard",
+        "wan": "Interfaz a internet (opcional)",
+        "clientListen": "Puerto de escucha del cliente",
         "s4": "Valor S4 de AWG",
         "fetchUrl": "URL de reglas para cron (opcional)",
         "remote4": "IPv4 del servidor del proveedor",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (segundos)",
         "wgListenPort": "Puerto de escucha",
         "defaultEgress": "Usar para el IPv6 saliente de este servidor",
-        "target": "Carril para una salida AWG (opcional)"
+        "target": "Carril para una salida AWG (opcional)",
+        "overrideS4": "Anular S4"
       },
       "tip": {
         "conntrack": "Como máximo {{n}} entradas de conntrack.",
@@ -3926,11 +3939,12 @@
         "laneRules": "El carril para el que se generan las reglas. Cree antes los carriles en la pestaña Carriles de entrada. Obligatorio, salvo al generar para la suscripción de un cliente: vacío significa entonces los carriles del cliente.",
         "format": "El cortafuegos del dispositivo: OpenWrt (fw4) para routers OpenWrt, nftables o iptables para Linux normal. Ejemplo: OpenWrt.",
         "v6": "Escribe también las reglas para direcciones IPv6. Desactívelo solo si el dispositivo no tiene IPv6.",
-        "wan": "El nombre de la interfaz de red del router que da a Internet, por ejemplo wan o eth0. Vacío: cualquier interfaz, correcto salvo que el router tenga varias salidas.",
-        "clientListen": "El puerto UDP local fijo del cliente WireGuard en el router, por ejemplo 51821 (su ListenPort). Mirror y spray reescriben el puerto de origen, por eso lo necesitan. 0: no se usa.",
-        "s4": "Copie el valor S4 de la configuración AmneziaWG 2.0 del cliente; desplaza el punto donde las reglas leen el hash de sesión. 0 si no hay.",
+        "wan": "Opcional. Solo añade a la regla de respuesta una condición por interfaz de entrada. Déjalo vacío salvo que el router tenga varios WAN o use policy routing; entonces indica la interfaz por la que llega el tráfico del túnel, por ejemplo wan o eth0.",
+        "clientListen": "Puerto UDP en el que escucha el cliente AWG del router (su ListenPort). Para la suscripción de un cliente se rellena con los ajustes del cliente en el panel; escribe un valor solo para anularlo. Mirror y spray lo necesitan.",
+        "s4": "Por defecto S4 se toma de la entrada AWG del carril, así que siempre coincide con el servidor. Solo se usa si «Anular S4» está activado.",
         "fetchUrl": "Una dirección desde la que el router descarga las reglas por cron para mantenerlas al día, por ejemplo https://panel.example.com/sub/<subId>/spray.nft. Vacío: las reglas se generan una vez y las instala a mano.",
-        "target": "Solo hace falta si una salida AWG usa este perfil: elija el carril del servidor (local o de un nodo) al que se conecta. El destino fija el tipo de carril, por eso el campo Carril se oculta. Para los hosts de la suscripción déjelo vacío: el carril se toma de la entrada del host."
+        "target": "Solo hace falta si una salida AWG usa este perfil: elija el carril del servidor (local o de un nodo) al que se conecta. El destino fija el tipo de carril, por eso el campo Carril se oculta. Para los hosts de la suscripción déjelo vacío: el carril se toma de la entrada del host.",
+        "overrideS4": "Actívalo solo si debes fijar el valor a mano, por ejemplo para un servidor cuya entrada no está en este panel."
       },
       "state": {
         "up": "Activo",
@@ -3991,7 +4005,14 @@
         "inbound": "Elija una entrada de la lista",
         "pool": "Elija un pool; cree uno antes en la pestaña Pools",
         "laneRules": "Elija un carril; cree uno antes en la pestaña Carriles de entrada"
-      }
+      },
+      "advanced": "Avanzado",
+      "installTitle": "Instalar en el router",
+      "installHint": "Ejecuta un solo comando como root en el router o en un host Linux. Instala las reglas, la actualización automática y, con la selección «Por intervalo», la rotación. Si el puerto está ocupado, se detiene con un mensaje y no cambia nada.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt sin curl (wget)",
+      "installUninstall": "Quitar las reglas",
+      "filesTitle": "Archivos (instalación manual)"
     }
   },
   "tgbot": {

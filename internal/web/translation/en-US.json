@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "HWID limit",
       "fieldAdTag": "Ad tag",
       "fieldGroup": "Group",
-      "changes": "Changes"
+      "changes": "Changes",
+      "awgListenPort": "Listen port",
+      "awgListenPortTip": "The UDP port the client's tunnel binds (ListenPort). For an inbound with a Spray or Mirror lane it is also used in the router rules; it must not be an inbound port or inside a lane range. Empty: the server assigns a fixed port from 40000-60000."
     },
     "groups": {
       "name": "Name",
@@ -3319,7 +3321,17 @@
         "testOk": "Tunnel OK",
         "deleteConfirm": "Delete this AWG outbound?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Applies the profile's path rules on this machine for the outbound; the endpoint must be the pool's canonical address."
+        "sprayProfileTip": "Applies the profile's path rules on this machine for the outbound; the endpoint must be the pool's canonical address.",
+        "sprayLaneUrl": "Lane URL from the subscription",
+        "sprayLaneUrlTip": "Optional. The spray.json address of the subscription in the server panel, or the subscription address itself. The panel then fetches the lane, S4 and the client listen port from the server every 5 minutes and applies the rules itself; no profile is needed.",
+        "sprayPick": "Path pick",
+        "sprayPickTip": "How the rules choose the path: per packet by default for spray and canonical, by source port for mirror. \"By interval\" switches the path on a timer.",
+        "sprayPickDefault": "Lane default",
+        "listenPort": "Listen port (from the server)",
+        "listenPortTip": "Taken from the client's listen port in the server panel. To change it, edit the client there.",
+        "laneStatus": "Lane",
+        "laneFetched": "Fetched: {{time}}",
+        "laneWaiting": "Waiting for the first fetch"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Addresses per host",
         "format": "Firewall",
         "v6": "IPv6 rules",
-        "wan": "Internet interface",
-        "clientListen": "Client WireGuard port",
+        "wan": "Internet interface (optional)",
+        "clientListen": "Client listen port",
         "s4": "AWG S4 value",
         "fetchUrl": "Rules URL for cron (optional)",
         "remote4": "Broker server IPv4",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (seconds)",
         "wgListenPort": "Listen port",
         "defaultEgress": "Use for this server's outgoing IPv6",
-        "target": "Lane for an AWG outbound (optional)"
+        "target": "Lane for an AWG outbound (optional)",
+        "overrideS4": "Override S4"
       },
       "tip": {
         "conntrack": "About {{n}} conntrack entries at most.",
@@ -3926,11 +3939,12 @@
         "laneRules": "The lane to build the rules for. Create lanes on the Inbound lanes tab first. Required, except when generating for a client subscription: empty then means the client's lanes.",
         "format": "The firewall of the device: OpenWrt (fw4) for OpenWrt routers, nftables or iptables for ordinary Linux. Example: OpenWrt.",
         "v6": "Also write the rules for IPv6 addresses. Turn it off only if the device has no IPv6.",
-        "wan": "The name of the router's internet-facing network interface, for example wan or eth0. Empty: any interface, which is fine unless the router has several uplinks.",
-        "clientListen": "The fixed local UDP port of the WireGuard client on the router, for example 51821 (its ListenPort). Mirror and spray rewrite the source port, so they need it. 0: not used.",
-        "s4": "Copy the S4 value from the client's AmneziaWG 2.0 config; it shifts where the rules read the session hash. 0 if there is none.",
+        "wan": "Optional. It only adds an incoming-interface match to the reply rule. Leave it empty unless the router has several WAN links or uses policy routing; then enter the interface the tunnel traffic arrives on, for example wan or eth0.",
+        "clientListen": "The UDP port the AWG client on the router listens on (its ListenPort). For a client's subscription it is filled in from the client's settings in the panel; type a value only to override it. Mirror and spray need it.",
+        "s4": "By default S4 is taken from the AWG inbound of the lane, so it always matches the server. It is used only when \"Override S4\" is on.",
         "fetchUrl": "An address from which the router downloads the rules by cron, so they stay current, for example https://panel.example.com/sub/<subId>/spray.nft. Empty: the rules are generated once and you install them by hand.",
-        "target": "Only needed when an AWG outbound uses this profile: choose the server lane (local or on a node) the outbound connects to. The target fixes the lane type, so the Lane field is hidden. For subscription hosts leave it empty: the lane is found from the host's inbound."
+        "target": "Only needed when an AWG outbound uses this profile: choose the server lane (local or on a node) the outbound connects to. The target fixes the lane type, so the Lane field is hidden. For subscription hosts leave it empty: the lane is found from the host's inbound.",
+        "overrideS4": "Turn this on only if you must set the value by hand, for example for a server whose inbound is not in this panel."
       },
       "state": {
         "up": "Up",
@@ -3991,7 +4005,14 @@
         "inbound": "Choose an inbound from the list",
         "pool": "Choose a pool; create one on the Pools tab first",
         "laneRules": "Choose a lane; create one on the Inbound lanes tab first"
-      }
+      },
+      "advanced": "Advanced",
+      "installTitle": "Install on the router",
+      "installHint": "Run one command as root on the router or Linux host. It installs the rules, the automatic update and, for the \"By interval\" pick, the rotation. If the port is taken it stops with a message and changes nothing.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt without curl (wget)",
+      "installUninstall": "Remove the rules",
+      "filesTitle": "Files (manual installation)"
     }
   },
   "tgbot": {

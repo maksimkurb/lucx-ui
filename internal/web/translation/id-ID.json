@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "Batas HWID",
       "fieldAdTag": "Tag iklan",
       "fieldGroup": "Grup",
-      "changes": "Perubahan"
+      "changes": "Perubahan",
+      "awgListenPort": "Port dengar",
+      "awgListenPortTip": "Port UDP yang dipakai terowongan klien (ListenPort). Pada inbound dengan lajur Spray atau Mirror, port ini juga dipakai di aturan router; tidak boleh sama dengan port inbound atau berada di rentang lajur. Kosong: server menetapkan port tetap dari 40000-60000."
     },
     "groups": {
       "name": "Nama",
@@ -3196,7 +3198,17 @@
         "testOk": "Tunnel OK",
         "deleteConfirm": "Hapus AWG outbound ini?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Menerapkan aturan jalur profil di mesin ini untuk outbound; endpoint harus alamat kanonik pool."
+        "sprayProfileTip": "Menerapkan aturan jalur profil di mesin ini untuk outbound; endpoint harus alamat kanonik pool.",
+        "sprayLaneUrl": "URL lajur dari langganan",
+        "sprayLaneUrlTip": "Opsional. Alamat spray.json langganan di panel server, atau alamat langganannya sendiri. Panel lalu mengambil lajur, S4, dan port klien dari server setiap 5 menit dan menerapkan aturan sendiri; profil tidak diperlukan.",
+        "sprayPick": "Pemilihan jalur",
+        "sprayPickTip": "Cara aturan memilih jalur: bawaan per paket untuk spray dan canonical, berdasarkan port sumber untuk mirror. «Per interval» mengganti jalur dengan pengatur waktu.",
+        "sprayPickDefault": "Bawaan lajur",
+        "listenPort": "Port dengar (dari server)",
+        "listenPortTip": "Diambil dari port dengar klien di panel server. Untuk mengubahnya, edit klien di sana.",
+        "laneStatus": "Lajur",
+        "laneFetched": "Diambil: {{time}}",
+        "laneWaiting": "Menunggu pengambilan pertama"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Alamat per host",
         "format": "Firewall",
         "v6": "Aturan IPv6",
-        "wan": "Antarmuka internet",
-        "clientListen": "Port klien WireGuard",
+        "wan": "Antarmuka internet (opsional)",
+        "clientListen": "Port dengar klien",
         "s4": "Nilai S4 AWG",
         "fetchUrl": "URL aturan untuk cron (opsional)",
         "remote4": "IPv4 server broker",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (detik)",
         "wgListenPort": "Port mendengarkan",
         "defaultEgress": "Pakai untuk IPv6 keluar server ini",
-        "target": "Lane untuk outbound AWG (opsional)"
+        "target": "Lane untuk outbound AWG (opsional)",
+        "overrideS4": "Timpa S4"
       },
       "tip": {
         "conntrack": "Paling banyak {{n}} entri conntrack.",
@@ -3926,11 +3939,12 @@
         "laneRules": "Lane yang akan dibuatkan aturannya. Buat lane lebih dulu di tab Lane inbound. Wajib, kecuali saat membuat untuk langganan klien: kosong berarti lane milik klien.",
         "format": "Firewall perangkat: OpenWrt (fw4) untuk router OpenWrt, nftables atau iptables untuk Linux biasa. Contoh: OpenWrt.",
         "v6": "Tulis juga aturan untuk alamat IPv6. Matikan hanya jika perangkat tidak punya IPv6.",
-        "wan": "Nama antarmuka jaringan router yang menghadap internet, misalnya wan atau eth0. Kosong: antarmuka mana pun, tidak masalah kecuali router punya beberapa uplink.",
-        "clientListen": "Port UDP lokal tetap klien WireGuard pada router, misalnya 51821 (ListenPort-nya). Mirror dan spray menulis ulang port sumber, jadi memerlukannya. 0: tidak dipakai.",
-        "s4": "Salin nilai S4 dari konfigurasi AmneziaWG 2.0 klien; nilainya menggeser tempat aturan membaca hash sesi. 0 jika tidak ada.",
+        "wan": "Opsional. Hanya menambahkan kondisi antarmuka masuk pada aturan balasan. Biarkan kosong kecuali router punya beberapa WAN atau memakai policy routing; lalu isi antarmuka tempat lalu lintas terowongan masuk, misalnya wan atau eth0.",
+        "clientListen": "Port UDP tempat klien AWG di router mendengarkan (ListenPort-nya). Untuk langganan klien, nilainya diisi dari pengaturan klien di panel; ketik nilai hanya untuk menimpanya. Mirror dan spray membutuhkannya.",
+        "s4": "Secara bawaan S4 diambil dari inbound AWG lajur tersebut, sehingga selalu cocok dengan server. Hanya dipakai saat «Timpa S4» aktif.",
         "fetchUrl": "Alamat tempat router mengunduh aturan lewat cron agar tetap mutakhir, misalnya https://panel.example.com/sub/<subId>/spray.nft. Kosong: aturan dibuat sekali dan Anda memasangnya manual.",
-        "target": "Hanya perlu jika outbound AWG memakai profil ini: pilih lane server (lokal atau di node) tempat outbound terhubung. Target menetapkan jenis lane, jadi kolom Lane disembunyikan. Untuk host langganan biarkan kosong: lane diambil dari inbound host."
+        "target": "Hanya perlu jika outbound AWG memakai profil ini: pilih lane server (lokal atau di node) tempat outbound terhubung. Target menetapkan jenis lane, jadi kolom Lane disembunyikan. Untuk host langganan biarkan kosong: lane diambil dari inbound host.",
+        "overrideS4": "Aktifkan hanya jika Anda harus mengisi nilainya secara manual, misalnya untuk server yang inbound-nya tidak ada di panel ini."
       },
       "state": {
         "up": "Aktif",
@@ -3991,7 +4005,14 @@
         "inbound": "Pilih inbound dari daftar",
         "pool": "Pilih pool; buat dulu di tab Pool",
         "laneRules": "Pilih lane; buat dulu di tab Lane inbound"
-      }
+      },
+      "advanced": "Lanjutan",
+      "installTitle": "Pasang di router",
+      "installHint": "Jalankan satu perintah sebagai root di router atau host Linux. Perintah ini memasang aturan, pembaruan otomatis, dan untuk pilihan «Per interval», rotasi. Jika port terpakai, skrip berhenti dengan pesan dan tidak mengubah apa pun.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt tanpa curl (wget)",
+      "installUninstall": "Hapus aturan",
+      "filesTitle": "File (pemasangan manual)"
     }
   },
   "tgbot": {

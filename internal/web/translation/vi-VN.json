@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "Hạn mức HWID",
       "fieldAdTag": "Nhãn quảng cáo",
       "fieldGroup": "Nhóm",
-      "changes": "Thay đổi"
+      "changes": "Thay đổi",
+      "awgListenPort": "Cổng lắng nghe",
+      "awgListenPortTip": "Cổng UDP mà đường hầm của client chiếm (ListenPort). Với inbound có làn Spray hoặc Mirror, nó cũng dùng trong quy tắc router; không được trùng cổng inbound hay nằm trong dải của làn. Để trống: máy chủ gán một cổng cố định trong 40000-60000."
     },
     "groups": {
       "name": "Tên",
@@ -3196,7 +3198,17 @@
         "testOk": "Tunnel hoạt động tốt",
         "deleteConfirm": "Xóa AWG outbound này?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Áp dụng quy tắc đường đi của hồ sơ trên máy này cho outbound; điểm cuối phải là địa chỉ chuẩn của nhóm."
+        "sprayProfileTip": "Áp dụng quy tắc đường đi của hồ sơ trên máy này cho outbound; điểm cuối phải là địa chỉ chuẩn của nhóm.",
+        "sprayLaneUrl": "URL làn từ đăng ký",
+        "sprayLaneUrlTip": "Tùy chọn. Địa chỉ spray.json của đăng ký trong bảng điều khiển máy chủ, hoặc chính địa chỉ đăng ký. Khi đó bảng điều khiển cứ 5 phút lấy làn, S4 và cổng client từ máy chủ và tự áp dụng quy tắc; không cần hồ sơ.",
+        "sprayPick": "Cách chọn đường đi",
+        "sprayPickTip": "Cách quy tắc chọn đường đi: mặc định theo từng gói với spray và canonical, theo cổng nguồn với mirror. «Theo khoảng thời gian» đổi đường đi theo bộ hẹn giờ.",
+        "sprayPickDefault": "Mặc định của làn",
+        "listenPort": "Cổng lắng nghe (từ máy chủ)",
+        "listenPortTip": "Lấy từ cổng lắng nghe của client trong bảng điều khiển máy chủ. Để đổi, hãy sửa client ở đó.",
+        "laneStatus": "Làn",
+        "laneFetched": "Đã lấy: {{time}}",
+        "laneWaiting": "Đang chờ lần lấy đầu tiên"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Số địa chỉ mỗi host",
         "format": "Tường lửa",
         "v6": "Quy tắc IPv6",
-        "wan": "Giao diện internet",
-        "clientListen": "Cổng máy khách WireGuard",
+        "wan": "Giao diện ra internet (tùy chọn)",
+        "clientListen": "Cổng lắng nghe của client",
         "s4": "Giá trị S4 của AWG",
         "fetchUrl": "URL quy tắc cho cron (tùy chọn)",
         "remote4": "IPv4 máy chủ của nhà môi giới",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (giây)",
         "wgListenPort": "Cổng lắng nghe",
         "defaultEgress": "Dùng cho IPv6 đi ra của máy chủ này",
-        "target": "Làn cho outbound AWG (tùy chọn)"
+        "target": "Làn cho outbound AWG (tùy chọn)",
+        "overrideS4": "Ghi đè S4"
       },
       "tip": {
         "conntrack": "Tối đa {{n}} mục conntrack.",
@@ -3926,11 +3939,12 @@
         "laneRules": "Làn cần tạo quy tắc. Hãy tạo làn trước ở tab Làn đầu vào. Bắt buộc, trừ khi tạo cho gói đăng ký của máy khách: khi đó để trống nghĩa là các làn của máy khách.",
         "format": "Tường lửa của thiết bị: OpenWrt (fw4) cho bộ định tuyến OpenWrt, nftables hoặc iptables cho Linux thông thường. Ví dụ: OpenWrt.",
         "v6": "Viết thêm quy tắc cho địa chỉ IPv6. Chỉ tắt nếu thiết bị không có IPv6.",
-        "wan": "Tên giao diện mạng của bộ định tuyến hướng ra internet, ví dụ wan hoặc eth0. Để trống: giao diện nào cũng được, ổn trừ khi bộ định tuyến có nhiều đường ra.",
-        "clientListen": "Cổng UDP cục bộ cố định của máy khách WireGuard trên bộ định tuyến, ví dụ 51821 (ListenPort của nó). Mirror và spray viết lại cổng nguồn nên cần nó. 0: không dùng.",
-        "s4": "Chép giá trị S4 từ cấu hình AmneziaWG 2.0 của máy khách; nó dịch vị trí mà quy tắc đọc băm phiên. 0 nếu không có.",
+        "wan": "Tùy chọn. Chỉ thêm điều kiện giao diện vào của quy tắc phản hồi. Để trống nếu router chỉ có một WAN và không dùng policy routing; nếu không, nhập giao diện nhận lưu lượng đường hầm, ví dụ wan hoặc eth0.",
+        "clientListen": "Cổng UDP mà client AWG trên router lắng nghe (ListenPort của nó). Với đăng ký của một client, giá trị được điền từ cài đặt client trong bảng điều khiển; chỉ nhập giá trị để ghi đè. Mirror và spray cần cổng này.",
+        "s4": "Mặc định S4 lấy từ inbound AWG của làn nên luôn khớp với máy chủ. Chỉ dùng khi bật «Ghi đè S4».",
         "fetchUrl": "Địa chỉ mà bộ định tuyến tải quy tắc bằng cron để luôn cập nhật, ví dụ https://panel.example.com/sub/<subId>/spray.nft. Để trống: quy tắc được tạo một lần và bạn tự cài.",
-        "target": "Chỉ cần khi một outbound AWG dùng hồ sơ này: chọn làn của máy chủ (cục bộ hoặc trên nút) mà nó kết nối tới. Đích xác định loại làn nên trường Làn bị ẩn. Với host của gói đăng ký hãy để trống: làn được lấy từ inbound của host."
+        "target": "Chỉ cần khi một outbound AWG dùng hồ sơ này: chọn làn của máy chủ (cục bộ hoặc trên nút) mà nó kết nối tới. Đích xác định loại làn nên trường Làn bị ẩn. Với host của gói đăng ký hãy để trống: làn được lấy từ inbound của host.",
+        "overrideS4": "Chỉ bật khi bạn phải đặt giá trị thủ công, ví dụ cho máy chủ có inbound không nằm trong bảng điều khiển này."
       },
       "state": {
         "up": "Hoạt động",
@@ -3991,7 +4005,14 @@
         "inbound": "Chọn một inbound từ danh sách",
         "pool": "Chọn một nhóm; hãy tạo trước ở tab Nhóm",
         "laneRules": "Chọn một làn; hãy tạo trước ở tab Làn đầu vào"
-      }
+      },
+      "advanced": "Nâng cao",
+      "installTitle": "Cài lên router",
+      "installHint": "Chạy một lệnh bằng root trên router hoặc máy Linux. Lệnh cài các quy tắc, tự động cập nhật và, với lựa chọn «Theo khoảng thời gian», cả việc xoay vòng. Nếu cổng đã bị chiếm, tập lệnh dừng kèm thông báo và không thay đổi gì.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt không có curl (wget)",
+      "installUninstall": "Gỡ các quy tắc",
+      "filesTitle": "Tệp (cài thủ công)"
     }
   },
   "tgbot": {

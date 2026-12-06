@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "Limite de HWID",
       "fieldAdTag": "Tag de anúncio",
       "fieldGroup": "Grupo",
-      "changes": "Alterações"
+      "changes": "Alterações",
+      "awgListenPort": "Porta de escuta",
+      "awgListenPortTip": "Porta UDP que o túnel do cliente ocupa (ListenPort). Em uma entrada com faixa Spray ou Mirror, também é usada nas regras do roteador; não pode ser a porta de uma entrada nem estar dentro do intervalo de uma faixa. Vazio: o servidor atribui uma porta fixa de 40000 a 60000."
     },
     "groups": {
       "name": "Nome",
@@ -3196,7 +3198,17 @@
         "testOk": "Túnel OK",
         "deleteConfirm": "Excluir este outbound AWG?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Aplica as regras de caminho do perfil nesta máquina para o outbound; o endpoint deve ser o endereço canônico do pool."
+        "sprayProfileTip": "Aplica as regras de caminho do perfil nesta máquina para o outbound; o endpoint deve ser o endereço canônico do pool.",
+        "sprayLaneUrl": "URL da faixa a partir da assinatura",
+        "sprayLaneUrlTip": "Opcional. O endereço spray.json da assinatura no painel servidor, ou o próprio endereço da assinatura. O painel então busca no servidor, a cada 5 minutos, a faixa, o S4 e a porta do cliente e aplica as regras sozinho; não é preciso perfil.",
+        "sprayPick": "Escolha do caminho",
+        "sprayPickTip": "Como as regras escolhem o caminho: por padrão por pacote em spray e canonical, por porta de origem em mirror. «Por intervalo» troca o caminho por temporizador.",
+        "sprayPickDefault": "Padrão da faixa",
+        "listenPort": "Porta de escuta (do servidor)",
+        "listenPortTip": "Vem da porta de escuta do cliente no painel servidor. Para mudá-la, edite o cliente lá.",
+        "laneStatus": "Faixa",
+        "laneFetched": "Obtido: {{time}}",
+        "laneWaiting": "Aguardando a primeira obtenção"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Endereços por host",
         "format": "Firewall",
         "v6": "Regras IPv6",
-        "wan": "Interface de internet",
-        "clientListen": "Porta do cliente WireGuard",
+        "wan": "Interface de internet (opcional)",
+        "clientListen": "Porta de escuta do cliente",
         "s4": "Valor S4 do AWG",
         "fetchUrl": "URL das regras para cron (opcional)",
         "remote4": "IPv4 do servidor do provedor",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (segundos)",
         "wgListenPort": "Porta de escuta",
         "defaultEgress": "Usar para o IPv6 de saída deste servidor",
-        "target": "Faixa para uma saída AWG (opcional)"
+        "target": "Faixa para uma saída AWG (opcional)",
+        "overrideS4": "Substituir S4"
       },
       "tip": {
         "conntrack": "No máximo {{n}} entradas de conntrack.",
@@ -3926,11 +3939,12 @@
         "laneRules": "A faixa para a qual gerar as regras. Crie antes as faixas na aba Faixas de entrada. Obrigatório, exceto ao gerar para a assinatura de um cliente: vazio significa então as faixas do cliente.",
         "format": "O firewall do dispositivo: OpenWrt (fw4) para roteadores OpenWrt, nftables ou iptables para Linux comum. Exemplo: OpenWrt.",
         "v6": "Escreve também as regras para endereços IPv6. Desligue só se o dispositivo não tiver IPv6.",
-        "wan": "O nome da interface de rede do roteador voltada para a internet, por exemplo wan ou eth0. Vazio: qualquer interface, o que serve a menos que o roteador tenha vários links.",
-        "clientListen": "A porta UDP local fixa do cliente WireGuard no roteador, por exemplo 51821 (o ListenPort dele). Mirror e spray reescrevem a porta de origem, por isso precisam dela. 0: não usada.",
-        "s4": "Copie o valor S4 da configuração AmneziaWG 2.0 do cliente; ele desloca onde as regras leem o hash da sessão. 0 se não houver.",
+        "wan": "Opcional. Apenas adiciona à regra de resposta uma condição pela interface de entrada. Deixe vazio, a menos que o roteador tenha vários WAN ou use policy routing; então informe a interface por onde chega o tráfego do túnel, por exemplo wan ou eth0.",
+        "clientListen": "Porta UDP em que o cliente AWG do roteador escuta (seu ListenPort). Para a assinatura de um cliente, é preenchida com as configurações do cliente no painel; digite um valor apenas para substituí-la. Mirror e spray precisam dela.",
+        "s4": "Por padrão o S4 vem da entrada AWG da faixa, então sempre coincide com o servidor. Só é usado quando «Substituir S4» está ativado.",
         "fetchUrl": "Um endereço de onde o roteador baixa as regras por cron, para se manterem atualizadas, por exemplo https://panel.example.com/sub/<subId>/spray.nft. Vazio: as regras são geradas uma vez e você as instala à mão.",
-        "target": "Só é necessária se uma saída AWG usa este perfil: escolha a faixa do servidor (local ou de um nó) à qual ela se conecta. O destino fixa o tipo de faixa, por isso o campo Faixa fica oculto. Para hosts da assinatura deixe vazio: a faixa vem da entrada do host."
+        "target": "Só é necessária se uma saída AWG usa este perfil: escolha a faixa do servidor (local ou de um nó) à qual ela se conecta. O destino fixa o tipo de faixa, por isso o campo Faixa fica oculto. Para hosts da assinatura deixe vazio: a faixa vem da entrada do host.",
+        "overrideS4": "Ative somente se precisar definir o valor manualmente, por exemplo para um servidor cuja entrada não está neste painel."
       },
       "state": {
         "up": "Ativo",
@@ -3991,7 +4005,14 @@
         "inbound": "Escolha uma entrada da lista",
         "pool": "Escolha um pool; crie um antes na aba Pools",
         "laneRules": "Escolha uma faixa; crie uma antes na aba Faixas de entrada"
-      }
+      },
+      "advanced": "Avançado",
+      "installTitle": "Instalar no roteador",
+      "installHint": "Execute um único comando como root no roteador ou em um host Linux. Ele instala as regras, a atualização automática e, na escolha «Por intervalo», a rotação. Se a porta estiver ocupada, ele para com uma mensagem e não altera nada.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt sem curl (wget)",
+      "installUninstall": "Remover as regras",
+      "filesTitle": "Arquivos (instalação manual)"
     }
   },
   "tgbot": {
