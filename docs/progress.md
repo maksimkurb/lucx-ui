@@ -1,3 +1,11 @@
+## lucx.415 - client pool announcement reaches a panel without AAAA (2026-12-07)
+
+- `spray.sh` announces the client pool over IPv6, and the server accepts it only from inside the pool. When the panel host name has no AAAA record, the announcement now retries with `curl --resolve` to the IPv6 address of the lane, keeping the host name for TLS.
+
+**lucxVersion:** lucx.415
+
+---
+
 ## lucx.414 - router client pool detection on OpenWrt (2026-12-07)
 
 - `spray.sh --client-pool auto` found no prefix on OpenWrt: `ubus` prints multi-line JSON and the patterns expected one line. The output is now joined before parsing, repeated prefixes are dropped, and the main address is the source the kernel picks towards the server (`ip -6 route get $SRC`), since a PPPoE WAN with a delegated prefix has an empty address list.

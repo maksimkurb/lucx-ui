@@ -257,6 +257,15 @@ lucx_announce() {
     case "$LUCX_POOLS" in *:*) fam=-6 ;; esac
     if command -v curl >/dev/null 2>&1; then
         printf 'url = "%s"\n' "$POOLURL" | curl -fsS "$fam" -K - -X POST -H 'Content-Type: application/json' --data "$json" -o /dev/null 2>/dev/null && return 0
+        # The panel host may have no AAAA record: reach it at the IPv6 address of the lane, keeping
+        # the name for TLS. The server accepts an announcement only from inside the pool.
+        case "$fam$SRC" in
+        -6*:*)
+            hp=${POOLURL#*://}; hp=${hp%%/*}; host=${hp%:*}; port=${hp##*:}
+            [ "$host" = "$hp" ] && port=443
+            printf 'url = "%s"\n' "$POOLURL" | curl -fsS -6 --resolve "$host:$port:[$SRC]" -K - -X POST -H 'Content-Type: application/json' --data "$json" -o /dev/null 2>/dev/null && return 0
+            ;;
+        esac
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O /dev/null --header='Content-Type: application/json' --post-data="$json" "$POOLURL" 2>/dev/null && return 0
     fi
