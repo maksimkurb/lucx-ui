@@ -45,10 +45,17 @@ func TestNormalizeBan(t *testing.T) {
 		v6   bool
 		ok   bool
 	}{
-		{60, true, true}, {1, true, true}, {128, true, true}, {0, true, true},
-		{129, true, false}, {-1, true, false},
-		{29, false, true}, {1, false, true}, {32, false, true},
-		{33, false, false}, {64, false, false},
+		{60, true, true},
+		{1, true, true},
+		{128, true, true},
+		{0, true, true},
+		{129, true, false},
+		{-1, true, false},
+		{29, false, true},
+		{1, false, true},
+		{32, false, true},
+		{33, false, false},
+		{64, false, false},
 	} {
 		b, err := NormalizeBan(c.bits, c.v6)
 		if (err == nil) != c.ok {

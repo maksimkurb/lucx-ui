@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.395 - Pools forms fixed, node removal that keeps its inbounds (2026-12-06)
+
+- `/pools`: no form saved (CrudTab dropped the Form.Item value/onChange). Tunnel form shows only the fields of the chosen type; every pools field has a plain-language tooltip; specific required messages; setup order and a docs link on every tab.
+- WireGuard tunnels: preshared key (write-only, via stdin), persistent keepalive (existing rows keep 25), listen port. A pasted `/64` on the broker's inner address is accepted.
+- Ban unit (blocked subnet size) takes any length: IPv6 /1-/128, IPv4 /1-/32. The TS Pick is a seeded port of the Go one, with shared golden vectors.
+- Nodes: `POST /panel/api/nodes/del/:id` with `keepRemoteInbounds` forgets the node's inbounds on this panel without deleting them on the node (MHSanaei/3x-ui#5530). Checkbox in the delete dialog, MCP `delete_node` parameter.
+
+**lucxVersion:** lucx.395
+
+---
+
 ## lucx.394 - Fork sync with upstream lucx.393, address pools and path spraying (2026-12-06)
 
 `main` merged with upstream `main` (lucx.393, 410 commits since lucx.360). Conflicts: `docs/progress.md` (fork entries kept above upstream's), `update.sh` (upstream's install from the release archive replaces our `x-ui.sh` / `x-ui.rc` download blocks), `internal/config/config.go` (version kept, see below).
