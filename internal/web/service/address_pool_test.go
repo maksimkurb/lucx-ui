@@ -603,3 +603,89 @@ func TestLaneTargetsListLocalLanes(t *testing.T) {
 		t.Fatalf("target: %+v", g)
 	}
 }
+
+func TestIpv6TunnelDefaultEgressAllowedOnOneTunnelOnly(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	mk := func(name string, on bool) *model.Ipv6Tunnel {
+		return &model.Ipv6Tunnel{Name: name, Type: "sit", Remote: "203.0.113.1", Prefixes: []string{"2001:db8:a::/48"}, DefaultEgress: on}
+	}
+	first, err := s.Add(mk("a", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Add(mk("b", true)); err == nil || !strings.Contains(err.Error(), `"a"`) {
+		t.Fatalf("a second tunnel with the option must be refused naming the first: %v", err)
+	}
+	other, err := s.Add(mk("b", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.DefaultEgress = true
+	if _, err := s.Update(other); err == nil {
+		t.Fatal("update must refuse a second tunnel with the option too")
+	}
+	first.Name = "a2"
+	if _, err := s.Update(first); err != nil {
+		t.Fatalf("the tunnel that owns the option may be saved again: %v", err)
+	}
+}
+
+func TestIpv6TunnelDefaultEgressIsClearedForTypeNone(t *testing.T) {
+	poolTestDB(t)
+	out, err := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{Name: "n", Type: "none", Prefixes: []string{"2001:db8:a::/48"}, DefaultEgress: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.DefaultEgress {
+		t.Fatal("type none has no interface, the option must not stick")
+	}
+}
+
+func TestManagerConfigsEgressSourceChoice(t *testing.T) {
+	poolTestDB(t)
+	ts := &Ipv6TunnelService{}
+	tun, err := ts.Add(&model.Ipv6Tunnel{
+		Name: "he", Type: "sit", Remote: "203.0.113.1", Enable: true, DefaultEgress: true,
+		Prefixes: []string{"2001:db8:a::/48"}, InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfgs, _, err := ts.ManagerConfigs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfgs[0].DefaultEgress || cfgs[0].EgressSrc.String() != "2001:db8:a::1" {
+		t.Fatalf("without a pool the first prefix address is the source: %+v", cfgs[0])
+	}
+	if len(cfgs[0].Canonicals) != 1 || cfgs[0].Canonicals[0].String() != "2001:db8:a::1" {
+		t.Fatalf("the source must be put on the tunnel: %v", cfgs[0].Canonicals)
+	}
+
+	if _, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Canonical6: "2001:db8:a::77", Items: []model.PoolItem{{Source: "tunnel", TunnelId: tun.Id}}}); err != nil {
+		t.Fatal(err)
+	}
+	cfgs, _, _ = ts.ManagerConfigs()
+	if cfgs[0].EgressSrc.String() != "2001:db8:a::77" {
+		t.Fatalf("the canonical of a pool on the tunnel wins even without a lane: %v", cfgs[0].EgressSrc)
+	}
+	if len(cfgs[0].Canonicals) != 1 || cfgs[0].Canonicals[0].String() != "2001:db8:a::77" {
+		t.Fatalf("canonicals: %v", cfgs[0].Canonicals)
+	}
+}
+
+func TestManagerConfigsEgressSourceFallsBackToInnerAddress(t *testing.T) {
+	poolTestDB(t)
+	ts := &Ipv6TunnelService{}
+	if _, err := ts.Add(&model.Ipv6Tunnel{
+		Name: "wg", Type: "wireguard", Remote: "vpn.example:51820", Enable: true, DefaultEgress: true,
+		WgPrivateKey: "k", WgPeerPublicKey: "p", InnerLocal: "2001:db8:1::2/64",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfgs, _, _ := ts.ManagerConfigs()
+	if cfgs[0].EgressSrc.String() != "2001:db8:1::2" || len(cfgs[0].Canonicals) != 0 {
+		t.Fatalf("inner address is already on the link: %+v", cfgs[0])
+	}
+}

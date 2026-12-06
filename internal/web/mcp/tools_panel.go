@@ -19,7 +19,7 @@ type nodeDeleteInput struct {
 
 type nodeSaveInput struct {
 	ID   int            `json:"id,omitempty" jsonschema:"node id to update, e.g. 4; omit to add a new node"`
-	Node map[string]any `json:"node" jsonschema:"node object: name, address, port, apiToken, enable, tlsVerifyMode (verify|skip|pin|mtls), inboundSyncMode (all|selected), inboundTags...; omit apiToken on update to keep the stored one"`
+	Node map[string]any `json:"node" jsonschema:"node object: name, address, port, apiToken, enable, tlsVerifyMode (verify|skip|pin|mtls), inboundSyncMode (all|selected|lanes; lanes = publish lanes and status only, never write to the node), inboundTags...; omit apiToken on update to keep the stored one"`
 }
 
 type hostListInput struct {

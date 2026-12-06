@@ -24,5 +24,7 @@ func (unsupportedBackend) remove(int) {}
 func (unsupportedBackend) probe(Config) ProbeResult {
 	return ProbeResult{Detail: "unsupported platform"}
 }
-func (unsupportedBackend) ensureLocal([]netip.Addr) error { return nil }
-func (unsupportedBackend) sweep(_, _ map[int]bool)        {}
+func (unsupportedBackend) ensureLocal([]netip.Addr) error      { return nil }
+func (unsupportedBackend) sweep(_, _ map[int]bool)             {}
+func (unsupportedBackend) ensureEgress(Config) (string, error) { return "", nil }
+func (unsupportedBackend) dropEgress(int)                      {}

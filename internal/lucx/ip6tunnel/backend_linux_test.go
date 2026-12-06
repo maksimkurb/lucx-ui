@@ -116,6 +116,32 @@ func TestBackendNetnsChild(t *testing.T) {
 		}
 	}
 
+	cfg.DefaultEgress, cfg.EgressSrc = true, netip.MustParseAddr("2001:db8:2::1")
+	for i := 0; i < 2; i++ {
+		if note, err := b.ensureEgress(cfg); err != nil || note != "" {
+			t.Fatalf("egress #%d: note=%q err=%v", i, note, err)
+		}
+	}
+	def := mainDefaults()
+	if len(def) != 1 || def[0].Src.String() != "2001:db8:2::1" || def[0].Priority != EgressMetric || def[0].Protocol != RouteProto {
+		t.Fatalf("main defaults: %+v", def)
+	}
+	b.dropEgress(7)
+	if len(mainDefaults()) != 0 {
+		t.Fatal("egress route survived dropEgress")
+	}
+	nat := &netlink.Route{LinkIndex: link.Attrs().Index, Table: 254, Protocol: 9, Family: netlink.FAMILY_V6, Dst: defaultDst(), Priority: 1024}
+	if err := netlink.RouteAdd(nat); err != nil {
+		t.Fatal(err)
+	}
+	if note, err := b.ensureEgress(cfg); err != nil || note == "" {
+		t.Fatalf("a native default must produce a note: %q %v", note, err)
+	}
+	if d := mainDefaults(); len(d) != 1 || d[0].Protocol != 9 {
+		t.Fatalf("native default must stay alone: %+v", d)
+	}
+	_ = netlink.RouteDel(nat)
+
 	b.remove(7)
 	if _, err := netlink.LinkByName("lx6t7"); err == nil {
 		t.Fatal("link survived remove")
@@ -239,5 +265,23 @@ func TestWireguardCommandsClearAnOldPresharedKeyAndTurnKeepaliveOff(t *testing.T
 func TestWireguardCommandsRejectABadEndpoint(t *testing.T) {
 	if _, err := wireguardCommands("lx6t1", Config{Remote: "no-port"}); err == nil || !strings.Contains(err.Error(), "no-port") {
 		t.Fatalf("want an endpoint error naming the value, got %v", err)
+	}
+}
+
+func TestEgressRouteViaBrokerGatewayWithSource(t *testing.T) {
+	c := Config{ID: 7, InnerRemote: netip.MustParseAddr("2001:db8:1::1"), EgressSrc: netip.MustParseAddr("2001:db8:5::1")}
+	r := egressRoute(c, 12)
+	if r.Table != 254 || r.Protocol != RouteProto || r.Priority != EgressMetric || r.LinkIndex != 12 {
+		t.Fatalf("route identity: %+v", r)
+	}
+	if r.Dst.String() != "::/0" || r.Gw.String() != "2001:db8:1::1" || r.Src.String() != "2001:db8:5::1" {
+		t.Fatalf("route addressing: dst=%v gw=%v src=%v", r.Dst, r.Gw, r.Src)
+	}
+}
+
+func TestEgressRouteDevOnlyWithoutGateway(t *testing.T) {
+	r := egressRoute(Config{ID: 7}, 12)
+	if r.Gw != nil || r.Src != nil {
+		t.Fatalf("no gateway and no source known: %+v", r)
 	}
 }

@@ -1874,9 +1874,10 @@
       "outboundTagHint": "Route this node's panel API traffic through the selected Xray outbound. A loopback bridge inbound is added to the running config automatically and applied live. Leave empty for a direct connection.",
       "outboundTagPlaceholder": "Direct connection",
       "inboundSyncMode": "Inbound import",
-      "inboundSyncModeHint": "Choose which inbounds are imported from this node. Existing nodes default to all inbounds.",
+      "inboundSyncModeHint": "Choose which inbounds are imported from this node. Existing nodes default to all inbounds. \"Lanes and status only\" is for a node that another panel manages: this panel reads its status and the lanes it publishes (a spray profile can target them), imports no inbounds or clients, and never changes, restarts or updates the node.",
       "allInbounds": "All inbounds",
       "selectedInbounds": "Selected inbounds",
+      "lanesOnlyInbounds": "Lanes and status only (leave the node's inbounds alone)",
       "inboundTags": "Inbounds",
       "inboundTagsHint": "Selection is matched by the inbound tag. An empty selection imports none.",
       "inboundTagsPlaceholder": "Load and select inbounds",
@@ -3872,6 +3873,7 @@
         "wgPresharedKey": "Preshared key (optional)",
         "wgKeepalive": "Keepalive (seconds)",
         "wgListenPort": "Listen port",
+        "defaultEgress": "Use for this server's outgoing IPv6",
         "target": "Lane for an AWG outbound (optional)"
       },
       "tip": {
@@ -3900,6 +3902,7 @@
         "wgPresharedKey": "An optional extra shared secret: the PresharedKey line of the broker's config. Fill it only if the broker gives one. Empty when editing keeps the stored one; for a new tunnel empty means none.",
         "wgKeepalive": "Seconds between keep-alive packets, which hold the connection open through NAT. 25 is recommended; 0 switches it off. Allowed 0-65535.",
         "wgListenPort": "The UDP port this server listens on. 0 picks a random one, which is right almost always. Set a fixed port (example: 51820) only if the broker or a firewall needs it.",
+        "defaultEgress": "Makes this tunnel the default IPv6 route of this server itself. Needed when the server has no native IPv6 (for example an IPv4-only VPS with a 6in4 tunnel) and something running on it must reach an IPv6 address: an AWG, WireGuard or Xray outbound to an IPv6 endpoint. Without it only traffic from the tunnel's prefixes goes through the tunnel. The route exists only while the tunnel is up and never replaces a native IPv6 default route (the status then shows a warning). Source address: the main address of a pool built on this tunnel, else the first address of the routed prefix, else the tunnel's own address. Only one tunnel can have this on.",
         "items": "The networks of this pool, one per line: a prefix such as 2001:db8:abcd::/48 or 198.51.100.0/28, or tunnel:ID (example: tunnel:1) for all prefixes of a tunnel. Required.",
         "ban6": "The size of the IPv6 subnet a censor may block as a whole, as a prefix length. Client addresses come from different subnets of this size, so blocking one does not hit the others. 64 is typical, 56 and 48 are common; any 1-128 works. A pool prefix longer than this value counts as one block. Empty means 64.",
         "ban4": "The same for IPv4: the size of the block that may be banned together. 32 is one address, 24 a whole /24. Any 1-32 works; a pool prefix longer than this value counts as one block. Empty means 32.",

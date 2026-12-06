@@ -41,7 +41,7 @@ export const NodeRecordSchema = z
     allowPrivateAddress: z.boolean().optional(),
     tlsVerifyMode: z.enum(['verify', 'skip', 'pin', 'mtls']).optional(),
     pinnedCertSha256: z.string().optional(),
-    inboundSyncMode: z.enum(['all', 'selected']).optional(),
+    inboundSyncMode: z.enum(['all', 'selected', 'lanes']).optional(),
     // Backend serializes a nil []string as null for nodes saved before #5178.
     inboundTags: z.array(z.string()).nullish(),
     outboundTag: z.string().optional(),
@@ -88,7 +88,7 @@ export const NodeFormSchema = z
     allowPrivateAddress: z.boolean(),
     tlsVerifyMode: z.enum(['verify', 'skip', 'pin', 'mtls']),
     pinnedCertSha256: z.string().optional().default(''),
-    inboundSyncMode: z.enum(['all', 'selected']).optional().default('all'),
+    inboundSyncMode: z.enum(['all', 'selected', 'lanes']).optional().default('all'),
     // Unmounted when sync mode is "all" (absent from antd onFinish values) and
     // serialized as null by the backend for a nil slice — tolerate both.
     inboundTags: z

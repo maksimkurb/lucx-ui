@@ -440,10 +440,10 @@ func (s *NodeService) normalize(n *model.Node) error {
 		return common.NewError("mtls requires the node scheme to be https")
 	}
 	n.PinnedCertSha256 = strings.TrimSpace(n.PinnedCertSha256)
-	if n.InboundSyncMode != "selected" {
-		n.InboundSyncMode = "all"
+	switch n.InboundSyncMode {
+	case "lanes":
 		n.InboundTags = nil
-	} else {
+	case "selected":
 		seen := make(map[string]struct{}, len(n.InboundTags))
 		tags := make([]string, 0, len(n.InboundTags))
 		for _, tag := range n.InboundTags {
@@ -458,6 +458,9 @@ func (s *NodeService) normalize(n *model.Node) error {
 			tags = append(tags, tag)
 		}
 		n.InboundTags = tags
+	default:
+		n.InboundSyncMode = "all"
+		n.InboundTags = nil
 	}
 	if n.TlsVerifyMode == "pin" {
 		if _, err := runtime.DecodeCertPin(n.PinnedCertSha256); err != nil {
@@ -512,6 +515,9 @@ func (s *NodeService) CreateFromRequest(req *NodeMutationRequest) (*NodeView, er
 // nodeSelectionGrew reports a save that starts managing inbounds the panel has
 // not imported yet; the sweep must wait for the next clean sync to adopt them.
 func nodeSelectionGrew(existing, in *model.Node) bool {
+	if in.InboundSyncMode == "lanes" {
+		return false
+	}
 	if in.InboundSyncMode != "selected" {
 		return existing.InboundSyncMode == "selected"
 	}
@@ -527,6 +533,21 @@ func nodeSelectionGrew(existing, in *model.Node) bool {
 	return false
 }
 
+// checkLanesSwitch keeps a node with inbounds on this panel out of lanes mode, which stops syncing them.
+func checkLanesSwitch(db *gorm.DB, id int, in *model.Node) error {
+	if in.InboundSyncMode != "lanes" {
+		return nil
+	}
+	var attached int64
+	if err := db.Model(&model.Inbound{}).Where("node_id = ?", id).Count(&attached).Error; err != nil {
+		return err
+	}
+	if attached > 0 {
+		return common.NewError(fmt.Sprintf("cannot switch to lanes only: %d inbound(s) of this node are still managed here; delete them or forget them first", attached))
+	}
+	return nil
+}
+
 func (s *NodeService) Update(id int, in *model.Node) error {
 	if err := s.normalize(in); err != nil {
 		return err
@@ -538,6 +559,9 @@ func (s *NodeService) Update(id int, in *model.Node) error {
 	db := database.GetDB()
 	existing := &model.Node{}
 	if err := db.Where("id = ?", id).First(existing).Error; err != nil {
+		return err
+	}
+	if err := checkLanesSwitch(db, id, in); err != nil {
 		return err
 	}
 	// Blank means keep the hidden stored token; non-blank values are encrypted.
@@ -572,6 +596,9 @@ func (s *NodeService) Update(id int, in *model.Node) error {
 		if err := tx.Model(model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 			return err
 		}
+		if in.InboundSyncMode == "lanes" {
+			return nil
+		}
 		return s.MarkNodeDirtyTx(tx, id)
 	}); err != nil {
 		return err
@@ -597,6 +624,9 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 	db := database.GetDB()
 	existing := &model.Node{}
 	if err := db.Where("id = ?", id).First(existing).Error; err != nil {
+		return err
+	}
+	if err := checkLanesSwitch(db, id, in); err != nil {
 		return err
 	}
 	apiToken := existing.ApiToken
@@ -634,6 +664,9 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 			return err
+		}
+		if in.InboundSyncMode == "lanes" {
+			return nil
 		}
 		return s.MarkNodeDirtyTx(tx, id)
 	}); err != nil {
@@ -804,6 +837,9 @@ func (s *NodeService) EnsureInboundTagAllowedTx(tx *gorm.DB, nodeID int, tag str
 }
 
 func nodeSelectedTagSet(n *model.Node) map[string]struct{} {
+	if n != nil && n.InboundSyncMode == "lanes" {
+		return map[string]struct{}{}
+	}
 	if n == nil || n.InboundSyncMode != "selected" {
 		return nil
 	}
@@ -835,7 +871,14 @@ func unmanagedTagPredicate(n *model.Node) func(string) bool {
 	}
 }
 
+// NodeSyncsTraffic is false for a lanes-only node: nothing of it is imported and nothing is pushed to it.
+func NodeSyncsTraffic(n *model.Node) bool { return n == nil || n.InboundSyncMode != "lanes" }
+
 func FilterNodeSnapshot(n *model.Node, snap *runtime.TrafficSnapshot) {
+	if n != nil && snap != nil && n.InboundSyncMode == "lanes" {
+		snap.Inbounds = nil
+		return
+	}
 	if n == nil || snap == nil || n.InboundSyncMode != "selected" {
 		return
 	}

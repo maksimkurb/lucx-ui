@@ -1874,9 +1874,10 @@
       "outboundTagHint": "Smerovať požiadavky API tohto servera cez vybraný výstup Xray. Do bežiacej konfigurácie sa automaticky pridá miestny vstupný most a zmena sa použije za behu. Prázdne pole znamená priame pripojenie.",
       "outboundTagPlaceholder": "Priame pripojenie",
       "inboundSyncMode": "Import vstupov",
-      "inboundSyncModeHint": "Vyberte vstupy, ktoré sa majú z tohto servera importovať. Pri existujúcich serveroch sú predvolene vybrané všetky.",
+      "inboundSyncModeHint": "Vyberte, ktoré vstupy sa importujú z tohto uzla. Existujúce uzly majú predvolene všetky. „Iba dráhy a stav“ je pre uzol, ktorý spravuje iný panel: tento panel číta jeho stav a dráhy, ktoré zverejňuje (profil rozprašovania ich môže cieliť), neimportuje vstupy ani klientov a uzol nikdy nemení, nereštartuje ani neaktualizuje.",
       "allInbounds": "Všetky vstupy",
       "selectedInbounds": "Vybrané vstupy",
+      "lanesOnlyInbounds": "Iba dráhy a stav (vstupy uzla nechať na pokoji)",
       "inboundTags": "Vstupy",
       "inboundTagsHint": "Výber sa páruje podľa značky vstupu. Prázdny výber neimportuje nič.",
       "inboundTagsPlaceholder": "Načítajte a vyberte vstupy",
@@ -3872,6 +3873,7 @@
         "wgPresharedKey": "Vopred zdieľaný kľúč (voliteľné)",
         "wgKeepalive": "Keepalive (sekundy)",
         "wgListenPort": "Port počúvania",
+        "defaultEgress": "Použiť pre odchádzajúce IPv6 tohto servera",
         "target": "Pruh pre AWG výstup (nepovinné)"
       },
       "tip": {
@@ -3900,6 +3902,7 @@
         "wgPresharedKey": "Voliteľné ďalšie zdieľané tajomstvo: riadok PresharedKey z konfigurácie sprostredkovateľa. Vyplňte, len ak ho sprostredkovateľ dal. Prázdne pri úprave ponechá uložený; pri novom tuneli prázdne znamená žiadny.",
         "wgKeepalive": "Sekundy medzi keep-alive paketmi, ktoré držia spojenie otvorené cez NAT. Odporúča sa 25; 0 vypne. Povolené 0-65535.",
         "wgListenPort": "UDP port, na ktorom tento server počúva. 0 vyberie náhodný, čo býva takmer vždy správne. Pevný port (príklad: 51820) nastavte, len ak ho vyžaduje sprostredkovateľ alebo firewall.",
+        "defaultEgress": "Urobí z tohto tunela predvolenú IPv6 trasu samotného servera. Treba to, keď server nemá natívne IPv6 (napríklad VPS iba s IPv4 a tunel 6in4) a niečo, čo na ňom beží, sa musí dostať na IPv6 adresu: odchádzajúce spojenie AWG, WireGuard alebo Xray na IPv6 koncový bod. Bez toho ide tunelom len prevádzka z jeho prefixov. Trasa existuje, len kým tunel beží, a nikdy nenahradí natívnu predvolenú IPv6 trasu (stav potom ukáže varovanie). Zdrojová adresa: hlavná adresa poolu postaveného na tomto tuneli, inak prvá adresa smerovaného prefixu, inak vlastná adresa tunela. Zapnúť to môže len jeden tunel.",
         "items": "Siete tohto poolu, po jednej na riadok: prefix ako 2001:db8:abcd::/48 alebo 198.51.100.0/28, alebo tunnel:ID (príklad: tunnel:1) pre všetky prefixy tunela. Povinné.",
         "ban6": "Veľkosť podsiete IPv6, ktorú môže cenzor zablokovať celú, ako dĺžka prefixu. Adresy pre klientov sa berú z rôznych podsietí tejto veľkosti, takže zablokovanie jednej ostatné nezasiahne. Bežne 64; 56 a 48 sú tiež časté; hodí sa ľubovoľná hodnota 1-128. Prefix poolu dlhší ako táto hodnota sa počíta ako jeden blok. Prázdne znamená 64.",
         "ban4": "To isté pre IPv4: veľkosť bloku, ktorý možno zakázať naraz. 32 je jedna adresa, 24 celá /24. Hodí sa ľubovoľná hodnota 1-32; prefix poolu dlhší ako táto hodnota sa počíta ako jeden blok. Prázdne znamená 32.",

@@ -118,7 +118,8 @@ export default function NodeFormModal({
             ...(node as unknown as Partial<NodeFormValues>),
             id: node.id,
             scheme: (node.scheme as 'http' | 'https') || base.scheme,
-            inboundSyncMode: (node.inboundSyncMode as 'all' | 'selected') || base.inboundSyncMode,
+            inboundSyncMode:
+              (node.inboundSyncMode as 'all' | 'selected' | 'lanes') || base.inboundSyncMode,
             inboundTags: node.inboundTags ?? [],
             apiToken: '',
             hasStoredToken: node.hasApiToken ?? false,
@@ -420,6 +421,7 @@ export default function NodeFormModal({
                 options={[
                   { value: 'all', label: t('pages.nodes.allInbounds') },
                   { value: 'selected', label: t('pages.nodes.selectedInbounds') },
+                  { value: 'lanes', label: t('pages.nodes.lanesOnlyInbounds') },
                 ]}
               />
             </FormField>

@@ -330,6 +330,13 @@ export function TunnelsTab() {
       max: 255,
     },
     {
+      name: 'defaultEgress',
+      label: p('f.defaultEgress'),
+      tip: p('tip.defaultEgress'),
+      kind: 'switch',
+      show: linked,
+    },
+    {
       name: 'updateUrl',
       label: p('f.updateUrl'),
       tip: p('tip.updateUrl'),
@@ -360,6 +367,7 @@ export function TunnelsTab() {
         ttl: 255,
         wgKeepalive: 25,
         wgListenPort: 0,
+        defaultEgress: false,
       }}
       toForm={(r) => ({
         ...r,
@@ -379,7 +387,8 @@ export function TunnelsTab() {
           render: (_: unknown, r: Ipv6Tunnel) => {
             const s = status[String(r.id)];
             if (!s) return <Tag>{p('state.off')}</Tag>;
-            const color = s.state === 'up' ? 'green' : s.state === 'error' ? 'red' : 'gold';
+            const color =
+              s.state === 'up' && !s.egress ? 'green' : s.state === 'error' ? 'red' : 'gold';
             return (
               <Tag color={color} title={s.detail}>
                 {p(`state.${s.state}`)}
@@ -413,6 +422,7 @@ export function tunnelFromForm(v: Values): Partial<Ipv6Tunnel> {
     wgPeerPublicKey: wg ? String(v.wgPeerPublicKey ?? '') : '',
     wgKeepalive: wg ? num(v.wgKeepalive) : 0,
     wgListenPort: wg ? num(v.wgListenPort) : 0,
+    defaultEgress: link ? Boolean(v.defaultEgress) : false,
     updateUrl: v4 ? String(v.updateUrl ?? '') : '',
     ...(wg && v.wgPrivateKey ? { wgPrivateKey: String(v.wgPrivateKey) } : {}),
     ...(wg && v.wgPresharedKey ? { wgPresharedKey: String(v.wgPresharedKey) } : {}),

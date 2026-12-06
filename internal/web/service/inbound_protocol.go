@@ -90,6 +90,10 @@ var nodeProtocolFirstRelease = map[model.Protocol]string{
 // checkNodeCanHostProtocol refuses assigning protocol to nodeID unless the
 // protocol may live on a node and that node's panel is new enough to run it.
 func checkNodeCanHostProtocol(db *gorm.DB, nodeID int, protocol model.Protocol) error {
+	var mode model.Node
+	if err := db.Select("id", "name", "inbound_sync_mode").First(&mode, nodeID).Error; err == nil && mode.InboundSyncMode == "lanes" {
+		return common.NewErrorf("node %q is in lanes-only mode: this panel does not manage its inbounds", mode.Name)
+	}
 	if !nodeEligibleProtocols[protocol] {
 		return common.NewErrorf("%s inbounds cannot be assigned to a node", protocol)
 	}

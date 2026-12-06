@@ -1083,6 +1083,7 @@ export type InboundTrafficSummary = z.infer<typeof InboundTrafficSummarySchema>;
 
 export const Ipv6TunnelSchema = z.object({
   createdAt: z.number().int(),
+  defaultEgress: z.boolean(),
   enable: z.boolean(),
   id: z.number().int(),
   innerLocal: z.string(),
@@ -1182,7 +1183,7 @@ export const NodeSchema = z.object({
   guid: z.string(),
   id: z.number().int(),
   inboundCount: z.number().int(),
-  inboundSyncMode: z.enum(['all', 'selected']),
+  inboundSyncMode: z.enum(['all', 'selected', 'lanes']),
   inboundTags: z.array(z.string()),
   lastError: z.string(),
   lastHeartbeat: z.number().int(),
@@ -1245,7 +1246,7 @@ export const NodeMutationRequestSchema = z.object({
   clearApiToken: z.boolean().optional(),
   enable: z.boolean(),
   id: z.number().int(),
-  inboundSyncMode: z.enum(['all', 'selected']),
+  inboundSyncMode: z.enum(['all', 'selected', 'lanes']),
   inboundTags: z.array(z.string()),
   name: z.string(),
   outboundTag: z.string(),

@@ -56,6 +56,9 @@ type Config struct {
 	WgListenPort    int
 	UpdateURL       string
 	UpdateSecret    string
+	// DefaultEgress asks for a main-table default route via this tunnel, with source EgressSrc.
+	DefaultEgress bool
+	EgressSrc     netip.Addr
 }
 
 // IfName is the kernel interface of a tunnel.
@@ -76,6 +79,8 @@ type Status struct {
 	Detail  string    `json:"detail"`
 	Since   time.Time `json:"since"`
 	LocalV4 string    `json:"localV4,omitempty"`
+	// Egress is a warning about the default IPv6 route of this server; empty when fine.
+	Egress string `json:"egress,omitempty"`
 }
 
 // ProbeResult is one health check: the broker's inner address and a ping from a pool address.

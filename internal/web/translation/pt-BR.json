@@ -1751,9 +1751,10 @@
       "outboundTagHint": "Roteie o tráfego da API do painel deste nó pelo outbound Xray selecionado. Um inbound de ponte loopback é adicionado automaticamente à configuração em execução e aplicado ao vivo. Deixe em branco para uma conexão direta.",
       "outboundTagPlaceholder": "Conexão direta",
       "inboundSyncMode": "Importação de inbounds",
-      "inboundSyncModeHint": "Escolha quais inbounds importar deste nó. Nós existentes importam todos por padrão.",
+      "inboundSyncModeHint": "Escolha quais entradas são importadas deste nó. Os nós existentes usam todas por padrão. «Somente faixas e estado» serve para um nó gerenciado por outro painel: este painel lê seu estado e as faixas que ele publica (um perfil de spray pode mirá-las), não importa entradas nem clientes e nunca altera, reinicia ou atualiza o nó.",
       "allInbounds": "Todos os inbounds",
       "selectedInbounds": "Inbounds selecionados",
+      "lanesOnlyInbounds": "Somente faixas e estado (não mexer nas entradas do nó)",
       "inboundTags": "Inbounds",
       "inboundTagsHint": "A seleção é comparada pela tag do inbound. Uma seleção vazia não importa nenhum.",
       "inboundTagsPlaceholder": "Carregue e selecione inbounds",
@@ -3872,6 +3873,7 @@
         "wgPresharedKey": "Chave pré-compartilhada (opcional)",
         "wgKeepalive": "Keepalive (segundos)",
         "wgListenPort": "Porta de escuta",
+        "defaultEgress": "Usar para o IPv6 de saída deste servidor",
         "target": "Faixa para uma saída AWG (opcional)"
       },
       "tip": {
@@ -3900,6 +3902,7 @@
         "wgPresharedKey": "Um segredo compartilhado extra opcional: a linha PresharedKey da configuração do provedor. Preencha só se o provedor fornecer. Vazio ao editar mantém a guardada; em um túnel novo, vazio significa nenhuma.",
         "wgKeepalive": "Segundos entre pacotes keep-alive, que mantêm a conexão aberta através de NAT. Recomendado 25; 0 desliga. Permitido 0-65535.",
         "wgListenPort": "A porta UDP em que este servidor escuta. 0 escolhe uma aleatória, o que quase sempre está certo. Defina uma porta fixa (exemplo: 51820) só se o provedor ou um firewall exigir.",
+        "defaultEgress": "Torna este túnel a rota IPv6 padrão do próprio servidor. Necessário quando o servidor não tem IPv6 nativo (por exemplo, uma VPS só IPv4 com túnel 6in4) e algo rodando nele precisa alcançar um endereço IPv6: uma saída AWG, WireGuard ou Xray para um endpoint IPv6. Sem isso, só o tráfego dos prefixos do túnel passa por ele. A rota existe apenas enquanto o túnel está ativo e nunca substitui uma rota IPv6 padrão nativa (o status mostrará um aviso). Endereço de origem: o principal de um pool criado sobre este túnel; senão o primeiro do prefixo roteado; senão o próprio endereço do túnel. Só um túnel pode ter isto ativado.",
         "items": "As redes deste pool, uma por linha: um prefixo como 2001:db8:abcd::/48 ou 198.51.100.0/28, ou tunnel:ID (exemplo: tunnel:1) para todos os prefixos de um túnel. Obrigatório.",
         "ban6": "O tamanho da sub-rede IPv6 que um censor pode bloquear inteira, como tamanho de prefixo. Os endereços dos clientes vêm de sub-redes diferentes desse tamanho, então bloquear uma não atinge as outras. O usual é 64; 56 e 48 também são comuns; qualquer valor 1-128 serve. Um prefixo do pool mais longo que este valor conta como um único bloco. Vazio significa 64.",
         "ban4": "O mesmo para IPv4: o tamanho do bloco que pode ser banido junto. 32 é um endereço, 24 uma /24 inteira. Qualquer valor 1-32 serve; um prefixo do pool mais longo que este valor conta como um único bloco. Vazio significa 32.",

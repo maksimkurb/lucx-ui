@@ -31,6 +31,9 @@ type backend interface {
 	ensureLocal(addrs []netip.Addr) error
 	// sweep removes leftovers of tunnels that no longer exist; called once per process.
 	sweep(keepIDs, keepTables map[int]bool)
+	// ensureEgress converges our default route in the main table; note explains why it was not added.
+	ensureEgress(c Config) (note string, err error)
+	dropEgress(id int)
 }
 
 // Change is one state transition, for the event bus.
@@ -49,6 +52,8 @@ type entry struct {
 	lastV4     netip.Addr
 	updatedV4  netip.Addr
 	nextUpdate time.Time
+	egressOn   bool
+	egressNote string
 }
 
 // Manager converges the desired tunnels with the kernel and tracks their health.
@@ -148,10 +153,30 @@ func (m *Manager) reconcileOne(c Config) {
 		e.lastV4 = v4
 		e.health.status.LocalV4 = v4.String()
 	}
+	m.applyEgress(e, c)
 	m.pushIPv4(e, now)
 	if after := e.health.status.State; after != before && m.OnChange != nil {
 		m.OnChange(Change{ID: c.ID, Name: c.Name, From: before, To: after, Detail: e.health.status.Detail})
 	}
+}
+
+// applyEgress keeps the main-table default route only while the tunnel is up and asks for it.
+func (m *Manager) applyEgress(e *entry, c Config) {
+	note := ""
+	if c.DefaultEgress && c.HasLink() && e.health.status.State == StateUp {
+		n, err := m.be.ensureEgress(c)
+		if err != nil {
+			n = "default IPv6 route: " + err.Error()
+		}
+		note, e.egressOn = n, true
+	} else if e.egressOn {
+		m.be.dropEgress(c.ID)
+		e.egressOn = false
+	}
+	if note != e.egressNote && note != "" {
+		logger.Warningf("ip6tunnel %s: %s", c.Name, note)
+	}
+	e.egressNote = note
 }
 
 // pushIPv4 tells the broker about a changed local IPv4; the URL is logged without its secret.
@@ -177,7 +202,14 @@ func (m *Manager) Status(id int) (Status, bool) {
 	if !ok {
 		return Status{}, false
 	}
-	return e.health.status, true
+	st := e.health.status
+	if e.egressNote != "" {
+		st.Egress = e.egressNote
+		if st.State == StateUp {
+			st.Detail = "ok; " + e.egressNote
+		}
+	}
+	return st, true
 }
 
 // StopAll removes every tunnel the manager brought up.

@@ -25,7 +25,7 @@ Provide the node's connection details:
 | **Base path**     | The node's web base path.                                             |
 | **API token**     | A Bearer token created on the node. Optional in mTLS mode, except for **Update panel** (needs `node-admin`). |
 | **TLS verify**    | `verify` (default), `skip`, `pin` (pin a cert SHA-256), or `mtls`.    |
-| **Inbound sync**  | `all` inbounds, or `selected` by tag.                                 |
+| **Inbound import**| **All inbounds**, **Selected inbounds** (by tag) or **Lanes and status only (leave the node's inbounds alone)**. See [lanes-only node](#lanes-only-node). |
 | **Outbound tag**  | Optionally reach the node **through** a named outbound (egress bridge).|
 
 The master verifies reachability when you add or test a node. It then sends a
@@ -38,6 +38,27 @@ and emitting `node.up` / `node.down` events (see the
   across restarts. A node can itself manage further nodes — the master surfaces
   those as read-only **transitive** sub-nodes (Node 1 → Node 2 → Node 3).
 </Callout>
+
+### Lanes-only node
+
+A node may be managed by another panel while you only need to target its lanes. For
+example panel charlie holds AWG outbounds whose spray profile must lead to lanes on panels
+alpha and delta, which panel bravo already manages. Add alpha and delta on charlie as nodes
+and set **Inbound import** to **Lanes and status only (leave the node's inbounds alone)**.
+
+In this mode charlie:
+
+- polls the node's status and fetches its hello, so the published lanes and pools show up;
+- imports no inbounds or clients of the node, sends it no inbounds, clients or settings,
+  deletes none of its inbounds and never restarts its Xray;
+- refuses **Restart Xray**, **Restart panel** and **Update panel** for the node and does not
+  forward traffic resets to it;
+- refuses to create an inbound on the node. If this panel already manages inbounds of the
+  node, delete or forget them first, then switch the mode.
+
+The same node can be registered on several panels: a panel in this mode only reads, so it does
+not interfere with the managing panel (bravo). The node's lanes appear in the **Lane for an
+AWG outbound** list on the **Profiles** tab ([Lanes](/docs/pools/lanes)).
 
 ### Restart a node
 

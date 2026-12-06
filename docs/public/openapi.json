@@ -4547,6 +4547,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "defaultEgress": {
+            "description": "DefaultEgress routes this server's own IPv6 through the tunnel (main-table default route); one tunnel only.",
+            "example": false,
+            "type": "boolean"
+          },
           "enable": {
             "example": true,
             "type": "boolean"
@@ -4651,6 +4656,7 @@
         },
         "required": [
           "createdAt",
+          "defaultEgress",
           "enable",
           "id",
           "innerLocal",
@@ -4912,7 +4918,8 @@
           "inboundSyncMode": {
             "enum": [
               "all",
-              "selected"
+              "selected",
+              "lanes"
             ],
             "type": "string"
           },
@@ -5209,7 +5216,8 @@
           "inboundSyncMode": {
             "enum": [
               "all",
-              "selected"
+              "selected",
+              "lanes"
             ],
             "type": "string"
           },
@@ -10802,6 +10810,7 @@
                   "obj": [
                     {
                       "createdAt": 0,
+                      "defaultEgress": false,
                       "enable": true,
                       "id": 1,
                       "innerLocal": "2001:db8:1::2/64",
@@ -10878,6 +10887,7 @@
                   "success": true,
                   "obj": {
                     "createdAt": 0,
+                    "defaultEgress": false,
                     "enable": true,
                     "id": 1,
                     "innerLocal": "2001:db8:1::2/64",
@@ -10964,6 +10974,7 @@
                   "success": true,
                   "obj": {
                     "createdAt": 0,
+                    "defaultEgress": false,
                     "enable": true,
                     "id": 1,
                     "innerLocal": "2001:db8:1::2/64",
@@ -11044,7 +11055,7 @@
         "tags": [
           "IPv6 tunnels"
         ],
-        "summary": "Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, and the local IPv4 used to reach the broker. A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.",
+        "summary": "Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, the local IPv4 used to reach the broker, and egress, a warning that the tunnel could not be set as the default IPv6 route of this host (only with the defaultEgress option). A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.",
         "operationId": "get_panel_api_ip6tunnels_status",
         "responses": {
           "200": {
@@ -22908,7 +22919,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. Responses expose hasApiToken only.",
+        "summary": "Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. inboundSyncMode is all (default), selected (with inboundTags) or lanes: lanes only reads the node (status and published lanes), imports no inbound and never writes to it. Responses expose hasApiToken only.",
         "operationId": "post_panel_api_nodes_add",
         "requestBody": {
           "required": true,

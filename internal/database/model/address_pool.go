@@ -24,6 +24,9 @@ type Ipv6Tunnel struct {
 	RouteTable  int      `json:"routeTable" form:"routeTable" example:"4600"`
 	RulePrio    int      `json:"rulePriority" form:"rulePriority" gorm:"column:rule_priority" example:"4600"`
 
+	// DefaultEgress routes this server's own IPv6 through the tunnel (main-table default route); one tunnel only.
+	DefaultEgress bool `json:"defaultEgress" form:"defaultEgress" gorm:"column:default_egress" example:"false"`
+
 	// The Wg fields are used by type wireguard only. The broker is the single peer, so its
 	// preshared key, keepalive (0 = off) and our listen port (0 = random) live on the tunnel.
 	WgPrivateKey    string `json:"wgPrivateKey,omitempty" form:"wgPrivateKey" gorm:"column:wg_private_key"`

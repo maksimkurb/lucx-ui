@@ -134,6 +134,22 @@ func validateTunnel(t *model.Ipv6Tunnel) error {
 	if t.Local == "" {
 		t.Local = "auto"
 	}
+	if t.Type == "none" {
+		t.DefaultEgress = false
+	}
+	return nil
+}
+
+// checkDefaultEgress lets only one tunnel carry this server's outgoing IPv6.
+func checkDefaultEgress(t *model.Ipv6Tunnel) error {
+	if !t.DefaultEgress {
+		return nil
+	}
+	var other model.Ipv6Tunnel
+	err := database.GetDB().Where("default_egress = ? AND id != ?", true, t.Id).First(&other).Error
+	if err == nil {
+		return fmt.Errorf("tunnel %q already carries this server's outgoing IPv6; turn that option off first", other.Name)
+	}
 	return nil
 }
 
@@ -172,6 +188,9 @@ func (s *Ipv6TunnelService) Add(t *model.Ipv6Tunnel) (*model.Ipv6Tunnel, error) 
 	if err := validateTunnel(t); err != nil {
 		return nil, err
 	}
+	if err := checkDefaultEgress(t); err != nil {
+		return nil, err
+	}
 	if err := s.assignTable(t); err != nil {
 		return nil, err
 	}
@@ -197,6 +216,9 @@ func (s *Ipv6TunnelService) Update(t *model.Ipv6Tunnel) (*model.Ipv6Tunnel, erro
 		t.WgPresharedKey = old.WgPresharedKey
 	}
 	if err := validateTunnel(t); err != nil {
+		return nil, err
+	}
+	if err := checkDefaultEgress(t); err != nil {
 		return nil, err
 	}
 	if err := s.assignTable(t); err != nil {
@@ -236,6 +258,10 @@ func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []n
 	if err != nil {
 		return nil, nil, err
 	}
+	pools, err := (&AddressPoolService{}).List()
+	if err != nil {
+		return nil, nil, err
+	}
 	placed := map[netip.Addr]bool{}
 	for _, r := range rows {
 		c := ip6tunnel.Config{
@@ -260,6 +286,9 @@ func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []n
 				}
 			}
 		}
+		if r.DefaultEgress && r.Type != "none" {
+			s.applyEgress(&c, pools)
+		}
 		cfgs = append(cfgs, c)
 	}
 	for _, a := range canon {
@@ -268,6 +297,33 @@ func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []n
 		}
 	}
 	return cfgs, local, nil
+}
+
+// applyEgress picks the source of the main-table default route and keeps it on the tunnel.
+func (s *Ipv6TunnelService) applyEgress(c *ip6tunnel.Config, pools []*model.AddressPool) {
+	var canon []netip.Addr
+	for _, p := range pools {
+		for _, it := range p.Items {
+			if it.Source != addrpool.SourceTunnel || it.TunnelId != c.ID {
+				continue
+			}
+			if spec, err := (&AddressPoolService{}).Resolve(p.Id); err == nil && spec.Canonical6.IsValid() {
+				canon = append(canon, spec.Canonical6)
+			}
+			break
+		}
+	}
+	c.DefaultEgress = true
+	c.EgressSrc = ip6tunnel.EgressSource(canon, c.Prefixes, c.InnerLocal)
+	if !c.EgressSrc.IsValid() || (c.InnerLocal.IsValid() && c.EgressSrc == c.InnerLocal.Addr()) {
+		return
+	}
+	for _, a := range c.Canonicals {
+		if a == c.EgressSrc {
+			return
+		}
+	}
+	c.Canonicals = append(c.Canonicals, c.EgressSrc)
 }
 
 // rtTablesFile lists the named routing tables of the host; a var so tests can point elsewhere.
