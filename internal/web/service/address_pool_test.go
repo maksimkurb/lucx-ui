@@ -246,7 +246,7 @@ func TestAddressPoolRejectsBadItems(t *testing.T) {
 	for name, p := range map[string]model.AddressPool{
 		"missing tunnel":         {Name: "a", Items: []model.PoolItem{{Source: "tunnel", TunnelId: 99}}},
 		"bad prefix":             {Name: "b", Items: []model.PoolItem{{Source: "static", Prefix: "nope"}}},
-		"bad ban":                {Name: "c", Ban6: 60, Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
+		"bad ban":                {Name: "c", Ban6: 129, Canonical6: "2001:db8::5", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
 		"canonical outside":      {Name: "d", Canonical6: "2001:db9::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
 		"empty":                  {Name: "e"},
 		"canonical wrong family": {Name: "f", Canonical4: "2001:db8::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
@@ -255,6 +255,23 @@ func TestAddressPoolRejectsBadItems(t *testing.T) {
 		if _, err := ps.Add(&pp); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+func TestAddressPoolAcceptsAnyBanLength(t *testing.T) {
+	poolTestDB(t)
+	ps := &AddressPoolService{}
+	for i, c := range []struct{ ban6, ban4 int }{{60, 29}, {62, 30}, {127, 31}, {128, 32}, {1, 1}} {
+		out, err := ps.Add(&model.AddressPool{
+			Name: fmt.Sprintf("ban-%d", i), Ban6: c.ban6, Ban4: c.ban4, Canonical6: "2001:db8::5", Canonical4: "198.51.100.5",
+			Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}, {Source: "static", Prefix: "198.51.100.0/24"}},
+		})
+		if err != nil || out.Ban6 != c.ban6 || out.Ban4 != c.ban4 {
+			t.Fatalf("ban /%d and /%d: %+v %v", c.ban6, c.ban4, out, err)
+		}
+	}
+	if _, err := ps.Add(&model.AddressPool{Name: "bad4", Ban4: 33, Canonical6: "2001:db8::5", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}}); err == nil {
+		t.Fatal("an IPv4 ban of /33 must be refused")
 	}
 }
 

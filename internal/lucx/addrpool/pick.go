@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/bits"
 	"net/netip"
+	"slices"
 	"sort"
 )
 
@@ -31,46 +32,56 @@ func (s Spec) unitCount(p netip.Prefix) uint64 {
 	}
 	n := uint64(1) << shift
 	if s.skipsEnds(p) {
-		n -= uint64(len(s.reservedOffsets(p)))
-		if c := s.canonicalSlot(p); c >= 0 && !s.isReserved(p, uint32(c)) {
-			n--
-		}
+		n -= uint64(len(s.skippedOffsets(p)))
 	}
 	return n
 }
 
-// reservedOffsets are the offsets inside an IPv4 prefix split into single addresses that are never
-// handed out: the network and broadcast addresses, and the first host, which providers use as gateway
-// (not for a prefix smaller than a /29, where it would leave too few hosts).
-func (s Spec) reservedOffsets(p netip.Prefix) []uint32 {
-	size := uint32(1) << (32 - p.Bits())
-	if size >= 8 {
-		return []uint32{0, 1, size - 1}
-	}
-	return []uint32{0, size - 1}
-}
+// prefixHostBits is the number of address bits below the prefix.
+func prefixHostBits(p netip.Prefix) int { return p.Addr().BitLen() - p.Bits() }
 
-func (s Spec) isReserved(p netip.Prefix, off uint32) bool {
-	for _, r := range s.reservedOffsets(p) {
-		if r == off {
-			return true
-		}
-	}
-	return false
-}
-
-// skipsEnds is true for an IPv4 prefix split into single addresses: its network and broadcast addresses are not hosts.
+// skipsEnds is true for a prefix split into single addresses (/32 or /128 units) that is small
+// enough to count offsets in: its network address and gateway are not handed out.
 func (s Spec) skipsEnds(p netip.Prefix) bool {
-	return p.Addr().Is4() && s.unitLen(p) == 32 && p.Bits() < 31
+	hb := prefixHostBits(p)
+	return s.unitLen(p) == p.Addr().BitLen() && hb >= 2 && hb <= maxUnitBits
+}
+
+// reservedOffsets are the offsets inside a prefix of single addresses that are never handed out:
+// the network address, the first host (providers use it as gateway, unless the prefix is below
+// 8 addresses) and, for IPv4 only, the broadcast address.
+func (s Spec) reservedOffsets(p netip.Prefix) []uint64 {
+	size := uint64(1) << prefixHostBits(p)
+	out := []uint64{0}
+	if size >= 8 {
+		out = append(out, 1)
+	}
+	if p.Addr().Is4() {
+		out = append(out, size-1)
+	}
+	return out
+}
+
+// skippedOffsets is reservedOffsets plus the canonical slot, ascending.
+func (s Spec) skippedOffsets(p netip.Prefix) []uint64 {
+	out := s.reservedOffsets(p)
+	if c := s.canonicalSlot(p); c >= 0 && !slices.Contains(out, uint64(c)) {
+		out = append(out, uint64(c))
+	}
+	slices.Sort(out)
+	return out
 }
 
 // canonicalSlot is the offset of the canonical address inside p, or -1.
 func (s Spec) canonicalSlot(p netip.Prefix) int {
-	if !s.Canonical4.IsValid() || !p.Contains(s.Canonical4) {
+	c := s.Canonical6
+	if p.Addr().Is4() {
+		c = s.Canonical4
+	}
+	if !c.IsValid() || !p.Contains(c) || prefixHostBits(p) > maxUnitBits {
 		return -1
 	}
-	c, b := s.Canonical4.As4(), p.Masked().Addr().As4()
-	return int((uint32(c[0])<<24 | uint32(c[1])<<16 | uint32(c[2])<<8 | uint32(c[3])) - (uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])))
+	return int(toU128(c).lo - toU128(p.Masked().Addr()).lo)
 }
 
 // Units is the number of distinct ban units in the pool, saturating.
@@ -204,6 +215,18 @@ func (u u128) addr() netip.Addr {
 	return netip.AddrFrom16(b)
 }
 
+func (u u128) shl(n int) u128 {
+	switch {
+	case n == 0:
+		return u
+	case n >= 128:
+		return u128{}
+	case n >= 64:
+		return u128{hi: u.lo << (n - 64)}
+	}
+	return u128{hi: u.hi<<n | u.lo>>(64-n), lo: u.lo << n}
+}
+
 func (u u128) add(v u128) u128 {
 	lo, carry := bits.Add64(u.lo, v.lo, 0)
 	hi, _ := bits.Add64(u.hi, v.hi, carry)
@@ -222,6 +245,28 @@ func shl(v uint64, n int) u128 {
 	return u128{v >> (64 - n), v << n}
 }
 
+// skipOffset maps the idx-th usable single address to its offset in the prefix.
+func skipOffset(idx uint64, skipped []uint64) uint64 {
+	off := idx
+	for _, r := range skipped {
+		if r <= off {
+			off++
+		}
+	}
+	return off
+}
+
+// randBits draws n random bits (0..128).
+func randBits(r *drng, n int) u128 {
+	switch {
+	case n <= 0:
+		return u128{}
+	case n <= 64:
+		return u128{lo: r.Uint64() >> (64 - n)}
+	}
+	return u128{hi: r.Uint64() >> (128 - n), lo: r.Uint64()}
+}
+
 // addrIn builds the address of unit idx inside p with a random host part.
 func (s Spec) addrIn(r *drng, p netip.Prefix, idx uint64) netip.Addr {
 	unitLen := s.unitLen(p)
@@ -229,26 +274,32 @@ func (s Spec) addrIn(r *drng, p netip.Prefix, idx uint64) netip.Addr {
 		return s.addrIn4(r, p, unitLen, idx)
 	}
 	hostBits := 128 - unitLen
-	base := toU128(p.Masked().Addr()).add(shl(idx, hostBits))
+	// Past maxUnitBits units idx only names a block; the bits below it are drawn so the whole prefix is used.
+	extra := max(unitLen-p.Bits()-maxUnitBits, 0)
+	if s.skipsEnds(p) {
+		off := skipOffset(idx, s.skippedOffsets(p))
+		return toU128(p.Masked().Addr()).add(u128{lo: off}).addr()
+	}
+	base := toU128(p.Masked().Addr()).add(shl(idx, hostBits+extra))
+	if extra > 0 {
+		base = base.add(randBits(r, extra).shl(hostBits))
+	}
+	if hostBits == 0 {
+		return base.addr()
+	}
 	for {
+		// The draw order is part of the wire format: clients derive the same tables from it.
 		var host u128
-		switch {
-		case hostBits >= 64:
+		if hostBits >= 64 {
 			host = u128{hi: r.Uint64() & (math.MaxUint64 >> (128 - hostBits)), lo: r.Uint64()}
 			if hostBits == 64 {
 				host.hi = 0
 			}
-		default:
+		} else {
 			host = u128{lo: r.Uint64() & (1<<hostBits - 1)}
 		}
-		if hostBits == 0 {
-			return base.addr()
-		}
 		cand := base.add(host).addr()
-		if (host == u128{}) || (host == u128{lo: 1}) || cand == s.Canonical6 {
-			if hostBits < 3 {
-				return cand
-			}
+		if cand == s.Canonical6 || (hostBits >= 3 && extra == 0 && (host == u128{} || host == u128{lo: 1})) {
 			continue
 		}
 		return cand
@@ -257,28 +308,19 @@ func (s Spec) addrIn(r *drng, p netip.Prefix, idx uint64) netip.Addr {
 
 func (s Spec) addrIn4(r *drng, p netip.Prefix, unitLen int, idx uint64) netip.Addr {
 	b := p.Masked().Addr().As4()
-	base := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+	pbase := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
 	hostBits := 32 - unitLen
-	base += uint32(idx << hostBits)
+	if s.skipsEnds(p) {
+		return v4(pbase + uint32(skipOffset(idx, s.skippedOffsets(p))))
+	}
+	base := pbase + uint32(idx<<hostBits)
 	if hostBits == 0 {
-		if s.skipsEnds(p) {
-			// unit idx counts usable hosts: skip the reserved offsets and the canonical one
-			res := s.reservedOffsets(p)
-			off := idx + 1
-			if len(res) == 3 {
-				off++
-			}
-			if c := s.canonicalSlot(p); c >= 0 && !s.isReserved(p, uint32(c)) && off >= uint64(c) {
-				off++
-			}
-			return v4(uint32(p.Masked().Addr().As4()[0])<<24 | uint32(p.Masked().Addr().As4()[1])<<16 | uint32(p.Masked().Addr().As4()[2])<<8 | uint32(p.Masked().Addr().As4()[3]) + uint32(off))
-		}
 		return v4(base)
 	}
 	for {
 		host := uint32(r.Uint64() & (1<<hostBits - 1))
 		cand := v4(base + host)
-		if hostBits >= 2 && (host == 0 || (host == 1 && hostBits >= 3) || host == 1<<hostBits-1 || cand == s.Canonical4) {
+		if cand == s.Canonical4 || (hostBits >= 2 && (host == 0 || (host == 1 && hostBits >= 3) || host == 1<<hostBits-1)) {
 			continue
 		}
 		return cand
