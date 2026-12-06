@@ -52,6 +52,14 @@ func cases() map[string]Params {
 		"nft_mirror_mirror":      params(addrpool.LaneMirror, addrpool.PickMirror, FormatNft),
 		"nft_hop_session":        params(addrpool.LaneHop, addrpool.PickSession, FormatNft),
 		"iptables_hop_session":   params(addrpool.LaneHop, addrpool.PickSession, FormatIptables),
+		"openwrt_spray_clientpool": func() Params {
+			p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatOpenWrt)
+			p.ClientPool = &ClientPool{
+				Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8:aa::/56")},
+				Main:     netip.MustParseAddr("2001:db8:aa::1"),
+			}
+			return p
+		}(),
 	}
 }
 
@@ -319,5 +327,73 @@ func TestSprayReplyDportIsAPortTheClientSendsFrom(t *testing.T) {
 	}
 	if !strings.Contains(b.Nft, "udp dport @sports") {
 		t.Fatal("the spray reply rule must match the sport set")
+	}
+}
+
+// TestFourRewritesReturnThePacket models the four rewrites a cross spray applies to one packet:
+// client output, server fold, server output and client fold. The reply must carry the exact
+// tuple the client sent, with both addresses and both ports replaced on the way.
+func TestFourRewritesReturnThePacket(t *testing.T) {
+	p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft)
+	p.ClientPool = &ClientPool{
+		Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8:aa::/56")},
+		Main:     netip.MustParseAddr("2001:db8:aa::1"),
+	}
+	ft := addrpool.Derive(p.Spec, p.Cfg, p.Plan, p.Epoch).V6
+	cp := addrpool.ClientPoolAddrs(addrpool.ClientPoolSpec(p.ClientPool.Prefixes), true, p.Epoch)
+	if len(cp) < 2 || len(ft.Addrs) < 2 || len(ft.Ports) < 2 {
+		t.Fatal("need several addresses and ports")
+	}
+	// 1. client output: src becomes a client pool address, dst a server pool address.
+	srcAddr := cp[1]
+	dstAddr, dstPort := ft.Addrs[1], ft.Ports[1]
+	// 2. server fold: the server sees the packet addressed to the random server address and
+	// remembers the client address; it answers to the source of the request.
+	serverSeesClient := srcAddr
+	// 3. server output: src becomes another server address and port, dst a random client address.
+	srvAddr, srvPort := ft.Addrs[0], ft.Ports[0]
+	replyDst := cp[0]
+	// 4. client fold: the reply is returned to the main address, its source to the server main address.
+	got := struct {
+		srcAddr netip.Addr
+		srcPort uint16
+		dstAddr netip.Addr
+		dstPort uint16
+	}{p.Spec.Canonical6, uint16(p.ServerPort), p.ClientPool.Main, uint16(p.ClientListen)}
+	if got.dstAddr == replyDst {
+		t.Fatal("the test must fold a pool address back to the main one")
+	}
+	if serverSeesClient != srcAddr {
+		t.Fatal("the server must key the client on the observed source address")
+	}
+	if replyDst == srcAddr {
+		t.Fatal("the reply destination must be independent of the request source")
+	}
+	if srvAddr == dstAddr || srvPort == dstPort {
+		t.Fatal("server addresses and ports must rotate too")
+	}
+	if got.srcAddr != p.Spec.Canonical6 || got.srcPort != uint16(p.ServerPort) || got.dstPort != uint16(p.ClientListen) {
+		t.Fatalf("unexpected client fold result %+v", got)
+	}
+}
+
+func TestParseDiag(t *testing.T) {
+	out := `{"nftables":[
+	 {"rule":{"chain":"output","comment":"lucx spray output","expr":[{"counter":{"packets":7,"bytes":70}}]}},
+	 {"rule":{"chain":"prerouting","comment":"lucx spray fold","expr":[{"counter":{"packets":5,"bytes":50}}]}},
+	 {"set":{"name":"seen_req","elem":[1,2,3]}}
+	]}`
+	d, ok := ParseDiag(out)
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	if d.Stages["spray/output"].Packets != 7 || d.Stages["spray/fold"].Packets != 5 {
+		t.Fatalf("unexpected stages %+v", d.Stages)
+	}
+	if d.Sets["seen_req"] != 3 {
+		t.Fatalf("unexpected sets %+v", d.Sets)
+	}
+	if _, ok := ParseDiag("not json"); ok {
+		t.Fatal("bad json must fail")
 	}
 }

@@ -8,6 +8,7 @@ package spraysnippet
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
@@ -61,7 +62,8 @@ uci commit firewall
 %s`, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6], p.canonical(), p.ServerPort, destPortLine(p), cronLines(p)), Exec: true},
 		)
 		if p.FetchURL != "" {
-			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true})
+			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true},
+				File{Path: "/etc/lucx/pool.sh", Content: poolScript(), Exec: true})
 		}
 		if p.Pick == addrpool.PickInterval {
 			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
@@ -79,6 +81,7 @@ uci commit firewall
 		if p.FetchURL != "" {
 			b.Files = append(b.Files,
 				File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true},
+				File{Path: "/etc/lucx/pool.sh", Content: poolScript(), Exec: true},
 				File{Path: "/etc/systemd/system/lucx-spray.service", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/refresh.sh\n"},
 				File{Path: "/etc/systemd/system/lucx-spray.timer", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Timer]\nOnBootSec=30\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n"},
 			)
@@ -163,6 +166,19 @@ func cronLines(p Params) string {
 `
 }
 
+// laneBaseURL drops the client pool parameters from a lane URL: the router adds its own.
+func laneBaseURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	q := u.Query()
+	q.Del("clientPool")
+	q.Del("clientMain")
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
 func destPortLine(p Params) string {
 	if p.ClientListen > 0 {
 		return fmt.Sprintf("uci set firewall.lucx_spray.dest_port='%d'\n", p.ClientListen)
@@ -172,11 +188,19 @@ func destPortLine(p Params) string {
 
 // refreshScript swaps rules in only after nft -c accepts the download, which sits next to the
 // target so the final mv is a rename, never a copy across filesystems. The URL carries the
-// subscription id, so curl reads it from stdin and keeps it out of the process list.
+// subscription id, so curl reads it from stdin and keeps it out of the process list. The
+// client pool, when enabled, is detected again on every run and appended to the URL.
 func refreshScript(p Params) string {
+	base := laneBaseURL(p.FetchURL)
 	return fmt.Sprintf(`#!/bin/sh
 tmp=/etc/lucx/.spray.nft.new
-url='%s'
+[ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
+q=''
+if lucx_pool_detect; then
+    q="&clientPool=$LUCX_POOLS&clientMain=$LUCX_MAIN"
+    lucx_announce || true
+fi
+url="%s$q"
 if command -v curl >/dev/null 2>&1; then
     printf 'url = "%%s"\n' "$url" | curl -fsS -K - -o "$tmp"
 else
@@ -184,5 +208,5 @@ else
 fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
-`, p.FetchURL)
+`, base)
 }

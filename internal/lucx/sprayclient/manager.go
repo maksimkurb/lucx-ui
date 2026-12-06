@@ -203,6 +203,25 @@ func (m *Manager) Errors() map[string]string {
 	return out
 }
 
+// Diag reports the per-stage counters and set sizes of the loaded table of key.
+func (m *Manager) Diag(key string) (spraysnippet.Diag, bool) {
+	m.mu.Lock()
+	out, err := m.run("", "-j", "list", "table", "inet", tableName(key))
+	m.mu.Unlock()
+	if err != nil {
+		return spraysnippet.Diag{Stages: map[string]spraysnippet.Counter{}, Sets: map[string]int{}}, false
+	}
+	return spraysnippet.ParseDiag(out)
+}
+
+// UsesClientPool reports whether the loaded rules of key rewrite the source address to a client pool.
+func (m *Manager) UsesClientPool(key string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.entries[key]
+	return ok && e.Params.ClientPool != nil
+}
+
 // Start runs the interval goroutine; it is safe to call twice.
 func (m *Manager) Start() {
 	m.mu.Lock()

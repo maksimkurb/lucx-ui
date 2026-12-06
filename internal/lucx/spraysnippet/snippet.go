@@ -28,6 +28,13 @@ const (
 // DefaultTable is the nft table the rules live in, apart from the router's own firewall.
 const DefaultTable = "lucx_spray"
 
+// ClientPool is the client's own address pool for a spray lane: outgoing requests leave from
+// a random address of it and replies to any of its addresses are folded back to Main.
+type ClientPool struct {
+	Prefixes []netip.Prefix
+	Main     netip.Addr
+}
+
 // Params is everything one (client, lane) rule set is rendered from.
 type Params struct {
 	Format       Format
@@ -46,6 +53,7 @@ type Params struct {
 	Table        string
 	Slot         int
 	FetchURL     string
+	ClientPool   *ClientPool
 }
 
 // File is one file of a bundle.
@@ -123,6 +131,24 @@ func Validate(p Params) error {
 	}
 	if p.Format != FormatOpenWrt && p.Format != FormatNft && p.Format != FormatIptables {
 		return fmt.Errorf("unknown format %q", p.Format)
+	}
+	if p.ClientPool != nil {
+		if p.Lane != addrpool.LaneSpray {
+			return fmt.Errorf("a client address pool needs lane spray")
+		}
+		if p.Format == FormatIptables {
+			return fmt.Errorf("iptables cannot rewrite the client address per packet: use nftables for a client address pool")
+		}
+		if !p.ClientPool.Main.IsValid() || p.ClientPool.Main.Is4() == p.V6 {
+			return fmt.Errorf("the client main address %s is not of the %s family", p.ClientPool.Main, map[bool]string{true: "IPv6", false: "IPv4"}[p.V6])
+		}
+		var list []string
+		for _, c := range p.ClientPool.Prefixes {
+			list = append(list, c.String())
+		}
+		if _, err := addrpool.ParseClientPool(list); err != nil {
+			return err
+		}
 	}
 	return nil
 }

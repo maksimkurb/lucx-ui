@@ -233,3 +233,48 @@ func TestMirrorPrevEpochComesFromTheStoredOldConfig(t *testing.T) {
 		t.Fatal("the test must tell the stored config from the recomputed one")
 	}
 }
+
+func TestClientPoolRewritesReplyAddress(t *testing.T) {
+	tb := goldenCases()["spray"]
+	tb.ClientPools = []ClientPool{{Key: "c0", Prefixes: pfx("2001:db8:aa::/56")}}
+	out, err := Generate(tb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"set cpool_c06 {", "elements = { 2001:db8:aa::/56 }", "map caddr_c06 {",
+		"ip6 daddr @cpool_c06", "ip6 daddr set numgen random mod",
+		"comment \"lucx spray spray lucx-ui:address-pool\"",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	addrs := clientPoolAddrs(tb.ClientPools[0], true, tb.Lanes[0].Epoch)
+	for _, a := range addrs {
+		if !strings.Contains(out, a.String()) {
+			t.Fatalf("address %s is missing from the map", a)
+		}
+	}
+	if got := clientPoolAddrs(tb.ClientPools[0], false, 1); got != nil {
+		t.Fatalf("a v6 client pool must add no v4 map, got %v", got)
+	}
+}
+
+func TestClientPoolNeedsSpray(t *testing.T) {
+	tb := goldenCases()["mirror"]
+	tb.ClientPools = []ClientPool{{Key: "c0", Prefixes: pfx("2001:db8:aa::/56")}}
+	if err := Validate(tb); err == nil {
+		t.Fatal("a client pool without a spray lane must be refused")
+	}
+	bad := goldenCases()["spray"]
+	bad.ClientPools = []ClientPool{{Key: "c0", Prefixes: pfx("2001:db8::/8")}}
+	if err := Validate(bad); err == nil {
+		t.Fatal("a too wide client prefix must be refused")
+	}
+	dup := goldenCases()["spray"]
+	dup.ClientPools = []ClientPool{{Key: "c0", Prefixes: pfx("2001:db8:aa::/56")}, {Key: "c0", Prefixes: pfx("2001:db8:bb::/56")}}
+	if err := Validate(dup); err == nil {
+		t.Fatal("a repeated key must be refused")
+	}
+}

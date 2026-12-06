@@ -42,13 +42,22 @@ type PrevEpoch struct {
 	Epoch int
 }
 
+// ClientPool is one client's own address pool: the server answers to a random address
+// of it instead of the address that sent the last request. Key is a short stable id.
+type ClientPool struct {
+	Key      string
+	Prefixes []netip.Prefix
+}
+
 // Table is everything one inbound's nft table is rendered from.
 type Table struct {
 	InboundID int
 	Listen    int
 	Spec      addrpool.Spec
 	Lanes     []LaneTable
-	CtTimeout bool
+	// ClientPools are the pools of the clients of this inbound, deterministic order.
+	ClientPools []ClientPool
+	CtTimeout   bool
 }
 
 // TableName is the nft table of an inbound.
@@ -89,6 +98,26 @@ func Validate(t Table) error {
 	}
 	if seen[addrpool.LaneSpray] && len(t.Lanes) > 1 {
 		return fmt.Errorf("lane spray sprays every reply of the inbound, so no other lane can share it")
+	}
+	if !seen[addrpool.LaneSpray] && len(t.ClientPools) > 0 {
+		return fmt.Errorf("a client address pool needs a spray lane")
+	}
+	if len(t.ClientPools) > addrpool.MaxClientPoolPrefixes*addrpool.MaxClientPoolPrefixes {
+		return fmt.Errorf("too many client address pools")
+	}
+	keys := map[string]bool{}
+	for _, cp := range t.ClientPools {
+		if cp.Key == "" || keys[cp.Key] {
+			return fmt.Errorf("client address pool key %q is empty or repeated", cp.Key)
+		}
+		keys[cp.Key] = true
+		var list []string
+		for _, p := range cp.Prefixes {
+			list = append(list, p.String())
+		}
+		if _, err := addrpool.ParseClientPool(list); err != nil {
+			return fmt.Errorf("client address pool %s: %w", cp.Key, err)
+		}
 	}
 	if len(t.Spec.Prefixes) == 0 {
 		return fmt.Errorf("the pool has no prefixes")
@@ -233,6 +262,10 @@ func Generate(t Table) (string, error) {
 			w.line(1, "}")
 		}
 	}
+	if hasSpray(lanes) {
+		writeDiagSets(&w, vs)
+		writeClientPoolData(&w, t, lanes, vs)
+	}
 	for _, l := range lanes {
 		for _, f := range vs {
 			writeLaneData(&w, t, l, f)
@@ -251,6 +284,64 @@ func joinPrefixes(ps []netip.Prefix) string {
 		s[i] = p.String()
 	}
 	return strings.Join(s, ", ")
+}
+
+// sprayEpoch is the epoch of the spray lane: client pool lists rotate with it.
+func sprayEpoch(lanes []LaneTable) int {
+	for _, l := range lanes {
+		if l.Cfg.Lane == addrpool.LaneSpray {
+			return l.Epoch
+		}
+	}
+	return 1
+}
+
+// writeDiagSets adds the dynamic sets the diagnostics read: distinct destinations and ports
+// of requests and of replies seen in the last ten minutes.
+func writeDiagSets(w *writer, vs []famView) {
+	for _, f := range vs {
+		for _, name := range []string{"seen_req", "seen_rep"} {
+			w.line(1, "set %s%s {", name, f.suffix)
+			w.line(2, "type %s_addr . inet_service", map[bool]string{true: "ipv6", false: "ipv4"}[f.v6])
+			w.line(2, "flags dynamic,timeout")
+			w.line(2, "timeout 10m")
+			w.line(2, "size 65536")
+			w.line(1, "}")
+		}
+	}
+}
+
+// writeClientPoolData declares one prefix set and one random address map per client pool.
+func writeClientPoolData(w *writer, t Table, lanes []LaneTable, vs []famView) {
+	epoch := sprayEpoch(lanes)
+	for _, cp := range t.ClientPools {
+		spec := addrpool.ClientPoolSpec(cp.Prefixes)
+		for _, f := range vs {
+			ps := spec.Family(f.v6).Prefixes
+			addrs := addrpool.ClientPoolAddrs(spec, f.v6, epoch)
+			if len(ps) == 0 || len(addrs) == 0 {
+				continue
+			}
+			w.line(1, "set cpool_%s%s {", cp.Key, f.suffix)
+			w.line(2, "type %s_addr", map[bool]string{true: "ipv6", false: "ipv4"}[f.v6])
+			w.line(2, "flags interval")
+			w.line(2, "elements = { %s }", joinPrefixes(ps))
+			w.line(1, "}")
+			w.line(1, "map caddr_%s%s {", cp.Key, f.suffix)
+			w.line(2, "typeof numgen random mod %d : %s daddr", len(addrs), f.ip)
+			w.line(2, "elements = {")
+			for i, a := range addrs {
+				w.line(3, "%d : %s,", i, a)
+			}
+			w.line(2, "}")
+			w.line(1, "}")
+		}
+	}
+}
+
+// clientPoolAddrs is the address list of one client pool for a family at epoch.
+func clientPoolAddrs(cp ClientPool, v6 bool, epoch int) []netip.Addr {
+	return addrpool.ClientPoolAddrs(addrpool.ClientPoolSpec(cp.Prefixes), v6, epoch)
 }
 
 func writeLaneData(w *writer, t Table, l LaneTable, f famView) {
@@ -321,8 +412,12 @@ func writeRaw(w *writer, t Table, lanes []LaneTable, vs []famView) {
 		for _, f := range vs {
 			base := fmt.Sprintf("%s daddr @pool%s udp dport %s", f.ip, f.suffix, portRange(l))
 			fold := fmt.Sprintf("notrack %s daddr set %s udp dport set %d", f.ip, f.canonical, t.Listen)
+			stage := "fold"
 			if l.Cfg.Lane == addrpool.LaneMirror || l.Cfg.Lane == addrpool.LaneSpray {
 				fold = fmt.Sprintf("update @peers%s { %s saddr%s } ", f.suffix, f.ip, peerKey(lanes, "saddr", "sport")) + fold
+			}
+			if l.Cfg.Lane == addrpool.LaneSpray {
+				fold = fmt.Sprintf("update @seen_req%s { %s daddr . udp dport } ", f.suffix, f.ip) + fold
 			}
 			switch l.Cfg.Lane {
 			case addrpool.LaneHop:
@@ -330,9 +425,9 @@ func writeRaw(w *writer, t Table, lanes []LaneTable, vs []famView) {
 					w.line(2, `%s ct timeout set "hop_udp%s" counter comment "lucx hop %s"`, base, f.suffix, OwnerComment)
 				}
 			case addrpool.LaneMirror:
-				w.line(2, `%s udp sport @s2a%s %s counter comment "lucx mirror %s"`, base, f.suffix, fold, OwnerComment)
+				w.line(2, `%s udp sport @s2a%s %s counter comment "lucx mirror %s %s"`, base, f.suffix, fold, stage, OwnerComment)
 			default:
-				w.line(2, `%s %s counter comment "lucx %s %s"`, base, fold, l.Cfg.Lane, OwnerComment)
+				w.line(2, `%s %s counter comment "lucx %s %s %s"`, base, fold, l.Cfg.Lane, stage, OwnerComment)
 			}
 		}
 	}
@@ -387,8 +482,22 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 				if f.v6 {
 					ft = d.V6
 				}
-				w.line(2, `%s %s daddr%s @peers%s notrack%s %s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s counter comment "lucx spray %s"`,
-					from, f.ip, peerKey(lanes, "daddr", "dport"), f.suffix, flow, f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix, OwnerComment)
+				base := fmt.Sprintf("%s %s daddr @peers%s", from, f.ip, f.suffix)
+				src := fmt.Sprintf("%s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s",
+					f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix)
+				seen := fmt.Sprintf("update @seen_rep%s { %s daddr . udp dport }", f.suffix, f.ip)
+				// A reply to an address of a client pool is sent to a random address of that pool:
+				// the original destination names the client, since the pool holds only its addresses.
+				for _, cp := range t.ClientPools {
+					n := len(clientPoolAddrs(cp, f.v6, l.Epoch))
+					if n == 0 {
+						continue
+					}
+					w.line(2, `%s %s daddr @cpool_%s%s %s notrack%s %s daddr set numgen random mod %d map @caddr_%s%s %s counter comment "lucx spray spray %s"`,
+						base, f.ip, cp.Key, f.suffix, seen, flow, f.ip, n, cp.Key, f.suffix, src, OwnerComment)
+				}
+				w.line(2, `%s %s notrack%s %s counter comment "lucx spray spray %s"`,
+					base, seen, flow, src, OwnerComment)
 			}
 		}
 		if f.v6 && onlyFlowLanes(lanes) {

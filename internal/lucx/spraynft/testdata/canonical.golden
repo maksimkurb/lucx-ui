@@ -8,7 +8,7 @@ table inet lucx_pool_7 {
     }
     chain prerouting_raw {
         type filter hook prerouting priority raw; policy accept;
-        ip6 daddr @pool6 udp dport 43000-43999 notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx canonical lucx-ui:address-pool"
+        ip6 daddr @pool6 udp dport 43000-43999 notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx canonical fold lucx-ui:address-pool"
     }
     chain output_raw {
         type filter hook output priority raw; policy accept;

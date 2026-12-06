@@ -36,6 +36,8 @@ func RenderInstaller(p Params) (string, error) {
 	w.WriteString(installerHead)
 	fmt.Fprintf(&w, "PORT='%d'\nTABLE='%s'\nROTATE='%s'\nREFRESH='%s'\n", p.ClientListen, p.table(), yesNo(p.Pick == "interval"), yesNo(p.FetchURL != ""))
 	fmt.Fprintf(&w, "REPLY='%s'\nSRC='%s'\nSPORT='%d'\nFAMILY='%s'\n", yesNo(p.Lane != addrpool.LaneHop), p.canonical(), p.ServerPort, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6])
+	base, announce := poolURLs(p)
+	fmt.Fprintf(&w, "BASE='%s'\nPOOLURL='%s'\nPOOLMODE='%s'\nPOOLFIXED='%s'\nexport BASE POOLURL\n", base, announce, poolDefaultMode(p), poolFixedList(p))
 	w.WriteString(installerLib)
 	heredoc(&w, "put \"$DIR/spray.nft.new\" 644", ow.Nft)
 	w.WriteString("\n}\n\n")
@@ -86,6 +88,122 @@ fi
 `, bin, rule)
 }
 
+// poolURLs is the rules URL without the client pool and the announcement URL next to it.
+func poolURLs(p Params) (base, announce string) {
+	base = laneBaseURL(p.FetchURL)
+	if base == "" {
+		return "", ""
+	}
+	return base, strings.Replace(base, "/spray.nft", "/spray-pool", 1)
+}
+
+// poolDefaultMode is the client pool mode embedded in the installer: fixed when the panel
+// already resolved one for this subscription, off otherwise.
+func poolDefaultMode(p Params) string {
+	if p.ClientPool != nil && len(p.ClientPool.Prefixes) > 0 {
+		return "fixed"
+	}
+	return "off"
+}
+
+func poolFixedList(p Params) string {
+	if p.ClientPool == nil {
+		return ""
+	}
+	list := make([]string, len(p.ClientPool.Prefixes))
+	for i, x := range p.ClientPool.Prefixes {
+		list[i] = x.String()
+	}
+	return strings.Join(list, ",")
+}
+
+// poolScript detects the client address pool on every refetch (ubus on OpenWrt, the IPv6
+// addresses of the default route interface elsewhere), builds the lane query and announces
+// the pool to the server. The mode lives in /etc/lucx/spray.pool, written by the installer.
+func poolScript() string {
+	return `#!/bin/sh
+# lucx-ui client address pool: detect it, announce it and add it to the lane URL.
+LUCX_POOLMODE='off'
+LUCX_POOLFIXED=''
+LUCX_POOLS=''
+LUCX_MAIN=''
+[ -r /etc/lucx/spray.pool ] && . /etc/lucx/spray.pool
+
+lucx_main_addr() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
+    if [ -z "$src" ]; then
+        src=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\)\/[0-9][0-9]* .*/\1/p' | head -n 1)
+    fi
+    [ -n "$src" ] || return 1
+    printf '%s' "$src"
+}
+
+# lucx_pool_ip reads the global IPv6 prefixes of the default route interface.
+lucx_pool_ip() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN=''
+    list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | grep -v '/128$' | tr '\n' ',')
+    [ -n "$list" ] || list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | tr '\n' ',')
+    LUCX_POOLS=${list%,}
+    [ -n "$LUCX_POOLS" ] || return 1
+    [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+}
+
+# lucx_pool_auto prefers the delegated prefix from ubus on OpenWrt, then the interface prefixes.
+lucx_pool_auto() {
+    if command -v ubus >/dev/null 2>&1; then
+        st=''
+        for i in wan6 wan; do
+            st=$(ubus call "network.interface.$i" status 2>/dev/null) && [ -n "$st" ] && break
+            st=''
+        done
+        if [ -n "$st" ]; then
+            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//')
+            main=$(printf '%s' "$st" | grep -o '"ipv6-address":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*"' | head -n 1 | sed 's/"address":"//; s/"//')
+            [ -n "$pfx" ] || pfx=$(printf '%s' "$st" | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | grep -v '/128$')
+            if [ -n "$pfx" ]; then
+                LUCX_POOLS=$(printf '%s\n' "$pfx" | tr '\n' ',' | sed 's/,$//')
+                LUCX_MAIN=$main
+                [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+            fi
+        fi
+    fi
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] && return 0
+    lucx_pool_ip
+}
+
+lucx_pool_detect() {
+    LUCX_POOLS=''
+    LUCX_MAIN=''
+    case "$LUCX_POOLMODE" in
+        off | '') return 1 ;;
+        auto) lucx_pool_auto || return 1 ;;
+        *) LUCX_POOLS=$LUCX_POOLFIXED; LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN='' ;;
+    esac
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] || return 1
+    return 0
+}
+
+# lucx_announce reports the detected prefixes; the server accepts only those that contain
+# the source address of the request, so a failure here is not fatal.
+lucx_announce() {
+    [ -n "$LUCX_POOLS" ] && [ -n "$POOLURL" ] || return 1
+    json=$(printf '{"prefixes":["%s"]}' "$(printf '%s' "$LUCX_POOLS" | sed 's/,/","/g')")
+    fam=''
+    case "$LUCX_POOLS" in *:*) fam=-6 ;; *) fam=-4 ;; esac
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS $fam -X POST -H 'Content-Type: application/json' --data "$json" "$POOLURL" >/dev/null 2>&1 && return 0
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O /dev/null --header='Content-Type: application/json' --post-data="$json" "$POOLURL" 2>/dev/null && return 0
+    fi
+    return 1
+}
+`
+}
+
 func yesNo(b bool) string {
 	if b {
 		return "yes"
@@ -121,6 +239,8 @@ const installerHead = `#!/bin/sh
 # lucx-ui router rules installer, generated for one subscription. Do not edit.
 #   install or update:  curl -fsSL '<this URL>' | sh
 #   remove:             curl -fsSL '<this URL>' | sh -s -- --uninstall
+#   client pool:        ... | sh -s -- --client-pool auto|<prefix>[,<prefix>]|off
+#   diagnostics:        ... | sh -s -- --diag
 # It never changes the client listen port: if the port is taken, change it in the panel.
 `
 
@@ -128,17 +248,36 @@ const installerLib = `
 ROOT="${LUCX_ROOT:-}"
 DIR="$ROOT/etc/lucx"
 MODE=install
-for arg in "$@"; do
-    case "$arg" in
+case "$POOLMODE" in fixed) POOLARG="$POOLFIXED" ;; *) POOLARG="$POOLMODE" ;; esac
+while [ $# -gt 0 ]; do
+    case "$1" in
         --uninstall) MODE=uninstall ;;
+        --diag) MODE=diag ;;
+        --client-pool=*) POOLARG=${1#*=} ;;
+        --client-pool)
+            shift
+            [ $# -gt 0 ] || { printf 'lucx: --client-pool needs auto, a prefix list or off\n' >&2; exit 2; }
+            POOLARG=$1
+            ;;
         -h | --help) MODE=help ;;
-        *) printf 'lucx: unknown option %s\n' "$arg" >&2; exit 2 ;;
+        *) printf 'lucx: unknown option %s\n' "$1" >&2; exit 2 ;;
     esac
+    shift
 done
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'lucx: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# write_pool stores the chosen client pool mode: auto, fixed prefixes, or off.
+write_pool() {
+    case "$POOLARG" in
+        off | '') pm=off; pf='' ;;
+        auto) pm=auto; pf='' ;;
+        *) pm=fixed; pf=$POOLARG ;;
+    esac
+    printf "LUCX_POOLMODE='%s'\nLUCX_POOLFIXED='%s'\n" "$pm" "$pf" > "$DIR/spray.pool"
+}
 
 # put FILE MODE < content: write next to the target and rename, so a reader never sees half a file.
 put() {
@@ -299,14 +438,25 @@ do_install() {
     detect
     need_root
     have nft || die "nft not found: install nftables"
+    if [ "$REFRESH" != yes ] && [ "$POOLARG" != off ] && [ "$POOLARG" != '' ]; then
+        say "lucx: warning: the rules have no fetch URL, so the client pool needs a manual update; set a rules URL in the panel"
+    fi
     check_port
     mkdir -p "$DIR" || die "cannot create $DIR"
+    write_pool
     files_common
     out=$(nft -c -f "$DIR/spray.nft.new" 2>&1) || { rm -f "$DIR/spray.nft.new"; die "nft rejects the rules: $out"; }
     mv "$DIR/spray.nft.new" "$DIR/spray.nft" || die "cannot install $DIR/spray.nft"
     if [ "$OS" = openwrt ]; then install_openwrt; else install_linux; fi
     printf '%s\n' "$PORT" > "$DIR/spray.port"
+    # With a client pool the first rules must already carry it: refetch them now, keep the embedded ones on failure.
+    if [ "$REFRESH" = yes ] && [ -x "$DIR/refresh.sh" ]; then
+        "$DIR/refresh.sh" || say "lucx: warning: could not refetch the rules with the client pool; the rules without it are loaded"
+    fi
     say "lucx: rules installed ($OS). The path is picked by the rules, the tunnel itself stays untouched."
+    if [ "$POOLARG" != off ] && [ "$POOLARG" != '' ]; then
+        say "lucx: client address pool mode: $POOLARG (change it by re-running with --client-pool)"
+    fi
     if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then
         say "lucx: your AWG client must use ListenPort = $PORT (the exported client config already has it)."
     fi
@@ -337,14 +487,35 @@ do_uninstall() {
     rm -f "$ROOT/etc/init.d/lucx-spray" "$ROOT"/etc/systemd/system/lucx-spray.service "$ROOT"/etc/systemd/system/lucx-spray.timer \
         "$ROOT"/etc/systemd/system/lucx-rotate.service "$ROOT"/etc/systemd/system/lucx-rotate.timer "$ROOT"/etc/systemd/system/lucx-spray-load.service
     have systemctl && systemctl daemon-reload >/dev/null 2>&1
-    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw"
+    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw" "$DIR/spray.pool" "$DIR/pool.sh"
     rmdir "$DIR" 2>/dev/null
     say "lucx: rules removed."
+}
+
+# do_diag prints the same counters as the panel: per-stage packets, and the number of
+# distinct server and client endpoints seen in the dynamic sets of the last ten minutes.
+do_diag() {
+    need_root
+    have nft || die "nft not found"
+    nft list table inet "$TABLE" >/dev/null 2>&1 || die "the rules are not loaded; install them first"
+    say "lucx spray diagnostics (counters since the table was loaded):"
+    nft list table inet "$TABLE" | grep 'comment "lucx ' | while IFS= read -r line; do
+        stage=$(printf '%s' "$line" | sed -n 's/.*comment "lucx \([^"]*\)".*/\1/p')
+        pkts=$(printf '%s' "$line" | sed -n 's/.*counter packets \([0-9][0-9]*\) bytes [0-9][0-9]*.*/\1/p')
+        bytes=$(printf '%s' "$line" | sed -n 's/.*counter packets [0-9][0-9]* bytes \([0-9][0-9]*\).*/\1/p')
+        [ -n "$stage" ] && say "  $stage: packets ${pkts:-0} bytes ${bytes:-0}"
+    done
+    for s in seen_req seen_rep; do
+        n=$(nft -j list set inet "$TABLE" "$s" 2>/dev/null | grep -o '"val"' | wc -l | tr -d ' ')
+        say "  distinct entries in $s (address . port): $((n / 2))"
+    done
+    say "columns: seen_req = requests to server addresses and ports, seen_rep = replies from server addresses to client ports"
 }
 
 case "$MODE" in
     install) do_install ;;
     uninstall) do_uninstall ;;
-    *) say "usage: curl -fsSL URL | sh [-s -- --uninstall]"; exit 0 ;;
+    diag) do_diag ;;
+    *) say "usage: curl -fsSL URL | sh [-s -- [--uninstall] [--client-pool auto|PREFIXES|off] [--diag]]"; exit 0 ;;
 esac
 `
