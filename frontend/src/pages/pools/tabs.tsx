@@ -10,7 +10,9 @@ import { Button, Tag, Tooltip, message } from 'antd';
 
 import { keys } from '@/api/queryKeys';
 import { SizeFormatter } from '@/utils';
-import { poolsApi } from '@/api/pools';
+import { poolsApi, type LaneTarget } from '@/api/pools';
+import { useInboundOptions } from '@/api/queries/useInboundOptions';
+import type { InboundOption } from '@/schemas/client';
 import type { AddressPool, InboundLane, Ipv6Tunnel, SprayProfile } from '@/generated/types';
 
 import CrudTab, { type FieldDef, type Values } from './CrudTab';
@@ -48,6 +50,104 @@ export function usePickOptions() {
 export function usePoolsText() {
   const { t } = useTranslation();
   return (k: string) => t(`pages.pools.${k}`, { ip: '{ip}', secret: '{secret}' });
+}
+
+// inboundLabel is how a local inbound is named in the pickers: "#3 main (awg:51820)".
+export function inboundLabel(
+  o: Pick<InboundOption, 'id' | 'remark' | 'protocol' | 'port'>,
+): string {
+  const where = [o.protocol, o.port].filter((x) => x !== undefined && x !== '').join(':');
+  return `#${o.id}${o.remark ? ` ${o.remark}` : ''}${where ? ` (${where})` : ''}`;
+}
+
+// useLocalInboundOptions lists the inbounds of this panel (not of nodes) for a select.
+export function useLocalInboundOptions() {
+  const { data } = useInboundOptions();
+  return (data ?? [])
+    .filter((o) => o.nodeId == null)
+    .map((o) => ({ value: o.id, label: inboundLabel(o) }));
+}
+
+// A lane target is stored as the profile's nodeId/inboundId/poolId plus its lane; the select
+// value joins them so one choice fixes all four.
+export function targetKey(
+  nodeId: number | null | undefined,
+  inboundId: number,
+  lane: string,
+  poolId: number,
+) {
+  return `${nodeId || 0}:${inboundId}:${lane}:${poolId}`;
+}
+
+export function parseTargetKey(key: unknown) {
+  const [node, inbound, lane, pool] = String(key ?? '').split(':');
+  if (!inbound || !lane) return null;
+  return {
+    nodeId: Number(node) || null,
+    inboundId: Number(inbound),
+    lane,
+    poolId: Number(pool) || 0,
+  };
+}
+
+export function targetLabel(t: LaneTarget): string {
+  const where =
+    t.nodeId == null
+      ? inboundLabel({ id: t.inboundId, remark: t.remark, port: t.port })
+      : `${t.nodeName}: #${t.inboundId} (${t.port})`;
+  return `${where} - ${t.lane}${t.poolName ? ` - ${t.poolName}` : ''}`;
+}
+
+// targetOptionFor returns the select option of a profile's stored target, which stays valid
+// in the list even if its node is offline and the lane is missing from the targets.
+function storedTargetLabel(p: Pick<SprayProfile, 'nodeId' | 'inboundId' | 'lane'>): string {
+  return `${p.nodeId ? `node ${p.nodeId}: ` : ''}#${p.inboundId} - ${p.lane}`;
+}
+
+export function profileHasTarget(p: Pick<SprayProfile, 'inboundId'>): boolean {
+  return p.inboundId > 0;
+}
+
+export function profileToForm(r: SprayProfile): Values {
+  return {
+    ...r,
+    target: profileHasTarget(r) ? targetKey(r.nodeId, r.inboundId, r.lane, r.poolId) : undefined,
+  };
+}
+
+export function profileFromForm(v: Values): Partial<SprayProfile> {
+  const t = parseTargetKey(v.target);
+  return {
+    name: String(v.name ?? ''),
+    lane: t ? t.lane : String(v.lane ?? 'hop'),
+    pick: String(v.pick ?? 'session'),
+    intervalSec: String(v.intervalSec ?? ''),
+    n: num(v.n),
+    poolId: t?.poolId ?? 0,
+    inboundId: t?.inboundId ?? 0,
+    nodeId: t?.nodeId ?? null,
+    addrs: num(v.addrs),
+    ports: num(v.ports),
+    clientPorts: num(v.clientPorts),
+  };
+}
+
+function useTargetOptions(extra: SprayProfile[]) {
+  const { data } = useQuery({
+    queryKey: keys.pools('lane-targets'),
+    queryFn: () => poolsApi.laneTargets(),
+  });
+  const targets = data?.success ? (data.obj ?? []) : [];
+  const opts = targets.map((t) => ({
+    value: targetKey(t.nodeId, t.inboundId, t.lane, t.poolId),
+    label: targetLabel(t),
+  }));
+  for (const r of extra) {
+    if (!profileHasTarget(r)) continue;
+    const value = targetKey(r.nodeId, r.inboundId, r.lane, r.poolId);
+    if (!opts.some((o) => o.value === value)) opts.push({ value, label: storedTargetLabel(r) });
+  }
+  return opts;
 }
 
 const TUNNEL_TYPES = ['sit', 'gre', 'ip6gre', 'wireguard', 'none'] as const;
@@ -427,6 +527,7 @@ export function LanesTab() {
   const { t } = useTranslation();
   const p = usePoolsText();
   const pools = usePoolOptions();
+  const inbounds = useLocalInboundOptions();
   const laneOptions = useLaneOptions();
   const [msg, holder] = message.useMessage();
   const { data } = useQuery({
@@ -441,10 +542,10 @@ export function LanesTab() {
       name: 'inboundId',
       label: p('f.inbound'),
       tip: p('tip.inbound'),
-      kind: 'number',
+      kind: 'select',
+      options: inbounds,
       required: true,
       requiredMsg: p('req.inbound'),
-      min: 1,
     },
     {
       name: 'lane',
@@ -543,7 +644,11 @@ export function LanesTab() {
           epochPeriod: num(v.epochPeriod),
         })}
         columns={[
-          { title: p('f.inbound'), dataIndex: 'inboundId' },
+          {
+            title: p('f.inbound'),
+            dataIndex: 'inboundId',
+            render: (id: number) => inbounds.find((o) => o.value === id)?.label ?? `#${id}`,
+          },
           { title: p('f.lane'), dataIndex: 'lane' },
           {
             title: p('f.pool'),
@@ -638,7 +743,11 @@ export function LanesTab() {
 
 export function ProfilesTab() {
   const p = usePoolsText();
-  const pools = usePoolOptions();
+  const { data: profData } = useQuery({
+    queryKey: keys.pools('profiles'),
+    queryFn: () => poolsApi.profiles.list(),
+  });
+  const targets = useTargetOptions(profData?.success ? (profData.obj ?? []) : []);
   const laneOptions = useLaneOptions();
   const pickOptions = usePickOptions();
   const fields: FieldDef[] = [
@@ -656,6 +765,7 @@ export function ProfilesTab() {
       tip: p('tip.lane'),
       kind: 'select',
       options: laneOptions,
+      show: (v) => !v.target,
     },
     {
       name: 'pick',
@@ -673,9 +783,14 @@ export function ProfilesTab() {
       show: (v) => v.pick === 'interval',
     },
     { name: 'n', label: p('f.n'), tip: p('tip.n'), kind: 'number', min: 0, max: 64 },
-    { name: 'poolId', label: p('f.pool'), tip: p('tip.poolOpt'), kind: 'select', options: pools },
-    { name: 'inboundId', label: p('f.inbound'), tip: p('tip.inboundOpt'), kind: 'number', min: 0 },
-    { name: 'nodeId', label: p('f.node'), tip: p('tip.node'), kind: 'number', min: 0 },
+    {
+      name: 'target',
+      label: p('f.target'),
+      tip: p('tip.target'),
+      kind: 'select',
+      options: targets,
+      optional: true,
+    },
     { name: 'addrs', label: p('f.addrs'), tip: p('tip.addrs'), kind: 'number', min: 0 },
     { name: 'ports', label: p('f.ports'), tip: p('tip.ports'), kind: 'number', min: 0 },
     {
@@ -694,28 +809,20 @@ export function ProfilesTab() {
       api={poolsApi.profiles}
       fields={fields}
       blank={{ lane: 'hop', pick: 'session', n: 3 }}
-      toForm={(r) => ({ ...r, nodeId: r.nodeId ?? 0 })}
-      fromForm={(v) => ({
-        name: String(v.name ?? ''),
-        lane: String(v.lane ?? 'hop'),
-        pick: String(v.pick ?? 'session'),
-        intervalSec: String(v.intervalSec ?? ''),
-        n: num(v.n),
-        poolId: num(v.poolId),
-        inboundId: num(v.inboundId),
-        nodeId: num(v.nodeId) || null,
-        addrs: num(v.addrs),
-        ports: num(v.ports),
-        clientPorts: num(v.clientPorts),
-      })}
+      toForm={profileToForm}
+      fromForm={profileFromForm}
       columns={[
         { title: p('f.name'), dataIndex: 'name' },
         { title: p('f.lane'), dataIndex: 'lane' },
         { title: p('f.pick'), dataIndex: 'pick' },
         {
-          title: p('f.pool'),
-          dataIndex: 'poolId',
-          render: (id: number) => pools.find((o) => o.value === id)?.label ?? id,
+          title: p('f.target'),
+          key: 'target',
+          render: (_: unknown, r: SprayProfile) => {
+            if (!profileHasTarget(r)) return '—';
+            const value = targetKey(r.nodeId, r.inboundId, r.lane, r.poolId);
+            return targets.find((o) => o.value === value)?.label ?? storedTargetLabel(r);
+          },
         },
       ]}
     />
