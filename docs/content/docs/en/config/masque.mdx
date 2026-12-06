@@ -57,3 +57,34 @@ endpoint instead of WireGuard. It takes a WARP registration enrolled for MASQUE:
 Host and path then default to Cloudflare's endpoint, and WARP can't be combined with a
 username or password. Point the outbound at the endpoint address from your enrollment and
 set the TLS server name to `consumer-masque.cloudflareclient.com`.
+
+## Health check for WARP / MASQUE outbounds
+
+A long-lived MASQUE session can keep reaching Cloudflare while every other destination
+hangs: xray-core keeps reusing one CONNECT-IP session (the masque transport's xmux reuse
+count and session age are unlimited, and QUIC keep-alives keep the connection up as long
+as the edge answers pings), so a stalled far end is never replaced on its own.
+
+The panel can watch MASQUE outbounds and reconnect them. Enable it on
+**Xray → Outbounds → WARP / MASQUE health check** (or the gear icon on the outbounds
+page). It probes each MASQUE outbound through its own loopback SOCKS inbound against two
+URLs per cycle:
+
+- a non-Cloudflare URL (default `https://www.google.com/generate_204`);
+- `https://cloudflare.com/cdn-cgi/trace`.
+
+If the non-Cloudflare probe fails while the Cloudflare one succeeds, the tunnel is
+**degraded** (WARP stall). If both fail, the network is down and no reconnect is
+attempted. After **N consecutive failed cycles** the outbound is replaced in the running
+core via Xray gRPC `RemoveOutbound` / `AddOutbound`, which builds a new MASQUE session;
+if that is not possible (API off or unreachable, or the outbound did not come back), the
+panel falls back to a full Xray restart. Reconnects are rate-limited per hour with
+back-off.
+
+<Callout type="warning">
+  Reconnecting cuts the outbound for a moment, so clients routed directly through a single
+  MASQUE outbound will see a short interruption. **Recommended:** put MASQUE outbounds
+  behind an Xray **balancer** with a fallback outbound (for example a direct or another
+  WARP outbound) so traffic switches over while the degraded outbound is being
+  reconnected. The health check then restores service instead of cutting clients off.
+</Callout>
