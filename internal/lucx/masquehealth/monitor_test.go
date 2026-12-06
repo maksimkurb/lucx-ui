@@ -26,7 +26,7 @@ type fakeProber struct {
 	calls   int
 }
 
-func (p *fakeProber) Probe(_ context.Context, _ string, url string) ProbeResult {
+func (p *fakeProber) Probe(_ context.Context, _ string, url string) MasqueProbeResult {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls++
@@ -35,9 +35,9 @@ func (p *fakeProber) Probe(_ context.Context, _ string, url string) ProbeResult 
 		ok = p.cfOK
 	}
 	if !ok {
-		return ProbeResult{Error: "timeout"}
+		return MasqueProbeResult{Error: "timeout"}
 	}
-	return ProbeResult{OK: true, LatencyMs: 42, Status: 204}
+	return MasqueProbeResult{OK: true, LatencyMs: 42, Status: 204}
 }
 
 func (p *fakeProber) set(nonCF, cf bool) {
@@ -62,7 +62,7 @@ type harness struct {
 	rec    *fakeReconnector
 	events []Event
 	now    time.Time
-	set    Settings
+	set    MasqueHealthSettings
 }
 
 func newHarness() *harness {
@@ -83,7 +83,7 @@ func (h *harness) tick(d time.Duration) {
 	h.m.Check(context.Background(), []string{"warp"}, h.set)
 }
 
-func (h *harness) status(t *testing.T) Status {
+func (h *harness) status(t *testing.T) MasqueHealthStatus {
 	t.Helper()
 	for _, s := range h.m.Statuses() {
 		if s.Tag == "warp" {
@@ -91,7 +91,7 @@ func (h *harness) status(t *testing.T) Status {
 		}
 	}
 	t.Fatal("no status for warp")
-	return Status{}
+	return MasqueHealthStatus{}
 }
 
 func TestHealthyProbesNeverReconnect(t *testing.T) {
@@ -333,7 +333,7 @@ func TestDue(t *testing.T) {
 }
 
 func TestSettingsNormalize(t *testing.T) {
-	got, err := Settings{}.Normalize()
+	got, err := MasqueHealthSettings{}.Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestSettingsNormalize(t *testing.T) {
 	if got != def {
 		t.Fatalf("zero value must normalise to defaults with Enabled kept: %+v", got)
 	}
-	bad := []Settings{
+	bad := []MasqueHealthSettings{
 		{IntervalSec: 5},
 		{IntervalSec: 100000},
 		{FailThreshold: 99},

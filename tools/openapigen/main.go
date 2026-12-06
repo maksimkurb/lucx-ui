@@ -154,7 +154,7 @@ func run(root, outDir string) error {
 		},
 		{
 			Path:        resolveRel(root, "internal/web/controller"),
-			StructAllow: setOf("TgBotCapabilities", "AttachJobStatus"),
+			StructAllow: setOf("TgBotCapabilities", "AttachJobStatus", "MasqueHealthView"),
 		},
 		{
 			Path:        resolveRel(root, "internal/amneziawg"),
@@ -172,6 +172,10 @@ func run(root, outDir string) error {
 		{
 			Path:        resolveRel(root, "internal/awg"),
 			StructAllow: setOf("HostStatus"),
+		},
+		{
+			Path:        resolveRel(root, "internal/lucx/masquehealth"),
+			StructAllow: setOf("MasqueHealthSettings", "MasqueProbeResult", "MasqueProbePair", "MasqueHealthStatus"),
 		},
 	}
 

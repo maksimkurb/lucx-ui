@@ -35,15 +35,23 @@ const (
 	masqueAddRetries         = 3
 )
 
-// XrayOriginMasqueHealth marks the full restart a lost masque outbound forces.
+// XrayOriginMasqueHealth marks the full restart a masque outbound forces when the running core
+// cannot replace it in place: the API is off or unreachable, or the outbound did not come back.
 const XrayOriginMasqueHealth XrayOrigin = "masque_health"
 
 var (
 	masqueProbeTimeout  = 10 * time.Second
 	masqueAddRetryDelay = 300 * time.Millisecond
 
-	errOutboundLost = errors.New("outbound was removed and could not be added back")
+	errOutboundLost    = errors.New("outbound was removed and could not be added back")
+	errOutboundRefused = errors.New("the core refuses the outbound")
 )
+
+// masqueReconnectRestart is the forced restart a masque outbound falls back to when the running
+// core cannot swap it in place; a test replaces it to keep a real core out of the unit tests.
+var masqueReconnectRestart = func() error {
+	return (&XrayService{}).RestartXrayFrom(true, XrayOriginMasqueHealth)
+}
 
 // MasqueProbeInboundTag is the loopback SOCKS inbound a masque outbound is probed through.
 func MasqueProbeInboundTag(outboundTag string) string { return masqueProbeInboundPrefix + outboundTag }
@@ -150,10 +158,10 @@ type masqueSocksProber struct {
 	portFor func(tag string) int
 }
 
-func (p masqueSocksProber) Probe(ctx context.Context, tag, rawURL string) masquehealth.ProbeResult {
+func (p masqueSocksProber) Probe(ctx context.Context, tag, rawURL string) masquehealth.MasqueProbeResult {
 	port := p.portFor(tag)
 	if port <= 0 {
-		return masquehealth.ProbeResult{Error: "probe inbound is not loaded in the running core"}
+		return masquehealth.MasqueProbeResult{Error: "probe inbound is not loaded in the running core"}
 	}
 	proxy := &url.URL{Scheme: "socks5h", Host: "127.0.0.1:" + strconv.Itoa(port)}
 	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}
@@ -165,16 +173,16 @@ func (p masqueSocksProber) Probe(ctx context.Context, tag, rawURL string) masque
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return masquehealth.ProbeResult{Error: err.Error()}
+		return masquehealth.MasqueProbeResult{Error: err.Error()}
 	}
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
-		return masquehealth.ProbeResult{Error: trimProbeError(err)}
+		return masquehealth.MasqueProbeResult{Error: trimProbeError(err)}
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, masqueProbeBodyLimit))
-	return masquehealth.ProbeResult{OK: true, LatencyMs: time.Since(start).Milliseconds(), Status: resp.StatusCode}
+	return masquehealth.MasqueProbeResult{OK: true, LatencyMs: time.Since(start).Milliseconds(), Status: resp.StatusCode}
 }
 
 func trimProbeError(err error) string {
@@ -214,22 +222,30 @@ func replaceOutbound(api outboundHandlerAPI, tag string, raw []byte) error {
 	return fmt.Errorf("%w [%s]: %v", errOutboundLost, tag, addErr)
 }
 
-// masqueReconnector replaces a masque handler of the running core through the gRPC API.
-type masqueReconnector struct{ xray *XrayService }
+// masqueReconnector replaces a masque handler of the running core through the gRPC API, which
+// builds a new MASQUE session and leaves every other handler and its connections alone.
+type masqueReconnector struct{ replace func(tag string) error }
 
-func (r masqueReconnector) Reconnect(tag string) error {
-	err := r.replaceLive(tag)
-	if errors.Is(err, errOutboundLost) {
-		logger.Warning("masque health: outbound is gone from the core, restarting Xray:", err)
-		if rerr := r.xray.RestartXrayFrom(true, XrayOriginMasqueHealth); rerr != nil {
-			return errors.Join(err, rerr)
-		}
-		return nil
-	}
-	return err
+func newMasqueReconnector() masqueReconnector {
+	return masqueReconnector{replace: (&XrayService{}).replaceLiveMasque}
 }
 
-func (r masqueReconnector) replaceLive(tag string) error {
+func (r masqueReconnector) Reconnect(tag string) error {
+	err := r.replace(tag)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errOutboundRefused), errors.Is(err, ErrXrayNotRunning):
+		return err
+	}
+	logger.Warning("masque health: outbound ["+tag+"] cannot be replaced in place, restarting Xray:", err)
+	if rerr := masqueReconnectRestart(); rerr != nil {
+		return errors.Join(err, rerr)
+	}
+	return nil
+}
+
+func (r *XrayService) replaceLiveMasque(tag string) error {
 	lock.Lock()
 	defer lock.Unlock()
 	process := currentXrayProcess()
@@ -257,9 +273,9 @@ func (r masqueReconnector) replaceLive(tag string) error {
 	if raw == nil {
 		return fmt.Errorf("outbound [%s] is not in the running config", tag)
 	}
-	// An outbound the core would refuse must not be removed first.
+	// An outbound the core would refuse must not be removed first: a restart would refuse it too.
 	if err := xray.ValidateOutboundConfig(raw); err != nil {
-		return fmt.Errorf("outbound [%s] does not build: %w", tag, err)
+		return fmt.Errorf("%w [%s]: %w", errOutboundRefused, tag, err)
 	}
 	api := xray.XrayAPI{}
 	if err := api.Init(apiPort); err != nil {
@@ -296,7 +312,7 @@ func sharedMasqueMonitor() *masquehealth.Monitor {
 	masqueMonitorOnce.Do(func() {
 		masqueMonitor = masquehealth.NewMonitor(
 			masqueSocksProber{portFor: livePortForProbe},
-			masqueReconnector{xray: &XrayService{}},
+			newMasqueReconnector(),
 			func(e masquehealth.Event) {
 				logger.Warningf("masque health: outbound [%s] %s %s", e.Tag, e.Kind, e.Err)
 				if eventBus != nil {
@@ -327,13 +343,13 @@ type MasqueHealthService struct {
 }
 
 // GetSettings returns the saved settings, or the defaults when none were saved.
-func (s *MasqueHealthService) GetSettings() (masquehealth.Settings, error) {
+func (s *MasqueHealthService) GetSettings() (masquehealth.MasqueHealthSettings, error) {
 	set, err := s.settingService.getSetting(masqueHealthSettingKey)
 	if database.IsNotFound(err) {
 		return masquehealth.DefaultSettings(), nil
 	}
 	if err != nil {
-		return masquehealth.Settings{}, err
+		return masquehealth.MasqueHealthSettings{}, err
 	}
 	loaded := masquehealth.DefaultSettings()
 	if err := json.Unmarshal([]byte(set.Value), &loaded); err != nil {
@@ -349,7 +365,7 @@ func (s *MasqueHealthService) GetSettings() (masquehealth.Settings, error) {
 }
 
 // SaveSettings validates and stores the settings.
-func (s *MasqueHealthService) SaveSettings(in masquehealth.Settings) (masquehealth.Settings, error) {
+func (s *MasqueHealthService) SaveSettings(in masquehealth.MasqueHealthSettings) (masquehealth.MasqueHealthSettings, error) {
 	normalized, err := in.Normalize()
 	if err != nil {
 		return in, err
@@ -362,7 +378,7 @@ func (s *MasqueHealthService) SaveSettings(in masquehealth.Settings) (masqueheal
 }
 
 // Statuses is what the outbounds page shows.
-func (s *MasqueHealthService) Statuses() []masquehealth.Status {
+func (s *MasqueHealthService) Statuses() []masquehealth.MasqueHealthStatus {
 	return sharedMasqueMonitor().Statuses()
 }
 

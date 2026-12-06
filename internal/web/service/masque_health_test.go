@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -201,6 +202,45 @@ func TestSocksProberTimesOutOnAHangingDestination(t *testing.T) {
 	got := p.Probe(context.Background(), "warp", target.URL)
 	if got.OK || got.Error == "" || time.Since(start) > 3*time.Second {
 		t.Fatalf("result %+v after %v", got, time.Since(start))
+	}
+}
+
+func TestMasqueReconnectorFallsBackToRestart(t *testing.T) {
+	prev := masqueReconnectRestart
+	t.Cleanup(func() { masqueReconnectRestart = prev })
+
+	cases := []struct {
+		name      string
+		replace   error
+		restarted bool
+		wantErr   bool
+	}{
+		{"in place", nil, false, false},
+		{"api is off", errors.New("xray API is not available"), true, false},
+		{"api refuses the removal", errors.New("remove outbound [warp]: grpc down"), true, false},
+		{"outbound is lost", fmt.Errorf("%w [warp]: boom", errOutboundLost), true, false},
+		{"core refuses the config", fmt.Errorf("%w [warp]: bad key", errOutboundRefused), false, true},
+		{"core is stopped", ErrXrayNotRunning, false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			restarts := 0
+			masqueReconnectRestart = func() error {
+				restarts++
+				return nil
+			}
+			r := masqueReconnector{replace: func(string) error { return c.replace }}
+			err := r.Reconnect("warp")
+			if (err != nil) != c.wantErr || restarts > 1 || (restarts == 1) != c.restarted {
+				t.Fatalf("err %v, restarts %d", err, restarts)
+			}
+		})
+	}
+
+	masqueReconnectRestart = func() error { return errors.New("start failed") }
+	r := masqueReconnector{replace: func(string) error { return errors.New("xray API is not available") }}
+	if err := r.Reconnect("warp"); err == nil || !strings.Contains(err.Error(), "start failed") {
+		t.Fatalf("a failed restart must be reported: %v", err)
 	}
 }
 

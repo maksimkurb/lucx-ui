@@ -6,6 +6,21 @@
 
 // Package masquehealth watches MASQUE outbounds of a running Xray core: a long-lived
 // tunnel can keep reaching Cloudflare while every other destination hangs.
+//
+// The core does not recover from that by itself. In xray-core (v1.260327.1 pre-release,
+// 676eaf66f8f0) one masque outbound holds one CONNECT-IP session per tunnel, and
+// proxy/masque.Client.getTunnel keeps reusing it: the xmux defaults of the masque
+// transport leave the reuse count and the age unlimited (splithttp.XmuxConfig
+// GetNormalizedCMaxReuseTimes / HMaxRequestTimes / HMaxReusableSecs are all 0), and a
+// tunnel is dropped only when its QUIC connection dies or a write fails
+// (tunnel.readFromTunnel, masque.Conn.Write). QUIC keep-alives (masque.Dial,
+// KeepAlivePeriod 10 s, MaxIdleTimeout 30 s) keep that connection up as long as the
+// edge answers pings, so a session whose far end stopped forwarding is never replaced:
+// nothing on the client side fails, the packets are simply not answered. Streams and
+// flow control are not the limit: IP packets ride QUIC DATAGRAM frames
+// (connectip.Conn.WritePacket), which have no stream and no flow-control window, and
+// the single request stream of a tunnel carries only capsules. Replacing the outbound
+// handler is what builds a new session, which is what a full restart did before.
 package masquehealth
 
 import (
@@ -17,7 +32,7 @@ import (
 	"time"
 )
 
-// Defaults and limits of Settings.
+// Defaults and limits of MasqueHealthSettings.
 const (
 	DefaultProbeURL      = "https://www.google.com/generate_204"
 	DefaultCloudflareURL = "https://cloudflare.com/cdn-cgi/trace"
@@ -55,19 +70,19 @@ const (
 	EventRecovered       EventKind = "recovered"
 )
 
-// Settings of the health check; the zero numeric fields mean defaults.
-type Settings struct {
-	Enabled              bool   `json:"enabled" form:"enabled"`
-	IntervalSec          int    `json:"intervalSec" form:"intervalSec"`
-	FailThreshold        int    `json:"failThreshold" form:"failThreshold"`
-	MaxReconnectsPerHour int    `json:"maxReconnectsPerHour" form:"maxReconnectsPerHour"`
-	ProbeURL             string `json:"probeUrl" form:"probeUrl"`
-	CloudflareURL        string `json:"cloudflareUrl" form:"cloudflareUrl"`
+// MasqueHealthSettings of the health check; the zero numeric fields mean defaults.
+type MasqueHealthSettings struct {
+	Enabled              bool   `json:"enabled" form:"enabled" example:"true"`
+	IntervalSec          int    `json:"intervalSec" form:"intervalSec" validate:"gte=10,lte=3600" example:"60"`
+	FailThreshold        int    `json:"failThreshold" form:"failThreshold" validate:"gte=1,lte=20" example:"3"`
+	MaxReconnectsPerHour int    `json:"maxReconnectsPerHour" form:"maxReconnectsPerHour" validate:"gte=1,lte=60" example:"4"`
+	ProbeURL             string `json:"probeUrl" form:"probeUrl" validate:"url" example:"https://www.google.com/generate_204"`
+	CloudflareURL        string `json:"cloudflareUrl" form:"cloudflareUrl" validate:"url" example:"https://cloudflare.com/cdn-cgi/trace"`
 }
 
 // DefaultSettings returns the settings used before the operator saves any.
-func DefaultSettings() Settings {
-	return Settings{
+func DefaultSettings() MasqueHealthSettings {
+	return MasqueHealthSettings{
 		Enabled:              true,
 		IntervalSec:          defaultInterval,
 		FailThreshold:        defaultThreshold,
@@ -78,7 +93,7 @@ func DefaultSettings() Settings {
 }
 
 // Normalize fills the defaults in and rejects values outside the supported range.
-func (s Settings) Normalize() (Settings, error) {
+func (s MasqueHealthSettings) Normalize() (MasqueHealthSettings, error) {
 	def := DefaultSettings()
 	if s.IntervalSec == 0 {
 		s.IntervalSec = def.IntervalSec
@@ -113,31 +128,31 @@ func (s Settings) Normalize() (Settings, error) {
 	return s, nil
 }
 
-// ProbeResult is one request through the outbound.
-type ProbeResult struct {
-	OK        bool   `json:"ok"`
-	LatencyMs int64  `json:"latencyMs"`
-	Status    int    `json:"status,omitempty"`
+// MasqueProbeResult is one request through the outbound.
+type MasqueProbeResult struct {
+	OK        bool   `json:"ok" example:"true"`
+	LatencyMs int64  `json:"latencyMs" example:"120"`
+	Status    int    `json:"status,omitempty" example:"204"`
 	Error     string `json:"error,omitempty"`
 }
 
-// ProbePair holds both probes of a cycle.
-type ProbePair struct {
-	NonCloudflare ProbeResult `json:"nonCloudflare"`
-	Cloudflare    ProbeResult `json:"cloudflare"`
+// MasqueProbePair holds both probes of a cycle.
+type MasqueProbePair struct {
+	NonCloudflare MasqueProbeResult `json:"nonCloudflare"`
+	Cloudflare    MasqueProbeResult `json:"cloudflare"`
 }
 
-// Status is what the panel shows for one MASQUE outbound.
-type Status struct {
-	Tag                 string    `json:"tag"`
-	State               string    `json:"state"`
-	LastProbeAt         int64     `json:"lastProbeAt"`
-	Probe               ProbePair `json:"probe"`
-	ConsecutiveFailures int       `json:"consecutiveFailures"`
-	Reconnects          int       `json:"reconnects"`
-	LastReconnectAt     int64     `json:"lastReconnectAt"`
-	NextReconnectAt     int64     `json:"nextReconnectAt"`
-	LastError           string    `json:"lastError,omitempty"`
+// MasqueHealthStatus is what the panel shows for one MASQUE outbound.
+type MasqueHealthStatus struct {
+	Tag                 string          `json:"tag" example:"warp-masque"`
+	State               string          `json:"state" validate:"oneof=unknown ok degraded network_down recovering limited" example:"ok"`
+	LastProbeAt         int64           `json:"lastProbeAt" example:"1790000000000"`
+	Probe               MasqueProbePair `json:"probe"`
+	ConsecutiveFailures int             `json:"consecutiveFailures" example:"0"`
+	Reconnects          int             `json:"reconnects" example:"1"`
+	LastReconnectAt     int64           `json:"lastReconnectAt" example:"1790000000000"`
+	NextReconnectAt     int64           `json:"nextReconnectAt" example:"0"`
+	LastError           string          `json:"lastError,omitempty"`
 }
 
 // Event is handed to the notifier; Err is the human-readable reason.
@@ -149,7 +164,7 @@ type Event struct {
 
 // Prober requests url through the live outbound with the given tag.
 type Prober interface {
-	Probe(ctx context.Context, tag, url string) ProbeResult
+	Probe(ctx context.Context, tag, url string) MasqueProbeResult
 }
 
 // Reconnector drops the outbound's tunnel and builds a new one.
@@ -158,7 +173,7 @@ type Reconnector interface {
 }
 
 type tagState struct {
-	status    Status
+	status    MasqueHealthStatus
 	history   []time.Time
 	streak    int
 	attempts  int
@@ -193,10 +208,10 @@ func (m *Monitor) Due(now time.Time, interval time.Duration) bool {
 }
 
 // Statuses returns a snapshot ordered by tag.
-func (m *Monitor) Statuses() []Status {
+func (m *Monitor) Statuses() []MasqueHealthStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]Status, 0, len(m.tags))
+	out := make([]MasqueHealthStatus, 0, len(m.tags))
 	for _, st := range m.tags {
 		out = append(out, st.status)
 	}
@@ -205,7 +220,7 @@ func (m *Monitor) Statuses() []Status {
 }
 
 // Check probes every tag once and reconnects the degraded ones.
-func (m *Monitor) Check(ctx context.Context, tags []string, set Settings) {
+func (m *Monitor) Check(ctx context.Context, tags []string, set MasqueHealthSettings) {
 	m.mu.Lock()
 	m.lastRun = m.now()
 	keep := make(map[string]struct{}, len(tags))
@@ -229,8 +244,8 @@ func (m *Monitor) Check(ctx context.Context, tags []string, set Settings) {
 	}
 }
 
-func (m *Monitor) checkTag(ctx context.Context, tag string, set Settings) {
-	var pair ProbePair
+func (m *Monitor) checkTag(ctx context.Context, tag string, set MasqueHealthSettings) {
+	var pair MasqueProbePair
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); pair.NonCloudflare = m.prober.Probe(ctx, tag, set.ProbeURL) }()
@@ -241,7 +256,7 @@ func (m *Monitor) checkTag(ctx context.Context, tag string, set Settings) {
 	defer m.mu.Unlock()
 	st := m.tags[tag]
 	if st == nil {
-		st = &tagState{status: Status{Tag: tag, State: StateUnknown}}
+		st = &tagState{status: MasqueHealthStatus{Tag: tag, State: StateUnknown}}
 		m.tags[tag] = st
 	}
 	now := m.now()
@@ -281,7 +296,7 @@ func (m *Monitor) recover(st *tagState, tag string) {
 	}
 }
 
-func (m *Monitor) reconnect(st *tagState, tag string, set Settings, now time.Time) {
+func (m *Monitor) reconnect(st *tagState, tag string, set MasqueHealthSettings, now time.Time) {
 	st.history = trimHistory(st.history, now)
 	if len(st.history) >= set.MaxReconnectsPerHour {
 		st.status.State = StateLimited
@@ -319,7 +334,7 @@ func (m *Monitor) reconnect(st *tagState, tag string, set Settings, now time.Tim
 }
 
 // backoff doubles per attempt of one outage, from a floor that outlasts a failure streak.
-func backoff(set Settings, attempts int) time.Duration {
+func backoff(set MasqueHealthSettings, attempts int) time.Duration {
 	d := max(minBackoff, 2*time.Duration(set.IntervalSec)*time.Second*time.Duration(set.FailThreshold))
 	for i := 1; i < attempts && d < maxBackoff; i++ {
 		d *= 2

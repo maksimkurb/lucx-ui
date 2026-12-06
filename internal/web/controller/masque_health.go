@@ -12,18 +12,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// masqueHealthView is the GET /masqueHealth payload.
-type masqueHealthView struct {
-	Settings  masquehealth.Settings `json:"settings"`
-	Outbounds []masquehealth.Status `json:"outbounds"`
+// MasqueHealthView is the GET /masqueHealth payload.
+type MasqueHealthView struct {
+	Settings  masquehealth.MasqueHealthSettings `json:"settings"`
+	Outbounds []masquehealth.MasqueHealthStatus `json:"outbounds"`
 }
 
-func (a *XraySettingController) masqueHealthView() (masqueHealthView, error) {
+func (a *XraySettingController) masqueHealthView() (MasqueHealthView, error) {
 	settings, err := a.MasqueHealthService.GetSettings()
 	if err != nil {
-		return masqueHealthView{}, err
+		return MasqueHealthView{}, err
 	}
-	return masqueHealthView{Settings: settings, Outbounds: a.MasqueHealthService.Statuses()}, nil
+	return MasqueHealthView{Settings: settings, Outbounds: a.MasqueHealthService.Statuses()}, nil
 }
 
 // getMasqueHealth returns the health-check settings and the last probe result of every masque outbound.
@@ -38,7 +38,7 @@ func (a *XraySettingController) getMasqueHealth(c *gin.Context) {
 
 // saveMasqueHealth stores the settings and reloads the probe inbounds into a running core.
 func (a *XraySettingController) saveMasqueHealth(c *gin.Context) {
-	var in masquehealth.Settings
+	var in masquehealth.MasqueHealthSettings
 	if err := c.ShouldBind(&in); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
 		return
