@@ -531,14 +531,16 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                   <Input placeholder="198.51.100.9" />
                 </FormField>
                 {/* LUCX-HOOK: AWG outbound — freedom domainStrategy. */}
-                <FormField
-                  label={t('pages.xray.wireguard.domainStrategy')}
-                  name="domainStrategy"
-                >
+                <FormField label={t('pages.xray.wireguard.domainStrategy')} name="domainStrategy">
                   <Select
                     options={[
-                      'AsIs', 'UseIP', 'UseIPv4', 'UseIPv6',
-                      'ForceIP', 'ForceIPv4', 'ForceIPv6',
+                      'AsIs',
+                      'UseIP',
+                      'UseIPv4',
+                      'UseIPv6',
+                      'ForceIP',
+                      'ForceIPv4',
+                      'ForceIPv6',
                     ].map((v) => ({ value: v, label: v }))}
                   />
                 </FormField>

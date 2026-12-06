@@ -200,7 +200,10 @@ export function buildAwgClientConfig(
   const email = client.email || '';
   const peerFromInbound =
     email && inbound?.awgPeerAddresses ? inbound.awgPeerAddresses[email] : undefined;
-  const address = peerFromInbound || client.allowedIPs || '10.200.0.2/32';
+  const clientAddress = Array.isArray(client.allowedIPs)
+    ? client.allowedIPs.join(', ')
+    : client.allowedIPs;
+  const address = peerFromInbound || clientAddress || '10.200.0.2/32';
   const endpoint = `${endpointHost}:${inbound?.port || ''}`;
   const inboundName = inbound ? formatInboundLabel(inbound.tag, inbound.remark) : '';
   const remark = [inboundName, client.email, client.comment].filter(Boolean).join(' - ');
