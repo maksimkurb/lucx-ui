@@ -3949,7 +3949,11 @@ func (s *SubService) genAwgLink(inbound *model.Inbound, email string) string {
 	if joined := s.sidecarHostLinks(inbound, email, render); joined != "" {
 		return joined
 	}
-	return render(s.resolveInboundAddress(inbound), inbound.Port, s.genRemark(inbound, email, "", ""))
+	dest := s.resolveInboundAddress(inbound)
+	if main := laneEndpointHost(inbound); main != "" {
+		dest = main
+	}
+	return render(dest, inbound.Port, s.genRemark(inbound, email, "", ""))
 }
 
 // END LUCX-HOOK

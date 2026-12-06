@@ -53,6 +53,9 @@ func (s *SubAwgService) GetAwg(subId, host, format string, inboundId int) (body,
 		if endpointHost == "" {
 			endpointHost = host
 		}
+		if main := laneEndpointHost(inbound); main != "" {
+			endpointHost = main
+		}
 		for i := range clients {
 			client := clients[i]
 			if !client.Enable || strings.TrimSpace(client.PrivateKey) == "" {
@@ -112,4 +115,13 @@ func (s *SubAwgService) GetAwg(subId, host, format string, inboundId int) (body,
 
 func awgInboundWanted(id, filter int) bool {
 	return filter <= 0 || id == filter
+}
+
+// laneEndpointHost is the address an AWG client must dial for the lane of inbound to apply: the client
+// rules match the pool main address. "" keeps the usual address, also when the share address is set by hand.
+func laneEndpointHost(inbound *model.Inbound) string {
+	if inbound.ShareAddrStrategy == "custom" && strings.TrimSpace(inbound.ShareAddr) != "" {
+		return ""
+	}
+	return service.SprayLaneMainAddress(inbound)
 }

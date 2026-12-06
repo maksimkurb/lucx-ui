@@ -13,6 +13,8 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraydoc"
 )
 
@@ -61,4 +63,42 @@ func SprayLaneURL(host, subId string, inboundId int) string {
 	u := (&SprayRulesService{}).subURL(req, "spray.json", false)
 	base, _, _ := strings.Cut(u, "?")
 	return base + "?inbound=" + strconv.Itoa(inboundId)
+}
+
+// SprayLaneMainAddress is the main (canonical) pool address an AWG client of inbound ib must connect to
+// for its enabled lane to apply: IPv6 when the pool has one, else IPv4; "" when the inbound has no such lane.
+func SprayLaneMainAddress(ib *model.Inbound) string {
+	if ib == nil || database.GetDB() == nil {
+		return ""
+	}
+	if ib.NodeID != nil {
+		rl, err := ResolveNodeLane(*ib.NodeID, func(l nodetype.HelloLane) bool {
+			return l.Port == ib.Port && !addrpool.ClassALane(addrpool.Lane(l.Lane))
+		})
+		if err != nil {
+			return ""
+		}
+		return mainAddress(rl.Spec)
+	}
+	var lanes []model.InboundLane
+	database.GetDB().Where("inbound_id = ? AND enable = ? AND lane <> ?", ib.Id, true, string(addrpool.LaneHop)).
+		Order("id").Find(&lanes)
+	for _, l := range lanes {
+		if spec, err := (&AddressPoolService{}).Resolve(l.PoolId); err == nil {
+			if a := mainAddress(spec); a != "" {
+				return a
+			}
+		}
+	}
+	return ""
+}
+
+func mainAddress(spec addrpool.Spec) string {
+	switch {
+	case spec.Canonical6.IsValid():
+		return spec.Canonical6.String()
+	case spec.Canonical4.IsValid():
+		return spec.Canonical4.String()
+	}
+	return ""
 }
