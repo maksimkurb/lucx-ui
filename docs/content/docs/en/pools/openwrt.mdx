@@ -38,28 +38,98 @@ Copy the `curl` command (or the `wget` one if the router has no curl) from the *
 curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh
 ```
 
-The script detects the system and installs everything:
+The installer detects the system and sets up one script, `/etc/lucx/spray.sh`, with its
+settings in `/etc/lucx/spray.conf` and the rules in `/etc/lucx/spray.nft`. Every caller runs
+that one script with a subcommand:
 
-- **OpenWrt (fw4)**: files in `/etc/lucx`, the fw4 include and firewall rule through `uci`, a cron refetch, and for **By interval** the `/etc/init.d/lucx-spray` service.
-- **Linux with nftables**: files in `/etc/lucx`, a systemd timer for the refetch and path rotation; a cron entry without systemd.
+- **OpenWrt (fw4)**: the fw4 include (`/etc/lucx/spray.nft`, `ruleset-post`) and the firewall
+  rule for the replies through `uci`, a cron refresh, and for **By interval** the procd service
+  `/etc/init.d/lucx-spray`.
+- **Linux with nftables**: the systemd units `lucx-spray-load.service` (boot), `lucx-spray.timer`
+  (refresh) and `lucx-rotate.timer` (**By interval**); without systemd, cron entries.
 
-The script is idempotent: running it again updates the rules. Before installing it checks that the client port is free (`ss -lun` or `netstat -lun`). If another process holds the port, it prints a clear error and exits non-zero, changing nothing and never substituting another port. If your own tunnel holds the port and the script cannot tell, run it with `LUCX_ASSUME_TUNNEL=1`.
+The installer is idempotent: running it again updates the rules and rewrites only the files
+that changed. Before installing it checks that the client port is free (`ss -lun` or `netstat -lun`).
+If another process holds the port, it prints a clear error and exits non-zero, changing nothing
+and never substituting another port. If your own tunnel holds the port and the script cannot tell,
+run it with `LUCX_ASSUME_TUNNEL=1`.
 
-To remove the rules, run the command from the **Remove the rules** row (`curl ... | sh -s -- --uninstall`).
+### What spray.sh does
+
+| Subcommand | Run by | What it does |
+| --- | --- | --- |
+| `install` (default) | you, the installer | Installs or updates the rules, the callers and the host firewall rule; replaces the files of older installers. Takes `--client-pool`. |
+| `refresh` | cron or `lucx-spray.timer`, every 10 minutes | Downloads the rules to `/tmp`, checks them with `nft -c`, loads them from `/tmp` and rewrites `/etc/lucx/spray.nft` only when they changed. |
+| `rotate` | `lucx-rotate.timer` | **By interval**: moves the path to the current time slot. Only talks to `nft`. |
+| `rotate-loop` | procd (`/etc/init.d/lucx-spray`) or cron `@reboot` | Runs `rotate` every interval. |
+| `boot` | `lucx-spray-load.service` or cron `@reboot` | Loads `/etc/lucx/spray.nft` and the iptables rule for the replies. On OpenWrt fw4 loads the rules itself. |
+| `fw-open`, `fw-close` | you | Adds or removes the host firewall rule for the replies. |
+| `diag` (`--diag`) | you | Prints the per-stage counters. |
+| `status` | you | Prints what is installed and whether the table is loaded. |
+| `uninstall` (`--uninstall`) | you | Removes everything, see below. |
+| `help` (`--help`) | you | Lists the subcommands. |
+
+The callers the installer writes:
+
+```sh
+# OpenWrt crontab
+*/10 * * * * /etc/lucx/spray.sh refresh >/dev/null 2>&1 # lucx-spray
+# OpenWrt procd service /etc/init.d/lucx-spray (By interval)
+procd_set_param command /etc/lucx/spray.sh rotate-loop
+
+# Linux with systemd
+ExecStart=/etc/lucx/spray.sh boot      # lucx-spray-load.service
+ExecStart=/etc/lucx/spray.sh refresh   # lucx-spray.service, from lucx-spray.timer
+ExecStart=/etc/lucx/spray.sh rotate    # lucx-rotate.service, from lucx-rotate.timer
+
+# Linux without systemd
+@reboot /etc/lucx/spray.sh boot >/dev/null 2>&1 # lucx-spray
+*/10 * * * * /etc/lucx/spray.sh refresh >/dev/null 2>&1 # lucx-spray
+@reboot /etc/lucx/spray.sh rotate-loop >/dev/null 2>&1 # lucx-spray
+```
+
+`/etc/lucx/spray.conf` holds the settings the panel rendered plus your choices: the listen port,
+the table, the rules URL, the client pool mode (`POOLMODE`, `POOLFIXED`) and the host firewall
+the installer chose (`FW`). It and `spray.sh` carry the subscription URL, so they are readable by
+root only. Do not edit them: re-run the install command to change anything.
+
+<Callout type="info" title="Flash wear">
+On a router with eMMC or NAND storage, nothing is written under `/etc` periodically: `refresh`
+downloads to `/tmp` (RAM) and rewrites `/etc/lucx/spray.nft` only when the rules really changed,
+`rotate` only talks to `nft`, and nothing logs to flash. Only `install` and `uninstall` write
+the configuration, the crontab and `uci`.
+</Callout>
+
+### Upgrade
+
+Run the same install command again. It also migrates the layout of older installers: it stops
+their rotate loop, removes `uci.sh`, `refresh.sh`, `pool.sh`, `rotate.sh`, `rotate-loop.sh`,
+`fw.sh`, `spray.port`, `spray.pool` and `spray.fw` from `/etc/lucx`, replaces their cron lines,
+procd service and systemd units with ones that run `spray.sh`, and keeps the listen port they
+had checked.
+
+### Remove
+
+Run the command from the **Remove the rules** row, or `/etc/lucx/spray.sh uninstall` on the router:
+
+```sh
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- uninstall
+```
+
+It deletes the `lucx_spray` table, the `uci` include and rule, the cron lines, the procd service,
+the systemd units, the ufw, firewalld or iptables rule for the replies and `/etc/lucx`.
 
 ## 3. Manual installation (fallback)
 
-If the router cannot reach the panel, copy or download each file from the **Files (manual installation)** block.
+If the router cannot reach the panel, copy or download the two files from the **Files (manual installation)** block:
 
 | File | Purpose |
 | --- | --- |
 | `/etc/lucx/spray.nft` | The nftables table (`lucx_spray`), separate from the fw4 table. |
-| `/etc/lucx/uci.sh` | Registers the table as an fw4 include (`ruleset-post`) and adds a firewall rule that accepts the untracked pool replies. Also sets a cron refetch when you gave a URL. |
-| `/etc/lucx/refresh.sh` | Only with a rules URL: downloads the rules to a temporary file, checks them with `nft -c` and only then replaces the live ones, so a broken download never reaches the firewall. |
-| `/etc/lucx/rotate.sh`, `/etc/init.d/lucx-spray` | Only for **By interval**: swaps the path on a timer, reading the address and port lists from the loaded table. |
+| `/etc/lucx/spray.sh` | The same script the installer sets up, with these rules inside. |
 
-Run `sh /etc/lucx/uci.sh`. For **By interval**, also run
-`/etc/init.d/lucx-spray enable && /etc/init.d/lucx-spray start`.
+Then run `sh /etc/lucx/spray.sh install`. Without access to the panel the `refresh` subcommand
+fails, so download new rules by hand when the pool changes.
 
 **Per session**: if `nft` on the router refuses the session hash expression, use
 the generated `spray.fallback.nft` (**By interval**) instead.
@@ -79,7 +149,7 @@ shown as an error badge.
 ## iptables and plain nftables
 
 - **nftables host**: choose **Firewall** `nftables`; load the file with
-  `nft -f spray.nft`. **By interval** comes with a systemd timer.
+  `nft -f spray.nft`, or install `spray.sh` as above: **By interval** then comes with a systemd timer.
 - **iptables**: only lane `hop` and only a path per **connection**. iptables
   cannot rewrite packets one by one or keep replies stateless, so `mirror`,
   `canonical` and `spray` need nftables.
@@ -91,11 +161,11 @@ everything except established traffic (ufw, firewalld) drops them. Add an accept
 from the main server address and the server port. The generated notes name both.
 
 The one-line installer does this itself on a plain Linux host and removes the rule on
-`--uninstall`: with an active **ufw** it runs `ufw allow in proto udp from <main address> port <server port> to any port <listen port>`;
+`uninstall`: with an active **ufw** it runs `ufw allow in proto udp from <main address> port <server port> to any port <listen port>`;
 with **firewalld** it adds a rich rule for the main address and the listen port (firewalld
 cannot match a source port), in the runtime and the permanent configuration; otherwise it
 inserts an iptables or ip6tables `INPUT` rule marked `lucx-spray-installer` and restores it at boot
-(`/etc/lucx/fw.sh`). On OpenWrt the installer adds the firewall rule itself. If you load `spray.nft`
+(`spray.sh boot`). On OpenWrt the installer adds the firewall rule itself. If you load `spray.nft`
 by hand, add the rule yourself: an accept inside the nft table of the rules does not help,
 because a `DROP` in the ufw or firewalld chains still applies.
 
@@ -128,36 +198,22 @@ The command variants are also shown in the panel's **Router rules** generator
 prints the counters:
 
 ```sh
-curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- --diag
+/etc/lucx/spray.sh diag
 ```
 
 It prints the per-stage packets of the client rules (requests out, replies
 folded) and the number of distinct entries in the dynamic sets: requests to
 server addresses and ports, and replies from server addresses to client ports.
 
-The installer writes `/etc/lucx/pool.sh` (detection and announcement) and
-`/etc/lucx/spray.pool` (the chosen mode). The refresh script re-detects the
-prefix on every run and appends it to the rules URL, so a changed prefix
+The mode is kept in `/etc/lucx/spray.conf`; without `--client-pool` the install command uses
+the pool the panel resolved for the subscription, or `off`. `spray.sh refresh` re-detects the
+prefix on every run, announces it and appends it to the rules URL, so a changed prefix
 re-renders the local nft rules. The announcement is accepted only if the
 request comes from inside the prefix: announce over IPv6 (the router's
 delegated prefix contains its uplink address) or set the pool explicitly in the
 client form on the server. A router prefix that the server cannot verify leaves
 the local rewrite working, only the reply address is then not randomized by the
 server.
-
-The refresh runs from the cron entry `uci.sh` writes on OpenWrt and from
-`/etc/lucx/refresh.sh` in the systemd timer (or the cron entry) on plain Linux:
-
-```sh
-# OpenWrt crontab (written by the installer)
-*/10 * * * * /etc/lucx/refresh.sh # lucx-spray
-
-# plain Linux, systemd timer (written by the installer)
-# /etc/systemd/system/lucx-spray.timer runs /etc/lucx/refresh.sh every 10 minutes
-
-# plain Linux without systemd
-*/10 * * * * /etc/lucx/refresh.sh
-```
 
 The announcement expires after 15 minutes without a refresh; the 10-minute
 refresh keeps it alive.
