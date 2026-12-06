@@ -9,6 +9,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -187,6 +188,25 @@ func SourcePoolPrefixes(poolId int) ([]netip.Prefix, error) {
 		list = append(list, p.String())
 	}
 	return addrpool.ParseClientPool(list)
+}
+
+// routeSourceAddr is the source address the kernel picks for UDP to server:port. Connecting a UDP
+// socket sends nothing. It is a variable so tests do not depend on the routes of the host.
+var routeSourceAddr = func(server netip.Addr, port int) netip.Addr {
+	if !server.IsValid() || port <= 0 {
+		return netip.Addr{}
+	}
+	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(server, uint16(port))))
+	if err != nil {
+		return netip.Addr{}
+	}
+	defer c.Close()
+	a, ok := c.LocalAddr().(*net.UDPAddr)
+	if !ok {
+		return netip.Addr{}
+	}
+	ip, _ := netip.AddrFromSlice(a.IP)
+	return ip.Unmap()
 }
 
 // clientMainAddr is the address a reply is folded back to: the first address of the family

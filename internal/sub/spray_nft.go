@@ -16,7 +16,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
-// sprayNft serves the client nft rules of a subscription: ?lane=, ?v6=0, ?pick=, ?interval=, ?wan=, ?listen=, ?s4=, ?fallback=1.
+// sprayNft serves the client nft rules of a subscription: ?lane=, ?v6=0, ?pick=, ?interval=, ?intervalMax=, ?wan=, ?listen=, ?s4=, ?fallback=1.
 func (a *SUBController) sprayNft(c *gin.Context) {
 	q := func(k string) int { v, _ := strconv.Atoi(c.Query(k)); return v }
 	format := c.DefaultQuery("format", "nft")
@@ -25,7 +25,7 @@ func (a *SUBController) sprayNft(c *gin.Context) {
 		return
 	}
 	req := service.SprayRulesRequest{
-		Format: format, V6: c.Query("v6") != "0", Pick: c.Query("pick"), IntervalSec: q("interval"),
+		Format: format, V6: c.Query("v6") != "0", Pick: c.Query("pick"), IntervalSec: q("interval"), IntervalMaxSec: q("intervalMax"),
 		WanDev: c.Query("wan"), ClientListen: q("listen"), S4: q("s4"),
 		ClientPool: c.Query("clientPool"), ClientMain: c.Query("clientMain"),
 	}
@@ -75,11 +75,11 @@ func (a *SUBController) sprayPool(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"clientPool": pool})
 }
 
-// sprayScript serves the one-file installer of the rules of a subscription: ?lane=, ?v6=0, ?pick=, ?interval=, ?wan=, ?listen=, ?s4=.
+// sprayScript serves the one-file installer of the rules of a subscription: ?lane=, ?v6=0, ?pick=, ?interval=, ?intervalMax=, ?wan=, ?listen=, ?s4=.
 func (a *SUBController) sprayScript(c *gin.Context) {
 	q := func(k string) int { v, _ := strconv.Atoi(c.Query(k)); return v }
 	req := service.SprayRulesRequest{
-		Format: "nft", SubId: c.Param("subid"), LaneId: q("lane"), V6: c.Query("v6") != "0", Pick: c.Query("pick"), IntervalSec: q("interval"),
+		Format: "nft", SubId: c.Param("subid"), LaneId: q("lane"), V6: c.Query("v6") != "0", Pick: c.Query("pick"), IntervalSec: q("interval"), IntervalMaxSec: q("intervalMax"),
 		WanDev: c.Query("wan"), ClientListen: q("listen"), S4: q("s4"), Host: c.Request.Host,
 		ClientPool: c.Query("clientPool"), ClientMain: c.Query("clientMain"),
 	}

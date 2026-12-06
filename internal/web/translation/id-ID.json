@@ -3982,7 +3982,7 @@
         "clients": "Untuk berapa klien lane ini diukur; membantu memilih jumlah port klien. 0 berarti otomatis. Contoh: 20.",
         "epochPeriod": "Setiap sekian detik lane beralih ke kumpulan alamat dan port baru, yang dihitung sendiri oleh router dan server. 0: tanpa rotasi berwaktu; kumpulan berubah hanya saat Anda mengedit pool atau lane atau menekan Epoch baru. Contoh: 3600.",
         "pick": "Cara klien memilih di antara alamatnya. Jika ragu, pilih Per sesi.",
-        "interval": "Detik antar pergantian alamat, minimal 5, misalnya 30. Rentang seperti 20-40 memilih waktu acak di dalamnya (hanya lane hop). Hanya dipakai dengan Menurut interval.",
+        "interval": "Detik antar pergantian alamat, minimal 5, misalnya 30. Rentang seperti 20-40 memilih waktu acak di dalamnya. Hanya dipakai dengan Menurut interval.",
         "n": "Berapa banyak alamat yang diterima klien untuk satu entri host dalam langganan. Contoh: 3. Boleh 0-64.",
         "laneRules": "Lane yang akan dibuatkan aturannya. Buat lane lebih dulu di tab Lane inbound. Wajib, kecuali saat membuat untuk langganan klien: kosong berarti lane milik klien.",
         "format": "Firewall perangkat: OpenWrt (fw4) untuk router OpenWrt, nftables atau iptables untuk Linux biasa. Contoh: OpenWrt.",

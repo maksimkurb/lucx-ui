@@ -7,6 +7,7 @@
 package service
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -118,17 +119,46 @@ func TestOutboundClientPool(t *testing.T) {
 	poolTestDB(t)
 	pool := staticPool(t, "client")
 	o := &model.AwgOutbound{SourcePoolId: pool.Id}
-	cp, err := outboundClientPool(o, "spray", nil, true, "fd00::5/128")
+	server := netip.MustParseAddr("2001:db8:5::10")
+	route := netip.Addr{}
+	prev := routeSourceAddr
+	routeSourceAddr = func(netip.Addr, int) netip.Addr { return route }
+	t.Cleanup(func() { routeSourceAddr = prev })
+
+	// No route: the tunnel Address is the fallback.
+	cp, err := outboundClientPool(o, "spray", nil, true, "fd00::5/128", server, 51820)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cp == nil || cp.Main.String() != "fd00::5" || len(cp.Prefixes) != 1 {
 		t.Fatalf("unexpected client pool %+v", cp)
 	}
-	if cp, err := outboundClientPool(o, "canonical", nil, true, "fd00::5/128"); err != nil || cp != nil {
+	// The source address towards the server wins over the tunnel Address: the kernel does not
+	// deliver a reply folded to the address of the tunnel itself.
+	route = netip.MustParseAddr("2001:db8:77::1")
+	cp, err = outboundClientPool(o, "spray", nil, true, "10.0.0.2/32, fd00::5/128", server, 51820)
+	if err != nil || cp == nil || cp.Main.String() != "2001:db8:77::1" {
+		t.Fatalf("replies must fold to the route source address: %+v %v", cp, err)
+	}
+	// A route source of the other family is ignored.
+	route = netip.MustParseAddr("192.0.2.1")
+	if cp, err = outboundClientPool(o, "spray", nil, true, "fd00::5/128", server, 51820); err != nil || cp.Main.String() != "fd00::5" {
+		t.Fatalf("a route source of the other family must be ignored: %+v %v", cp, err)
+	}
+	route = netip.Addr{}
+	if cp, err := outboundClientPool(o, "canonical", nil, true, "fd00::5/128", server, 51820); err != nil || cp != nil {
 		t.Fatalf("a non-spray lane must get no client pool: %+v %v", cp, err)
 	}
-	if _, err := outboundClientPool(o, "spray", nil, false, "fd00::5/128"); err == nil {
+	if _, err := outboundClientPool(o, "spray", nil, false, "fd00::5/128", netip.MustParseAddr("192.0.2.10"), 51820); err == nil {
 		t.Fatal("an explicit pool without a local address of the family must be refused")
+	}
+}
+
+func TestRouteSourceAddrLoopback(t *testing.T) {
+	if got := routeSourceAddr(netip.MustParseAddr("127.0.0.1"), 9); got.String() != "127.0.0.1" {
+		t.Fatalf("the source towards loopback is loopback, got %v", got)
+	}
+	if got := routeSourceAddr(netip.Addr{}, 9); got.IsValid() {
+		t.Fatalf("no server, no address: %v", got)
 	}
 }

@@ -12368,6 +12368,7 @@
                 "v6": true,
                 "pick": "packet",
                 "intervalSec": 30,
+                "intervalMaxSec": 0,
                 "wanDev": "wan",
                 "clientListen": 51821,
                 "s4": 0,

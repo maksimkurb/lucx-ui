@@ -68,10 +68,15 @@ func renderScript(p Params, rules string) string {
 	if interval == 0 {
 		interval = 60
 	}
+	intervalMax := p.IntervalMaxSec
+	if intervalMax <= interval {
+		intervalMax = 0
+	}
 	var w strings.Builder
 	w.WriteString(scriptHead)
 	fmt.Fprintf(&w, "PORT='%d'\nTABLE='%s'\nROTATE='%s'\nREFRESH='%s'\n", p.ClientListen, p.table(), yesNo(p.Pick == addrpool.PickInterval), yesNo(p.FetchURL != ""))
 	fmt.Fprintf(&w, "REPLY='%s'\nSRC='%s'\nSPORT='%d'\nFAMILY='%s'\nINTERVAL='%d'\n", yesNo(p.Lane != addrpool.LaneHop), p.canonical(), p.ServerPort, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6], interval)
+	fmt.Fprintf(&w, "INTERVALMAX='%d'\n", intervalMax)
 	base, announce := poolURLs(p)
 	fmt.Fprintf(&w, "BASE='%s'\nPOOLURL='%s'\nPOOLMODE='%s'\nPOOLFIXED='%s'\nFW='none'\n", base, announce, poolDefaultMode(p), poolFixedList(p))
 	w.WriteString(scriptVars)
@@ -157,6 +162,8 @@ func rotateScript(p Params) string {
 	t := p.table()
 	var w strings.Builder
 	fmt.Fprintf(&w, "# lucx-ui: rotate the path every %d seconds.\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.IntervalSec)
+	// A ranged interval has no time slot: each rotation takes the next index, kept in RAM (/tmp).
+	w.WriteString("if [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ]; then\n    sf=\"${TMPD:-/tmp}/lucx-spray.slot\"\n    prev=$(cat \"$sf\" 2>/dev/null)\n    case \"$prev\" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac\n    echo \"$slot\" > \"$sf\"\nfi\n")
 	// -n keeps ports numeric; the output is joined to one line so both the one-line and the wrapped
 	// forms of nft 1.0.x and 1.1.x parse the same way.
 	fmt.Fprintf(&w, "get() { nft -n get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | tr '\\n\\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\\([^[:space:],}]*\\).*/\\1/p'; }\n", t)
@@ -265,7 +272,7 @@ usage: /etc/lucx/spray.sh [subcommand] [options]
   refresh       fetch the rules from the panel into /tmp, check them with nft -c and load them;
                 /etc/lucx/spray.nft is rewritten only when the rules changed
   rotate        move the interval pick to the path of the current time slot (nft only)
-  rotate-loop   run rotate every INTERVAL seconds (procd or cron @reboot)
+  rotate-loop   run rotate every INTERVAL (or INTERVAL..INTERVALMAX) seconds (procd or cron @reboot)
   boot          load /etc/lucx/spray.nft and the host firewall rule (systemd unit or cron @reboot)
   fw-open       add the host firewall rule for the untracked replies
   fw-close      remove it
@@ -445,7 +452,7 @@ write_conf() {
         {
             say "# lucx-ui spray settings, written by spray.sh install. Re-run the install command to change them."
             printf "PORT='%s'\nTABLE='%s'\nROTATE='%s'\nREFRESH='%s'\n" "$PORT" "$TABLE" "$ROTATE" "$REFRESH"
-            printf "REPLY='%s'\nSRC='%s'\nSPORT='%s'\nFAMILY='%s'\nINTERVAL='%s'\n" "$REPLY" "$SRC" "$SPORT" "$FAMILY" "$INTERVAL"
+            printf "REPLY='%s'\nSRC='%s'\nSPORT='%s'\nFAMILY='%s'\nINTERVAL='%s'\nINTERVALMAX='%s'\n" "$REPLY" "$SRC" "$SPORT" "$FAMILY" "$INTERVAL" "${INTERVALMAX:-0}"
             printf "BASE='%s'\nPOOLURL='%s'\nPOOLMODE='%s'\nPOOLFIXED='%s'\nFW='%s'\n" "$BASE" "$POOLURL" "$POOLMODE" "$POOLFIXED" "$FW"
         } | stage conf
     )
@@ -607,6 +614,7 @@ Description=Rotate lucx spray path
 [Timer]
 OnBootSec=5
 OnUnitActiveSec=${INTERVAL}s
+RandomizedDelaySec=$(( ${INTERVALMAX:-0} > INTERVAL ? ${INTERVALMAX:-0} - INTERVAL : 0 ))s
 AccuracySec=1s
 
 [Install]
@@ -697,10 +705,21 @@ refresh_run() {
     put "$tmp" "$DIR/spray.nft" 644
 }
 
+# rotate_wait is the time until the next rotation: INTERVAL, or a random time in INTERVAL..INTERVALMAX.
+rotate_wait() {
+    lo=$INTERVAL; hi=${INTERVALMAX:-0}
+    if [ "$hi" -le "$lo" ]; then echo "$lo"; return; fi
+    u=$(cat /proc/sys/kernel/random/uuid 2>/dev/null); u=${u%%-*}
+    case "$u" in ''|*[!0-9a-fA-F]*) r='' ;; *) r=$(( 0x$u % 65536 )) ;; esac
+    [ -n "$r" ] || r=$(od -An -N2 -tu2 /dev/urandom 2>/dev/null | tr -d ' \n')
+    case "$r" in ''|*[!0-9]*) r=$(awk 'BEGIN{srand(); print int(rand()*65536)}') ;; esac
+    echo $(( lo + r % (hi - lo + 1) ))
+}
+
 do_rotate_loop() {
     while :; do
         (rotate_run) >/dev/null 2>&1
-        sleep "$INTERVAL"
+        sleep "$(rotate_wait)"
     done
 }
 
@@ -730,7 +749,8 @@ do_status() {
     detect
     say "lucx spray: $SELF on $OS, table $TABLE, client listen port $PORT"
     if nft list table inet "$TABLE" >/dev/null 2>&1; then say "  rules: loaded"; else say "  rules: not loaded"; fi
-    say "  refresh every 10 minutes: $REFRESH, rotate every ${INTERVAL}s: $ROTATE, client pool: $POOLMODE${POOLFIXED:+ $POOLFIXED}, host firewall: $FW"
+    every=$INTERVAL; [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ] && every="$INTERVAL..$INTERVALMAX"
+    say "  refresh every 10 minutes: $REFRESH, rotate every ${every}s: $ROTATE, client pool: $POOLMODE${POOLFIXED:+ $POOLFIXED}, host firewall: $FW"
     [ -r "$CONF" ] || say "  $CONF is missing: run install"
 }
 

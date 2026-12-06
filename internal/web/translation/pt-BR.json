@@ -3982,7 +3982,7 @@
         "clients": "Para quantos clientes esta faixa é dimensionada; ajuda a escolher o número de portas do cliente. 0 é automático. Exemplo: 20.",
         "epochPeriod": "A cada tantos segundos a faixa passa para um novo conjunto de endereços e portas, que roteadores e servidor calculam sozinhos. 0: sem rotação por tempo; o conjunto só muda ao editar o pool ou a faixa ou ao pressionar Nova época. Exemplo: 3600.",
         "pick": "Como o cliente escolhe entre os seus endereços. Na dúvida, escolha Por sessão.",
-        "interval": "Segundos entre trocas de endereço, no mínimo 5, por exemplo 30. Um intervalo como 20-40 escolhe um tempo aleatório dentro dele (só faixas hop). Usado apenas com Por intervalo.",
+        "interval": "Segundos entre trocas de endereço, no mínimo 5, por exemplo 30. Um intervalo como 20-40 escolhe um tempo aleatório dentro dele. Usado apenas com Por intervalo.",
         "n": "Quantos endereços o cliente recebe por entrada de host da assinatura. Exemplo: 3. Permitido 0-64.",
         "laneRules": "A faixa para a qual gerar as regras. Crie antes as faixas na aba Faixas de entrada. Obrigatório, exceto ao gerar para a assinatura de um cliente: vazio significa então as faixas do cliente.",
         "format": "O firewall do dispositivo: OpenWrt (fw4) para roteadores OpenWrt, nftables ou iptables para Linux comum. Exemplo: OpenWrt.",

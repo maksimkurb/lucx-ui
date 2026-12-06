@@ -1,3 +1,14 @@
+## lucx.413 - spray replies fold to the route source, router interval range (2026-12-07)
+
+- AWG outbound with a client address pool: replies now fold to the local address the kernel picks towards the server (a UDP connect, nothing sent), not to the tunnel Address. A reply folded to the tunnel's own IPv6 address was dropped by the kernel (`Ip6InAddrErrors`), so handshake responses never reached the AWG socket and the tunnel stalled. The tunnel Address stays a fallback.
+- Router rules: the switch interval accepts a range (`40-90`, query `intervalMax`). `spray.sh rotate-loop` waits a random time in the range (random from `/proc/sys/kernel/random/uuid`, busybox-safe) and keeps the slot index in `/tmp`; systemd gets `RandomizedDelaySec`. `INTERVALMAX` is kept in `spray.conf`.
+- Frontend: the rules generator takes the interval as text (`30` or `40-90`); the interval tip no longer limits ranges to hop lanes (14 locales). Docs EN/RU `openwrt.mdx`.
+- Tests: route-source fold, ranged wait run through `sh`, goldens updated.
+
+**lucxVersion:** lucx.413
+
+---
+
 ## lucx.412 - one /etc/lucx/spray.sh on routers (2026-12-07)
 
 - The router spray install now leaves one script, `/etc/lucx/spray.sh` (0700), with subcommands `install`, `refresh`, `rotate`, `rotate-loop`, `boot`, `fw-open`/`fw-close`, `diag`, `status`, `uninstall`, `help`; init.d, cron and hotplug call it with arguments. Settings live in `/etc/lucx/spray.conf` (0600) and rules in `/etc/lucx/spray.nft`.

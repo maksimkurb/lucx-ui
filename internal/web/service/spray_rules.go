@@ -28,6 +28,8 @@ type SprayRulesRequest struct {
 	V6          bool   `json:"v6" form:"v6" example:"true"`
 	Pick        string `json:"pick" form:"pick" example:"packet"`
 	IntervalSec int    `json:"intervalSec" form:"intervalSec" example:"30"`
+	// IntervalMaxSec turns the interval into a range IntervalSec..IntervalMaxSec; 0 keeps it fixed.
+	IntervalMaxSec int `json:"intervalMaxSec" form:"intervalMaxSec" example:"0"`
 	// WanDev is optional: it only adds iifname to the reply rule (several WANs, policy routing).
 	WanDev       string `json:"wanDev" form:"wanDev" example:"wan"`
 	ClientListen int    `json:"clientListen" form:"clientListen" example:"51821"`
@@ -102,6 +104,12 @@ func (s *SprayRulesService) params(req SprayRulesRequest, now int64) (spraysnipp
 	if req.IntervalSec == 0 {
 		req.IntervalSec = 30
 	}
+	if req.IntervalMaxSec != 0 && (req.IntervalMaxSec < req.IntervalSec || req.IntervalMaxSec > 86400) {
+		return zero, none, fmt.Errorf("the interval range %d-%d must not end before it starts or after 86400 seconds", req.IntervalSec, req.IntervalMaxSec)
+	}
+	if req.IntervalMaxSec == req.IntervalSec {
+		req.IntervalMaxSec = 0
+	}
 	var install installCmds
 	if req.SubId != "" {
 		fetch := req
@@ -127,7 +135,7 @@ func (s *SprayRulesService) params(req SprayRulesRequest, now int64) (spraysnipp
 		Spec: spec, Cfg: laneConfig(&l), Plan: lanePlan(&l, spec),
 		Epoch:      addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now),
 		ServerPort: ib.Port, ClientListen: req.ClientListen, WanDev: req.WanDev,
-		IntervalSec: req.IntervalSec, S4: req.S4, FetchURL: req.FetchURL, ClientPool: cp,
+		IntervalSec: req.IntervalSec, IntervalMaxSec: req.IntervalMaxSec, S4: req.S4, FetchURL: req.FetchURL, ClientPool: cp,
 	}, install, nil
 }
 
@@ -261,6 +269,9 @@ func (s *SprayRulesService) subURL(req SprayRulesRequest, file string, withForma
 	}
 	if req.IntervalSec > 0 {
 		v.Set("interval", strconv.Itoa(req.IntervalSec))
+	}
+	if req.IntervalMaxSec > req.IntervalSec {
+		v.Set("intervalMax", strconv.Itoa(req.IntervalMaxSec))
 	}
 	if req.WanDev != "" {
 		v.Set("wan", req.WanDev)

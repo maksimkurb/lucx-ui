@@ -3982,7 +3982,7 @@
         "clients": "Bu şeridin kaç istemciye göre boyutlandırıldığı; istemci portu sayısını seçmeye yardım eder. 0 otomatiktir. Örnek: 20.",
         "epochPeriod": "Şerit, bu kadar saniyede bir yeni bir adres ve port kümesine geçer; yönlendiriciler ve sunucu bunu kendileri hesaplar. 0: zamanlı döndürme yok; küme yalnızca havuzu veya şeridi düzenleyince ya da Yeni dönem'e basınca değişir. Örnek: 3600.",
         "pick": "İstemcinin adresleri arasından nasıl seçtiği. Emin değilseniz Oturum başına seçin.",
-        "interval": "Adres değişimleri arasındaki saniye, en az 5, örneğin 30. 20-40 gibi bir aralık, içinden rastgele bir süre seçer (yalnızca hop şeritleri). Yalnızca Aralığa göre ile kullanılır.",
+        "interval": "Adres değişimleri arasındaki saniye, en az 5, örneğin 30. 20-40 gibi bir aralık, içinden rastgele bir süre seçer. Yalnızca Aralığa göre ile kullanılır.",
         "n": "İstemcinin aboneliğin bir host kaydı için aldığı adres sayısı. Örnek: 3. İzin verilen 0-64.",
         "laneRules": "Kuralları oluşturulacak şerit. Önce Gelen şeritleri sekmesinde şerit oluşturun. Zorunlu; istemci aboneliği için oluştururken boş, istemcinin şeritleri demektir.",
         "format": "Cihazın güvenlik duvarı: OpenWrt yönlendiriciler için OpenWrt (fw4), sıradan Linux için nftables veya iptables. Örnek: OpenWrt.",

@@ -3982,7 +3982,7 @@
         "clients": "Na koľko klientov je pruh dimenzovaný; pomáha zvoliť počet portov klienta. 0 je automaticky. Príklad: 20.",
         "epochPeriod": "Každých toľko sekúnd pruh prejde na novú sadu adries a portov, ktorú smerovače aj server vypočítajú samy. 0: bez časovanej rotácie; sada sa zmení iba po úprave poolu alebo pruhu alebo stlačení Nová epocha. Príklad: 3600.",
         "pick": "Ako klient vyberá spomedzi svojich adries. Ak si nie ste istí, zvoľte Podľa relácie.",
-        "interval": "Sekundy medzi zmenami adresy, najmenej 5, napríklad 30. Rozsah ako 20-40 vyberie náhodný čas v ňom (iba pruhy hop). Používa sa len s Podľa intervalu.",
+        "interval": "Sekundy medzi zmenami adresy, najmenej 5, napríklad 30. Rozsah ako 20-40 vyberie náhodný čas v ňom. Používa sa len s Podľa intervalu.",
         "n": "Koľko adries klient dostane na jeden záznam hosta v predplatnom. Príklad: 3. Povolené 0-64.",
         "laneRules": "Pruh, pre ktorý sa majú vytvoriť pravidlá. Najprv vytvorte pruhy na karte Pruhy príchodzích. Povinné, okrem generovania pre predplatné klienta: prázdne potom znamená pruhy klienta.",
         "format": "Firewall zariadenia: OpenWrt (fw4) pre smerovače s OpenWrt, nftables alebo iptables pre bežný Linux. Príklad: OpenWrt.",

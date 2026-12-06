@@ -3982,7 +3982,7 @@
         "clients": "Para cuántos clientes se dimensiona este carril; ayuda a elegir el número de puertos del cliente. 0 es automático. Ejemplo: 20.",
         "epochPeriod": "Cada tantos segundos el carril pasa a un nuevo conjunto de direcciones y puertos, que routers y servidor calculan por sí solos. 0: sin rotación temporizada; el conjunto cambia solo al editar el pool o el carril o al pulsar Nueva época. Ejemplo: 3600.",
         "pick": "Cómo elige el cliente entre sus direcciones. Si duda, elija Por sesión.",
-        "interval": "Segundos entre cambios de dirección, mínimo 5, por ejemplo 30. Un rango como 20-40 elige un tiempo aleatorio dentro de él (solo carriles hop). Solo se usa con Por intervalo.",
+        "interval": "Segundos entre cambios de dirección, mínimo 5, por ejemplo 30. Un rango como 20-40 elige un tiempo aleatorio dentro de él. Solo se usa con Por intervalo.",
         "n": "Cuántas direcciones recibe el cliente por cada entrada de host de la suscripción. Ejemplo: 3. Permitido 0-64.",
         "laneRules": "El carril para el que se generan las reglas. Cree antes los carriles en la pestaña Carriles de entrada. Obligatorio, salvo al generar para la suscripción de un cliente: vacío significa entonces los carriles del cliente.",
         "format": "El cortafuegos del dispositivo: OpenWrt (fw4) para routers OpenWrt, nftables o iptables para Linux normal. Ejemplo: OpenWrt.",

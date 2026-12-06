@@ -3982,7 +3982,7 @@
         "clients": "How many clients this lane is sized for; it helps to choose the number of client ports. 0 means automatic. Example: 20.",
         "epochPeriod": "Every this many seconds the lane switches to a new set of addresses and ports, which routers and the server work out on their own. 0: no timed rotation; the set changes only when you edit the pool or lane or press New epoch. Example: 3600.",
         "pick": "How the client chooses among its addresses. If unsure, choose Per session.",
-        "interval": "Seconds between address changes, at least 5, for example 30. A range such as 20-40 picks a random time inside it (hop lanes only). Used only with By interval.",
+        "interval": "Seconds between address changes, at least 5, for example 30. A range such as 20-40 picks a random time inside it. Used only with By interval.",
         "n": "How many addresses the client gets for one host entry of the subscription. Example: 3. Allowed 0-64.",
         "laneRules": "The lane to build the rules for. Create lanes on the Inbound lanes tab first. Required, except when generating for a client subscription: empty then means the client's lanes.",
         "format": "The firewall of the device: OpenWrt (fw4) for OpenWrt routers, nftables or iptables for ordinary Linux. Example: OpenWrt.",

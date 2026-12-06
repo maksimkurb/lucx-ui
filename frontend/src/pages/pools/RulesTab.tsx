@@ -25,6 +25,7 @@ import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 
 import { keys } from '@/api/queryKeys';
 import { poolsApi, type SprayRulesBundle, type SprayRulesRequest } from '@/api/pools';
+import { parseSprayInterval } from '@/lib/spray-interval';
 
 import { PoolsIntro, renderOption } from './CrudTab';
 import { useLocalInboundOptions, usePickOptions, usePoolsText } from './tabs';
@@ -43,7 +44,7 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-type FormValues = SprayRulesRequest & { overrideS4?: boolean };
+type FormValues = SprayRulesRequest & { overrideS4?: boolean; intervalText?: string };
 
 // RulesTab renders the client firewall rules of one lane, with copy and download per file.
 export default function RulesTab({ subId }: { subId?: string }) {
@@ -64,10 +65,13 @@ export default function RulesTab({ subId }: { subId?: string }) {
   // With a subscription the server picks the lane of its inbounds and builds the fetch URL itself.
   const bySub = Boolean(subId);
 
-  const generate = async ({ overrideS4, ...v }: FormValues) => {
+  const generate = async ({ overrideS4, intervalText, ...v }: FormValues) => {
+    // The form rule has already refused text that is not an interval.
+    const interval = parseSprayInterval(intervalText ?? '') ?? { min: 0, max: 0 };
     const res = await poolsApi.rules({
       ...v,
-      intervalSec: Number(v.intervalSec ?? 30),
+      intervalSec: interval.min || 30,
+      intervalMaxSec: interval.max,
       clientListen: Number(v.clientListen ?? 0),
       // Empty override: the server takes S4 from the AWG inbound of the lane.
       s4: overrideS4 ? Number(v.s4 ?? 0) : 0,
@@ -113,7 +117,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
           format: 'openwrt',
           v6: true,
           pick: 'packet',
-          intervalSec: 30,
+          intervalText: '30',
           s4: 0,
           overrideS4: false,
         }}
@@ -148,8 +152,20 @@ export default function RulesTab({ subId }: { subId?: string }) {
         <Form.Item name="v6" label={p('f.v6')} tooltip={p('tip.v6')} valuePropName="checked">
           <Switch />
         </Form.Item>
-        <Form.Item name="intervalSec" label={p('f.interval')} tooltip={p('tip.interval')}>
-          <InputNumber min={5} style={{ width: '100%' }} />
+        <Form.Item
+          name="intervalText"
+          label={p('f.interval')}
+          tooltip={p('tip.interval')}
+          rules={[
+            {
+              validator: (_, value?: string) =>
+                parseSprayInterval(value ?? '')
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t('pages.xray.awgOutbound.sprayIntervalInvalid'))),
+            },
+          ]}
+        >
+          <Input placeholder="30 / 40-90" />
         </Form.Item>
         <Collapse
           ghost

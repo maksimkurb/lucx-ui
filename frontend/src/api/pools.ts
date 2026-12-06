@@ -54,6 +54,7 @@ export interface SprayRulesRequest {
   v6: boolean;
   pick: string;
   intervalSec: number;
+  intervalMaxSec?: number;
   wanDev: string;
   clientListen: number;
   s4: number;

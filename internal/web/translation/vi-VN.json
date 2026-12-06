@@ -3982,7 +3982,7 @@
         "clients": "Làn được định cỡ cho bao nhiêu máy khách; giúp chọn số cổng máy khách. 0 là tự động. Ví dụ: 20.",
         "epochPeriod": "Cứ sau bấy nhiêu giây, làn chuyển sang một bộ địa chỉ và cổng mới mà bộ định tuyến và máy chủ tự tính ra. 0: không xoay vòng theo thời gian; bộ chỉ đổi khi bạn sửa nhóm hoặc làn hoặc bấm Epoch mới. Ví dụ: 3600.",
         "pick": "Cách máy khách chọn giữa các địa chỉ của mình. Nếu không chắc, chọn Theo phiên.",
-        "interval": "Số giây giữa các lần đổi địa chỉ, tối thiểu 5, ví dụ 30. Một khoảng như 20-40 chọn thời gian ngẫu nhiên trong đó (chỉ làn hop). Chỉ dùng với Theo khoảng thời gian.",
+        "interval": "Số giây giữa các lần đổi địa chỉ, tối thiểu 5, ví dụ 30. Một khoảng như 20-40 chọn thời gian ngẫu nhiên trong đó. Chỉ dùng với Theo khoảng thời gian.",
         "n": "Số địa chỉ máy khách nhận cho một mục host trong gói đăng ký. Ví dụ: 3. Cho phép 0-64.",
         "laneRules": "Làn cần tạo quy tắc. Hãy tạo làn trước ở tab Làn đầu vào. Bắt buộc, trừ khi tạo cho gói đăng ký của máy khách: khi đó để trống nghĩa là các làn của máy khách.",
         "format": "Tường lửa của thiết bị: OpenWrt (fw4) cho bộ định tuyến OpenWrt, nftables hoặc iptables cho Linux thông thường. Ví dụ: OpenWrt.",

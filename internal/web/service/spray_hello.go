@@ -255,7 +255,11 @@ func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pic
 			return sprayclient.Entry{}, fmt.Errorf("endpoint %s is not the canonical address of the pool", a)
 		}
 	}
-	cp, err := outboundClientPool(o, lane, docPool, v6, st.Address)
+	server := rl.Spec.Canonical4
+	if v6 {
+		server = rl.Spec.Canonical6
+	}
+	cp, err := outboundClientPool(o, lane, docPool, v6, st.Address, server, port)
 	if err != nil {
 		return sprayclient.Entry{}, err
 	}
@@ -267,8 +271,9 @@ func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pic
 }
 
 // outboundClientPool chooses the pool the outbound sends from: the explicit panel pool wins over
-// the one of spray.json. Main is the tunnel address of the same family that replies are folded to.
-func outboundClientPool(o *model.AwgOutbound, lane addrpool.Lane, docPool *spraydoc.ClientPool, v6 bool, address string) (*spraysnippet.ClientPool, error) {
+// the one of spray.json. Main is the local address replies are folded to: the source address the
+// kernel picks towards the server, so a folded reply reaches the AWG socket like an unsprayed one.
+func outboundClientPool(o *model.AwgOutbound, lane addrpool.Lane, docPool *spraydoc.ClientPool, v6 bool, address string, server netip.Addr, port int) (*spraysnippet.ClientPool, error) {
 	if lane != addrpool.LaneSpray {
 		return nil, nil
 	}
@@ -290,10 +295,15 @@ func outboundClientPool(o *model.AwgOutbound, lane addrpool.Lane, docPool *spray
 	if len(prefixes) == 0 {
 		return nil, nil
 	}
-	main := clientMainAddr(address, v6)
+	main := routeSourceAddr(server, port)
+	if !main.IsValid() || main.Is6() != v6 {
+		// The tunnel Address is a last resort: a reply folded to it reaches the socket only when
+		// the kernel accepts it there, which it does not for an address of the tunnel itself.
+		main = clientMainAddr(address, v6)
+	}
 	if !main.IsValid() {
 		if o.SourcePoolId > 0 {
-			return nil, fmt.Errorf("the outbound has no %s address in Address: a client address pool needs one to fold replies to", map[bool]string{true: "IPv6", false: "IPv4"}[v6])
+			return nil, fmt.Errorf("no local %s address routes to the server: a client address pool needs one to fold replies to", map[bool]string{true: "IPv6", false: "IPv4"}[v6])
 		}
 		// A pool announced for the lane cannot be used without a local address: keep the lane working.
 		return nil, nil

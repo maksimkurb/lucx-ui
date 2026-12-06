@@ -24,7 +24,7 @@ goes to the panel through a lane of type `mirror`, `canonical` or `spray`.
    link.
 3. Fill the optional fields:
    - **IPv6 rules**: also write the rules for IPv6 addresses; turn it off only if the router has no IPv6.
-   - **Switch interval (seconds)**: only for **By interval**.
+   - **Switch interval (seconds)**: only for **By interval**. A number (`30`) or a range (`40-90`): with a range, `spray.sh rotate-loop` waits a random time inside it between switches.
    - **Advanced** → **Internet interface (optional)**: set it only if the router has several uplinks and replies must be accepted from one of them (for example `wan`). It only adds `iifname` to the reply rule; nothing is auto-detected.
    - **Advanced** → **Client listen port**: an override only. By default the port comes from the client (its **Listen port** field, 40000-60000, picked by a hash of the client's email), and the subscription already carries it.
    - **Advanced** → **Override S4**, then **AWG S4 value**: by default `S4` is taken from the AWG inbound. Turn the override on only if the inbound is not in this panel.

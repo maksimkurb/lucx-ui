@@ -49,7 +49,8 @@ type Params struct {
 	ClientListen int
 	WanDev       string
 	IntervalSec  int
-	// IntervalMaxSec makes the panel-side interval a range IntervalSec..IntervalMaxSec; router scripts ignore it.
+	// IntervalMaxSec makes the interval a range IntervalSec..IntervalMaxSec: the panel picks a
+	// deterministic schedule, spray.sh sleeps a random time in the range between rotations.
 	IntervalMaxSec int
 	S4             int
 	Table          string

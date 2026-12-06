@@ -1295,7 +1295,7 @@ export const sections: readonly Section[] = [
         path: '/panel/api/spray/rules',
         summary:
           'Render the rules bundle of one lane: the nft text, an optional fallback for session pick, helper files (uci, procd, cron or systemd), operator notes and, with subId, the one-line installer commands (install, installWget). s4 empty or 0 takes the S4 of the AWG inbound; wanDev is optional and only adds an incoming-interface match to the reply rule; clientListen 0 takes the listen port of the client of the subscription. iptables supports lane hop only and states that it picks a path per connection, never per packet. With subId the server picks the lane of the inbounds of that subscription (laneId optional) and builds the fetch URL of the router with every parameter. LucX-UI only.',
-        body: '{\n  "laneId": 1,\n  "format": "openwrt",\n  "v6": true,\n  "pick": "packet",\n  "intervalSec": 30,\n  "wanDev": "wan",\n  "clientListen": 51821,\n  "s4": 0,\n  "fetchUrl": "",\n  "subId": ""\n}',
+        body: '{\n  "laneId": 1,\n  "format": "openwrt",\n  "v6": true,\n  "pick": "packet",\n  "intervalSec": 30,\n  "intervalMaxSec": 0,\n  "wanDev": "wan",\n  "clientListen": 51821,\n  "s4": 0,\n  "fetchUrl": "",\n  "subId": ""\n}',
         response:
           '{\n  "success": true,\n  "obj": {\n    "nft": "add table inet lucx_spray\\n...",\n    "fallback": "",\n    "files": [{ "path": "/etc/lucx/spray.nft", "content": "...", "exec": false }],\n    "notes": ["..."],\n    "install": "curl -fsSL \'https://panel.example.com/sub/abc/spray.sh?lane=1\' | sh",\n    "installWget": "wget -qO- \'https://panel.example.com/sub/abc/spray.sh?lane=1\' | sh"\n  }\n}',
       },
