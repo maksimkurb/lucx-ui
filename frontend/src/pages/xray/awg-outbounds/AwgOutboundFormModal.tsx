@@ -51,6 +51,7 @@ interface AwgOutboundFormValues {
   sprayLaneUrl: string;
   sprayPick: string;
   sprayIntervalSec: number;
+  sourcePoolId: number;
   // Settings fields, flattened for the form (re-packed into a JSON-string
   // settings object on submit, re-flattened on edit-load).
   privateKey: string;
@@ -141,6 +142,7 @@ function buildDefaultValues(): AwgOutboundFormValues {
     sprayLaneUrl: '',
     sprayPick: '',
     sprayIntervalSec: 0,
+    sourcePoolId: 0,
     ...DEFAULT_SETTINGS,
   };
 }
@@ -166,6 +168,7 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     sprayLaneUrl: initial.sprayLaneUrl ?? '',
     sprayPick: initial.sprayPick ?? '',
     sprayIntervalSec: initial.sprayIntervalSec ?? 0,
+    sourcePoolId: initial.sourcePoolId ?? 0,
     privateKey: parsed.privateKey ?? DEFAULT_SETTINGS.privateKey,
     address: parsed.address ?? DEFAULT_SETTINGS.address,
     mtu: parsed.mtu ?? DEFAULT_SETTINGS.mtu,
@@ -269,6 +272,18 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
   });
   const profiles = profilesMsg?.success ? (profilesMsg.obj ?? []) : [];
 
+  const { data: poolsMsg } = useQuery({
+    queryKey: keys.pools('pools'),
+    queryFn: () => poolsApi.pools.list(),
+  });
+  const poolOptions = [
+    { value: 0, label: t('none') },
+    ...(poolsMsg?.success ? (poolsMsg.obj ?? []) : []).map((p) => ({
+      value: p.id,
+      label: p.name,
+    })),
+  ];
+
   const methods = useForm<AwgOutboundFormValues>({ defaultValues: buildDefaultValues() });
   const pickOptions = usePickOptions();
   const laneUrl = useWatch({ control: methods.control, name: 'sprayLaneUrl' }) ?? '';
@@ -313,6 +328,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         sprayLaneUrl: values.sprayLaneUrl.trim(),
         sprayPick: values.sprayLaneUrl.trim() ? values.sprayPick : '',
         sprayIntervalSec: values.sprayLaneUrl.trim() ? Number(values.sprayIntervalSec) || 0 : 0,
+        sourcePoolId: Number(values.sourcePoolId) || 0,
         settings: JSON.stringify(settings),
       };
       if (isEdit && initial) {
@@ -506,6 +522,14 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                 />
               </FormField>
             )}
+
+            <FormField
+              label={t('pages.xray.awgOutbound.sourcePool')}
+              name="sourcePoolId"
+              tooltip={t('pages.xray.awgOutbound.sourcePoolTip')}
+            >
+              <Select options={poolOptions} />
+            </FormField>
 
             <Row gutter={16}>
               <Col span={12}>

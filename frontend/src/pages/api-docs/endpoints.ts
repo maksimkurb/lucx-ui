@@ -842,6 +842,13 @@ export const sections: readonly Section[] = [
             optional: true,
           },
           {
+            name: 'sourcePoolId',
+            in: 'body (json)',
+            type: 'number',
+            desc: 'Client address pool: id of an address pool of this panel the outbound sends from on a spray lane (0 = none). The outbound announces it to the server after every fetch; a server-side explicit client pool still wins there.',
+            optional: true,
+          },
+          {
             name: 'sprayLaneUrl',
             in: 'body (json)',
             type: 'string',
@@ -900,6 +907,13 @@ export const sections: readonly Section[] = [
             desc: 'JSON-encoded settings string — same shape as on add.',
             optional: true,
           },
+          {
+            name: 'sourcePoolId',
+            in: 'body (json)',
+            type: 'number',
+            desc: 'Client address pool id (0 = none); validated against the spray lane and announced to the server.',
+            optional: true,
+          },
         ],
         errorResponse: '{\n  "success": false,\n  "msg": "awg-outbound: update failed"\n}',
       },
@@ -944,6 +958,17 @@ export const sections: readonly Section[] = [
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'AWG outbound ID.' }],
         response:
           '{\n  "success": true,\n  "obj": {\n    "ok": true,\n    "latency_ms": 142,\n    "status": 204,\n    "raw": "GET http://cp.cloudflare.com/generate_204 via awgo-1: HTTP 204 in 142 ms. ICMP ping: no reply…"\n  }\n}',
+        errorResponse:
+          '{\n  "success": false,\n  "msg": "interface awgo-1 is down — traffic bypasses VPN"\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/awg-outbounds/test-spray/:id',
+        summary:
+          'Diagnostics self-test of a spray lane on an AWG outbound: five fresh HTTP requests through the awgo-{id} interface (the connectivity-check URL, expecting 204/200 — never ICMP), then the per-stage counters of the loaded client rules and the sizes of their dynamic sets. The sets hold distinct entries (address . port) seen in the last ten minutes: seen_req for requests to server addresses and ports, seen_rep for replies from server addresses to client ports. clientPool tells whether the rules rewrite the source address to a client pool. LucX-UI only.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'AWG outbound ID.' }],
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "ok": true,\n    "requests": 5,\n    "succeeded": 5,\n    "clientPool": true,\n    "stages": { "spray/output": { "packets": 5, "bytes": 700 }, "spray/fold": { "packets": 5, "bytes": 900 } },\n    "sets": { "seen_req": 24, "seen_rep": 19 },\n    "rules": true\n  }\n}',
         errorResponse:
           '{\n  "success": false,\n  "msg": "interface awgo-1 is down — traffic bypasses VPN"\n}',
       },
@@ -1256,7 +1281,7 @@ export const sections: readonly Section[] = [
     id: 'spray-rules',
     title: 'Spray router rules',
     description:
-      'Renders the client-side firewall rules of an inbound lane for a router or host that has no spray logic of its own (OpenWrt fw4, plain nftables, iptables). The tables are derived from the same pool, lane and epoch as the server, so both sides agree. The subscription server serves, under <subscription path>/<subId>/ with the subId as the only credential: spray.nft (the plain nft text), spray.sh (a POSIX sh installer: curl -fsSL URL | sh installs the rules, the automatic update and the interval rotation on OpenWrt or a plain nftables host, checks that the client listen port is free and never changes it, and sh -s -- --uninstall removes everything) and spray.json (version 1 document with the pool, lane config, sizing, epoch, server port, the S4 of the AWG inbound, the client listen port and a digest of the derived tables for every spray, mirror or canonical lane of the subscription; ?inbound=<id> keeps one inbound; an AWG outbound of another panel reads it). S4 is taken from the AWG inbound of the lane and the client listen port from the client of the subscription; s4, listen and wan in the query are optional overrides. LucX-UI only.',
+      'Renders the client-side firewall rules of an inbound lane for a router or host that has no spray logic of its own (OpenWrt fw4, plain nftables, iptables). The tables are derived from the same pool, lane and epoch as the server, so both sides agree. The subscription server serves, under <subscription path>/<subId>/ with the subId as the only credential: spray.nft (the plain nft text), spray.sh (a POSIX sh installer: curl -fsSL URL | sh installs the rules, the automatic update and the interval rotation on OpenWrt or a plain nftables host, checks that the client listen port is free and never changes it, and sh -s -- --uninstall removes everything) and spray.json (version 1 document with the pool, lane config, sizing, epoch, server port, the S4 of the AWG inbound, the client listen port, the effective client address pool with its origin and a digest of the derived tables for every spray, mirror or canonical lane of the subscription; ?inbound=<id> keeps one inbound; an AWG outbound of another panel reads it). A client reports its own pool with POST <subscription path>/<subId>/spray-pool, body {"prefixes":["2001:db8:aa::/56"]}: only prefixes that contain the request source address are accepted, and the announcement expires after 15 minutes without a refresh. spray.sh --client-pool auto|<prefixes>|off automates detection and the announcement, and --diag prints the same per-stage counters as the panel. S4 is taken from the AWG inbound of the lane and the client listen port from the client of the subscription; s4, listen and wan in the query are optional overrides. LucX-UI only.',
     endpoints: [
       {
         method: 'POST',

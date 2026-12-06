@@ -559,6 +559,9 @@ export const EXAMPLES: Record<string, unknown> = {
       1,
       2
     ],
+    "clientPool": [
+      ""
+    ],
     "comment": "",
     "created_at": 0,
     "email": "",
@@ -684,6 +687,9 @@ export const EXAMPLES: Record<string, unknown> = {
     "clientHostRuleIds": [
       1,
       2
+    ],
+    "clientPool": [
+      ""
     ],
     "comment": "",
     "createdAt": 0,

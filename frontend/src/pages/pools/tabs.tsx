@@ -700,6 +700,17 @@ export function LanesTab() {
               SizeFormatter.sizeFormat(stats[String(r.id)]?.bytes ?? 0),
           },
           {
+            title: p('installDiag'),
+            key: 'diag',
+            render: (_: unknown, r: InboundLane) => {
+              const st = stats[String(r.id)];
+              if (!st?.sets || !st.stages) return '';
+              const req = st.sets.seen_req ?? 0;
+              const rep = st.sets.seen_rep ?? 0;
+              return t('pages.pools.diagSummary', { req, rep });
+            },
+          },
+          {
             title: p('col.conntrack'),
             key: 'conntrack',
             render: (_: unknown, r: InboundLane) => {

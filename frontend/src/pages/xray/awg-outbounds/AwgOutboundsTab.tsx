@@ -13,6 +13,7 @@ import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 
 import { keys } from '@/api/queryKeys';
 import { awgOutboundsApi } from '@/api/awg-outbounds';
+import { poolsApi } from '@/api/pools';
 import { fetchOutboundsTraffic } from '@/hooks/useXraySetting';
 import type { AwgOutbound, AwgOutboundRow } from '@/schemas/awg-outbound';
 import { SizeFormatter } from '@/utils';
@@ -36,6 +37,15 @@ function LaneStatus({ row }: { row: AwgOutboundRow }) {
           {st.listenPort ? ` · ${st.listenPort}` : ''}
         </Typography.Text>
       )}
+      {st.clientPoolPrefixes && st.clientPoolPrefixes.length > 0 && (
+        <Typography.Text>
+          {t('pages.xray.awgOutbound.laneClientPool', {
+            n: st.clientPoolPrefixes.length,
+            origin: st.clientPoolOrigin ?? '',
+          })}
+        </Typography.Text>
+      )}
+      {st.poolError && <Typography.Text type="warning">{st.poolError}</Typography.Text>}
       {st.endpointReplacedBy && (
         <Typography.Text type="warning">
           {t('pages.xray.awgOutbound.laneEndpointReplaced', { addr: st.endpointReplacedBy })}
@@ -110,6 +120,31 @@ export function AwgOutboundsTab() {
       }
     } catch (e) {
       messageApi.error((e as Error)?.message || 'test failed');
+    }
+  }
+
+  async function handleSprayTest(row: AwgOutbound) {
+    try {
+      const res = await poolsApi.sprayTest(row.id);
+      if (!res.success || !res.obj) {
+        messageApi.error(res.msg || t('pages.xray.awgOutbound.sprayTest'));
+        return;
+      }
+      const o = res.obj;
+      const pool = o.clientPool
+        ? t('pages.pools.clientPool.fixed')
+        : t('pages.pools.clientPool.off');
+      const text = t('pages.xray.awgOutbound.sprayTestOk', {
+        ok: o.succeeded,
+        n: o.requests,
+        pool,
+        req: o.sets?.seen_req ?? 0,
+        rep: o.sets?.seen_rep ?? 0,
+      });
+      if (o.ok) messageApi.success(text);
+      else messageApi.error(o.error || text);
+    } catch (e) {
+      messageApi.error((e as Error)?.message || t('pages.xray.awgOutbound.sprayTest'));
     }
   }
 
@@ -197,6 +232,9 @@ export function AwgOutboundsTab() {
         <Space>
           <Button size="small" icon={<ThunderboltOutlined />} onClick={() => handleTest(row)}>
             {t('pages.xray.awgOutbound.test')}
+          </Button>
+          <Button size="small" onClick={() => handleSprayTest(row)}>
+            {t('pages.pools.installDiag')}
           </Button>
           <Button
             size="small"

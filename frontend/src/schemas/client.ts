@@ -61,6 +61,7 @@ export const ClientRecordSchema = z
     keepAlive: OptionalClientKeepAliveSchema,
     forwardedPorts: z.string().optional(),
     listenPort: z.number().int().optional(),
+    clientPool: z.array(z.string()).optional(),
     secret: z.string().optional(),
     adTag: z.string().optional(),
     createdAt: z.number().optional(),
