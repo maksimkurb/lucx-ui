@@ -1,11 +1,11 @@
-## lucx.TBD - MASQUE outbound health check (2026-12-06)
+## lucx.405 - MASQUE outbound health check (2026-12-06)
 
 - Added a health check for `masque` outbounds: a double probe (non-Cloudflare URL + cloudflare.com) through the outbound's own loopback SOCKS inbound distinguishes a WARP stall from a network outage; N consecutive failures reconnect the MASQUE outbound via Xray gRPC RemoveOutbound/AddOutbound, with a full Xray restart fallback; per-hour rate limit and back-off, logging and the notification bus.
 - Frontend: `MasqueHealthCard.tsx` in `OutboundsTab` shows state, last probe, latency and reconnect count, plus a hint recommending an Xray balancer with a fallback outbound. Uses generated types/schemas, translations across all 14 locales (single braces `{name}`), `npm run gen` up to date.
 - Root-cause comment in `internal/lucx/masquehealth/monitor.go` referencing xray-core (v1.260327.1, 676eaf66f8f0): CONNECT-IP session reuse, unlimited xmux counters, QUIC keep-alive.
 - Documentation (EN + RU): `docs/content/docs/{en,ru}/config/masque.mdx` describe the health check and recommend a balancer with a fallback outbound.
 
-**lucxVersion:** lucx.TBD
+**lucxVersion:** lucx.405
 
 ---
 
