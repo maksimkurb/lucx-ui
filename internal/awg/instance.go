@@ -93,6 +93,7 @@ type Instance struct {
 	MTU        int
 	DNS        string
 	Address    string // server tunnel address, e.g. "10.8.0.1/24"; written to [Interface].Address
+	Address6   string // second server subnet (ULA /64) for dual-stack IPv6; empty = pure IPv4 (Rule 0: never auto-allocate)
 	PrivateKey string
 	// Obfuscation (matches AWGParams fields; sourced from inbound.Settings).
 	Jc   int
@@ -221,6 +222,7 @@ func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
 		MTU                 int    `json:"mtu"`
 		DNS                 string `json:"dns"`
 		Address             string `json:"address"`
+		Address6            string `json:"address6"`
 		Jc                  int    `json:"jc"`
 		Jmin                int    `json:"jmin"`
 		Jmax                int    `json:"jmax"`
@@ -285,6 +287,7 @@ func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
 		MTU:                    orDefault(s.MTU, DefaultMTU),
 		DNS:                    s.DNS,
 		Address:                s.Address,
+		Address6:               strings.TrimSpace(s.Address6),
 		PrivateKey:             s.PrivateKey,
 		Jc:                     s.Jc,
 		Jmin:                   s.Jmin,

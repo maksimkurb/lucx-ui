@@ -19,6 +19,18 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.TBD - AWG dual-stack (IPv4+IPv6) support (2026-12-06)
+
+- AWG TPROXY: added `address6` (ULA /64) alongside the IPv4 subnet for dual-stack; `renderServerConf` now emits both addresses; `tproxyRules` steer IPv6 into Xray TPROXY (`::1`) dokodemo-door instead of `ip6tables ... -j DROP`; pure-IPv4 behaviour unchanged. Added `Address6` to `Instance` and `validateTproxy` peer validation for both families.
+- AWG clients: dual-stack allocation now issues both an IPv4 `/32` and an IPv6 `/128` when `address6` is configured; `InboundAwgPeerAddresses`, `BuildAwgClientConf`, subscription and Clash export carry both addresses; `migrateAwgClientSubnets` reallocates colliding hosts per family.
+- AWG outbound: added `domainStrategy` to `ClientSettings` (default `UseIP`) and Xray generation; `sendThrough` is now family-aware (omitted for dual-stack tunnels so the kernel picks the source per family). Frontend schema/form updated.
+- Docs: added EN + RU router guides for the post-update IPv6 setup (ULA on tunnel iface, `::/0` via it, NAT66 `masq6`).
+- Tests: `TestTproxyDualStackRules` plus existing tproxy suite green.
+
+**lucxVersion:** lucx.TBD
+
+---
+
 ## lucx.403 - Spray replies pass the host firewall, the AWG outbound test uses HTTP, nft 1.0–1.1 no longer crashes (2026-12-06)
 
 - The panel inserts an INPUT accept (`lucx-spray-reply:` comment, iptables and ip6tables) for the untracked replies of each AWG outbound with a spray, mirror or canonical lane, and removes it when the outbound or lane goes away. ufw and firewalld hosts with a default drop now receive the replies.

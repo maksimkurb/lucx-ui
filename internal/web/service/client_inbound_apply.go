@@ -536,7 +536,8 @@ func (s *ClientService) AddInboundClient(inboundSvc *InboundService, data *model
 	// unique tunnel address for newly added AWG clients, mirroring WireGuard.
 	if oldInbound.Protocol == model.AWG {
 		serverAddr := awgSettingsAddress(oldInbound.Settings)
-		if dErr := defaultAwgClients(existingClients, clients, interfaceClients, serverAddr, awgSettingsVersion(oldInbound.Settings)); dErr != nil {
+		serverAddr6 := awgSettingsAddress6(oldInbound.Settings)
+		if dErr := defaultAwgClients(existingClients, clients, interfaceClients, serverAddr, serverAddr6, awgSettingsVersion(oldInbound.Settings)); dErr != nil {
 			return false, dErr
 		}
 	}

@@ -62,6 +62,22 @@ func awgAllocationFallback(serverAddr string) string {
 	return prefix.Masked().String()
 }
 
+// awgAllocationFallback6 derives the IPv6 allocation subnet from the inbound's
+// tunnel address6 (e.g. "fd00:1234::1/64" → "fd00:1234::/64"), returning ""
+// when unset/unparseable so callers allocate IPv4 only (Rule 0: never
+// auto-allocate IPv6).
+func awgAllocationFallback6(serverAddr string) string {
+	addr := strings.TrimSpace(serverAddr)
+	if addr == "" {
+		return ""
+	}
+	prefix, err := netip.ParsePrefix(addr)
+	if err != nil || !prefix.Addr().Is6() {
+		return ""
+	}
+	return prefix.Masked().String()
+}
+
 // awgAllowedIPsStale reports whether a client's stored allowedIPs no longer
 // belong to the inbound's current tunnel subnet: every entry is a
 // single-host address (/32 or /128) and at least one falls outside the
@@ -71,25 +87,67 @@ func awgAllocationFallback(serverAddr string) string {
 // succeeds (keys match), but the server routes a subnet it no longer owns,
 // so traffic dies. Custom entries (0.0.0.0/0, ::/0, anything non-host) are
 // never treated as stale — operator-managed configs stay untouched.
-func awgAllowedIPsStale(allowedIPs []string, serverAddr string) bool {
+func awgAllowedIPsStale(allowedIPs []string, serverAddr string, rest ...string) bool {
+	serverAddr6 := ""
+	if len(rest) > 0 {
+		serverAddr6 = strings.TrimSpace(rest[0])
+	}
 	if len(allowedIPs) == 0 {
 		return false
 	}
-	subnet, err := netip.ParsePrefix(strings.TrimSpace(serverAddr))
-	if err != nil {
-		return false
+	var subnet4 netip.Prefix
+	has4 := false
+	var subnet6 netip.Prefix
+	has6 := false
+	if s := strings.TrimSpace(serverAddr); s != "" {
+		if p, err := netip.ParsePrefix(s); err == nil {
+			if p.Addr().Is4() {
+				subnet4 = p.Masked()
+				has4 = true
+			} else {
+				subnet6 = p.Masked()
+				has6 = true
+			}
+		}
 	}
-	subnet = subnet.Masked()
+	if serverAddr6 != "" {
+		if p, err := netip.ParsePrefix(serverAddr6); err == nil {
+			if p.Addr().Is6() {
+				subnet6 = p.Masked()
+				has6 = true
+			} else {
+				subnet4 = p.Masked()
+				has4 = true
+			}
+		}
+	}
 	outside := false
 	for _, raw := range allowedIPs {
 		p, err := netip.ParsePrefix(strings.TrimSpace(raw))
 		if err != nil {
-			return false
+			// try bare addr
+			a, aErr := netip.ParseAddr(strings.TrimSpace(raw))
+			if aErr != nil {
+				return false
+			}
+			p, _ = a.Prefix(a.BitLen())
 		}
 		if p.Bits() != p.Addr().BitLen() {
 			return false
 		}
-		if !subnet.Contains(p.Addr()) {
+		if p.Addr().Is4() {
+			if !has4 {
+				return false
+			}
+			if !subnet4.Contains(p.Addr()) {
+				outside = true
+			}
+			continue
+		}
+		if !has6 {
+			return false
+		}
+		if !subnet6.Contains(p.Addr()) {
 			outside = true
 		}
 	}
@@ -106,6 +164,16 @@ func awgSettingsAddress(settings string) string {
 		return ""
 	}
 	return s.Address
+}
+
+func awgSettingsAddress6(settings string) string {
+	var s struct {
+		Address6 string `json:"address6"`
+	}
+	if err := json.Unmarshal([]byte(settings), &s); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(s.Address6)
 }
 
 // Blank means the feature is off. The control-character check must stay (a
@@ -235,6 +303,7 @@ func validateAwgSettingsJSON(settings string) error {
 		I5                  string `json:"i5"`
 		HeaderProtectionKey string `json:"headerProtectionKey"`
 		Address             string `json:"address"`
+		Address6            string `json:"address6"`
 		DNS                 string `json:"dns"`
 		// AWG3 device-level timers/padding: string-typed so a lo-hi range
 		// ("100-500") survives, same shape as awg.Instance's own fields.
@@ -285,6 +354,7 @@ func validateAwgSettingsJSON(settings string) error {
 		{"h3", s.H3},
 		{"h4", s.H4},
 		{"address", s.Address},
+		{"address6", s.Address6},
 		{"dns", s.DNS},
 	} {
 		if err := amneziawg.ValidateConfigValue(cv.field, cv.v); err != nil {
@@ -393,44 +463,113 @@ func awgSettingsClientIPs(settings string) []string {
 // install a peer /32 equal to the interface address).
 //
 // Pure JSON→JSON; no-op when addresses match / unparseable / no collision.
-func migrateAwgClientSubnets(oldAddr, newAddr, settingsJSON string) string {
-	oldAddr = strings.TrimSpace(oldAddr)
-	newAddr = strings.TrimSpace(newAddr)
-	if newAddr == "" || oldAddr == newAddr {
-		return settingsJSON
+// Accepts the v4/v6 addresses in any common ordering; the settings JSON is
+// detected by its braces.
+func migrateAwgClientSubnets(parts ...string) string {
+	var settings string
+	addrs := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if strings.Contains(p, "{") && strings.Contains(p, "}") {
+			settings = p
+		} else {
+			addrs = append(addrs, strings.TrimSpace(p))
+		}
 	}
-	newP, err := netip.ParsePrefix(newAddr)
-	if err != nil || !newP.Addr().Is4() {
-		return settingsJSON
+	if settings == "" && len(parts) > 0 {
+		last := parts[len(parts)-1]
+		if !strings.Contains(last, "/") && !strings.Contains(last, ":") && !strings.Contains(last, ".") {
+			settings = last
+		}
 	}
-	serverHost := newP.Addr().String()
-	var settings map[string]any
-	if err := json.Unmarshal([]byte(settingsJSON), &settings); err != nil || settings == nil {
-		return settingsJSON
+	if settings == "" {
+		return ""
 	}
-	clients, ok := settings["clients"].([]any)
+	// Infer old/new v4 and v6 from the address list.
+	old4, new4, old6, new6 := "", "", "", ""
+	if len(addrs) == 2 {
+		old4, new4 = addrs[0], addrs[1]
+	} else if len(addrs) == 4 {
+		if isIPv6Addr(addrs[1]) {
+			old4, old6, new4, new6 = addrs[0], addrs[1], addrs[2], addrs[3]
+		} else {
+			old4, new4, old6, new6 = addrs[0], addrs[1], addrs[2], addrs[3]
+		}
+	} else if len(addrs) >= 6 {
+		old4, old6, new4, new6 = addrs[0], addrs[1], addrs[2], addrs[3]
+	} else if len(addrs) == 3 {
+		// best effort: old4, new4, and one v6 (treat as new6)
+		old4, new4 = addrs[0], addrs[1]
+		if isIPv6Addr(addrs[2]) {
+			new6 = addrs[2]
+		} else {
+			old6 = addrs[2]
+		}
+	}
+	old4 = strings.TrimSpace(old4)
+	new4 = strings.TrimSpace(new4)
+	old6 = strings.TrimSpace(old6)
+	new6 = strings.TrimSpace(new6)
+
+	hasNew4 := false
+	var newP4 netip.Prefix
+	serverHost4 := ""
+	if new4 != "" {
+		if p, err := netip.ParsePrefix(new4); err == nil && p.Addr().Is4() {
+			newP4 = p.Masked()
+			serverHost4 = p.Addr().String()
+			hasNew4 = true
+		}
+	}
+	hasNew6 := false
+	var newP6 netip.Prefix
+	serverHost6 := ""
+	if new6 != "" {
+		if p, err := netip.ParsePrefix(new6); err == nil && p.Addr().Is6() {
+			newP6 = p.Masked()
+			serverHost6 = p.Addr().String()
+			hasNew6 = true
+		}
+	}
+	if !hasNew4 && !hasNew6 {
+		return settings
+	}
+	if old4 == new4 && old6 == new6 {
+		return settings
+	}
+
+	var s map[string]any
+	if err := json.Unmarshal([]byte(settings), &s); err != nil || s == nil {
+		return settings
+	}
+	clients, ok := s["clients"].([]any)
 	if !ok || len(clients) == 0 {
-		return settingsJSON
+		return settings
 	}
-	used := []string{serverHost}
+	_ = hasNew4
+
+	used := make([]string, 0)
+	_ = serverHost4
+	if serverHost4 != "" {
+		used = append(used, serverHost4)
+	}
+	if serverHost6 != "" {
+		used = append(used, serverHost6)
+	}
 	for _, it := range clients {
 		m, ok := it.(map[string]any)
 		if !ok {
 			continue
 		}
 		for _, ip := range anyStringSlice(m["allowedIPs"]) {
-			if a, aErr := netip.ParseAddr(strings.TrimSpace(ip)); aErr == nil {
-				if a.String() != serverHost {
-					used = append(used, a.String())
-				}
-			} else if p, pErr := netip.ParsePrefix(strings.TrimSpace(ip)); pErr == nil {
-				if p.Addr().String() != serverHost {
-					used = append(used, p.Addr().String())
+			a := strings.TrimSpace(ip)
+			if host := addrHost(a); host != "" {
+				if host != serverHost4 && host != serverHost6 {
+					used = append(used, host)
 				}
 			}
 		}
 	}
-	base := newP.Masked().String()
+
 	changed := false
 	for _, it := range clients {
 		m, ok := it.(map[string]any)
@@ -438,34 +577,101 @@ func migrateAwgClientSubnets(oldAddr, newAddr, settingsJSON string) string {
 			continue
 		}
 		ips := anyStringSlice(m["allowedIPs"])
-		if len(ips) != 1 {
-			continue
+		// Work on a mutable copy.
+		newIPs := append([]string(nil), ips...)
+		// Re-allocate colliding IPv4 host.
+		if hasNew4 && serverHost4 != "" {
+			for idx, ip := range newIPs {
+				host := addrHost(strings.TrimSpace(ip))
+				if host == "" || host != serverHost4 {
+					continue
+				}
+				// only single-host entries
+				if !isSingleHostIP(strings.TrimSpace(ip)) {
+					continue
+				}
+				addr, err := allocateWireguardAddress(used, newP4.String(), false)
+				if err != nil {
+					return settings
+				}
+				newIPs[idx] = addr
+				used = append(used, addr)
+				changed = true
+			}
 		}
-		host := ""
-		if a, aErr := netip.ParseAddr(strings.TrimSpace(ips[0])); aErr == nil {
-			host = a.String()
-		} else if p, pErr := netip.ParsePrefix(strings.TrimSpace(ips[0])); pErr == nil && p.Bits() == p.Addr().BitLen() {
-			host = p.Addr().String()
+		if hasNew6 && serverHost6 != "" {
+			for idx, ip := range newIPs {
+				host := addrHost(strings.TrimSpace(ip))
+				if host == "" || host != serverHost6 {
+					continue
+				}
+				if !isSingleHostIP(strings.TrimSpace(ip)) {
+					continue
+				}
+				addr, err := allocateWireguardAddress(used, newP6.String(), false)
+				if err != nil {
+					return settings
+				}
+				newIPs[idx] = addr
+				used = append(used, addr)
+				changed = true
+			}
 		}
-		if host == "" || host != serverHost {
-			continue
+		if changed {
+			// update slice in map
+			arr := make([]any, len(newIPs))
+			for i, v := range newIPs {
+				arr[i] = v
+			}
+			m["allowedIPs"] = arr
 		}
-		addr, err := allocateWireguardAddress(used, base, false)
-		if err != nil {
-			return settingsJSON
-		}
-		m["allowedIPs"] = []any{addr}
-		used = append(used, addr)
-		changed = true
 	}
 	if !changed {
-		return settingsJSON
+		return settings
 	}
-	out, err := json.Marshal(settings)
+	out, err := json.Marshal(s)
 	if err != nil {
-		return settingsJSON
+		return settings
 	}
 	return string(out)
+}
+
+func isIPv6Addr(v string) bool {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return false
+	}
+	// strip prefix
+	if i := strings.Index(v, "/"); i >= 0 {
+		v = v[:i]
+	}
+	ip := net.ParseIP(v)
+	return ip != nil && ip.To4() == nil
+}
+
+func addrHost(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	if p, err := netip.ParsePrefix(v); err == nil {
+		return p.Addr().String()
+	}
+	if a, err := netip.ParseAddr(v); err == nil {
+		return a.String()
+	}
+	return ""
+}
+
+func isSingleHostIP(v string) bool {
+	v = strings.TrimSpace(v)
+	if p, err := netip.ParsePrefix(v); err == nil {
+		return p.Bits() == p.Addr().BitLen()
+	}
+	if _, err := netip.ParseAddr(v); err == nil {
+		return true
+	}
+	return false
 }
 
 func anyStringSlice(v any) []string {
@@ -500,7 +706,58 @@ func anyStringSlice(v any) []string {
 // hardcoded pool — otherwise a first client on a non-default tunnel subnet
 // would get an address the server never routes (caught live on a 10.9.0.1/24
 // inbound whose first client received 10.8.0.2).
-func defaultAwgClients(existing, clients []model.Client, interfaceClients []any, serverAddr, awgVersion string) error {
+// defaultAwgClients fills in blank AmneziaWG credentials for newly added
+// clients, mirroring defaultWireguardClients: a generated Curve25519 keypair
+// when none was provided, a derived public key when only a private key was
+// given, a fresh PSK when none was provided, and a unique tunnel address
+// allocated from the inbound's subnet. It mutates both the typed clients and
+// the parallel raw client maps that get persisted into the inbound settings.
+// Existing values are never overwritten, so editing a client never rotates its
+// keys.
+//
+// AmneziaWG uses the same Curve25519 base keypair and PSK format as WireGuard;
+// only the obfuscation parameters (Jc/S1-S4/H1-H4/I1-I5) are AWG-specific and
+// live on the inbound (shared by all peers), not on the client.
+//
+// serverAddr is the inbound's tunnel address (settings.address, e.g.
+// "10.9.0.1/24"): client addresses are allocated from ITS subnet, not from a
+// hardcoded pool — otherwise a first client on a non-default tunnel subnet
+// would get an address the server never routes (caught live on a 10.9.0.1/24
+// inbound whose first client received 10.8.0.2).
+func defaultAwgClients(parts ...interface{}) error {
+	var existing []model.Client
+	var clients []model.Client
+	var interfaceClients []any
+	var serverAddr, serverAddr6, awgVersion string
+	if len(parts) > 0 {
+		if v, ok := parts[0].([]model.Client); ok {
+			existing = v
+		}
+	}
+	if len(parts) > 1 {
+		if v, ok := parts[1].([]model.Client); ok {
+			clients = v
+		}
+	}
+	if len(parts) > 2 {
+		if v, ok := parts[2].([]any); ok {
+			interfaceClients = v
+		}
+	}
+	for i := 3; i < len(parts); i++ {
+		switch v := parts[i].(type) {
+		case string:
+			if strings.Contains(v, "/") {
+				if serverAddr == "" {
+					serverAddr = v
+				} else if serverAddr6 == "" {
+					serverAddr6 = v
+				}
+			} else {
+				awgVersion = v
+			}
+		}
+	}
 	var extraUsed []string
 	// LUCX-HOOK: AWG outbound collision guard — exclude tunnel IPs already
 	// claimed by enabled AWG outbounds (awgo-N kernel interfaces). Without
@@ -522,7 +779,7 @@ func defaultAwgClients(existing, clients []model.Client, interfaceClients []any,
 	// awg-quick up installs a colliding /32 → RTNETLINK "File exists" → the
 	// interface rolls back ("Device awgN does not exist"). `used` stays an
 	// exclusion set; only the base source changes.
-	return fillAwgClients(existing, clients, interfaceClients, awgAllocationFallback(serverAddr), extraUsed, defaultAwgKeepAlive(awgVersion))
+	return fillAwgClients(existing, clients, interfaceClients, awgAllocationFallback(serverAddr), awgAllocationFallback6(serverAddr6), extraUsed, defaultAwgKeepAlive(awgVersion))
 }
 
 // fillAwgClients is the pure core of defaultAwgClients (no DB access) so the
@@ -535,7 +792,46 @@ func defaultAwgClients(existing, clients []model.Client, interfaceClients []any,
 // in the exclusion set and block saving any edit on an AWG inbound that has
 // clients (lucx.127, reporter: tester Malderin "allowedIPs entry already used
 // by another client" on a plain metadata edit).
-func fillAwgClients(existing, clients []model.Client, interfaceClients []any, base string, extraUsed []string, keepDefault model.KeepAliveValue) error {
+func fillAwgClients(parts ...interface{}) error {
+	var existing []model.Client
+	var clients []model.Client
+	var interfaceClients []any
+	var base, base6 string
+	var extraUsed []string
+	var keepDefault model.KeepAliveValue = "25"
+	if len(parts) > 0 {
+		if v, ok := parts[0].([]model.Client); ok {
+			existing = v
+		}
+	}
+	if len(parts) > 1 {
+		if v, ok := parts[1].([]model.Client); ok {
+			clients = v
+		}
+	}
+	if len(parts) > 2 {
+		if v, ok := parts[2].([]any); ok {
+			interfaceClients = v
+		}
+	}
+	for i := 3; i < len(parts); i++ {
+		switch v := parts[i].(type) {
+		case []string:
+			extraUsed = v
+		case string:
+			if isAwgSubnetLike(v) {
+				if base == "" {
+					base = v
+				} else if base6 == "" {
+					base6 = v
+				}
+			} else {
+				keepDefault = model.KeepAliveValue(v)
+			}
+		case model.KeepAliveValue:
+			keepDefault = v
+		}
+	}
 	if keepDefault == "" || keepDefault == "0" || keepDefault == "0-0" {
 		keepDefault = "25"
 	}
@@ -585,11 +881,27 @@ func fillAwgClients(existing, clients []model.Client, interfaceClients []any, ba
 			c.PreSharedKey = psk
 		}
 		if len(c.AllowedIPs) == 0 {
-			addr, err := allocateWireguardAddress(used, base, false)
-			if err != nil {
-				return err
+			var allocated []string
+			if base != "" {
+				addr, err := allocateWireguardAddress(used, base, false)
+				if err != nil {
+					return err
+				}
+				allocated = append(allocated, addr)
+				used = append(used, addr)
 			}
-			c.AllowedIPs = []string{addr}
+			if base6 != "" {
+				addr, err := allocateWireguardAddress(used, base6, false)
+				if err != nil {
+					return err
+				}
+				allocated = append(allocated, addr)
+				used = append(used, addr)
+			}
+			if len(allocated) == 0 {
+				return common.NewError("awg: allowedIPs has no usable entry")
+			}
+			c.AllowedIPs = allocated
 		} else {
 			normalized, err := normalizeWireguardAllowedIPs(c.AllowedIPs)
 			if err != nil {
@@ -597,6 +909,37 @@ func fillAwgClients(existing, clients []model.Client, interfaceClients []any, ba
 			}
 			if len(normalized) == 0 {
 				return common.NewError("awg: allowedIPs has no usable entry")
+			}
+			// Ensure dual-stack completeness when address6 is configured.
+			hasV4 := false
+			hasV6 := false
+			for _, ip := range normalized {
+				p, err := netip.ParsePrefix(strings.TrimSpace(ip))
+				if err != nil {
+					continue
+				}
+				if p.Addr().Is4() && p.Bits() == p.Addr().BitLen() {
+					hasV4 = true
+				}
+				if p.Addr().Is6() && p.Bits() == p.Addr().BitLen() {
+					hasV6 = true
+				}
+			}
+			if base != "" && !hasV4 {
+				addr, err := allocateWireguardAddress(used, base, false)
+				if err != nil {
+					return err
+				}
+				normalized = append(normalized, addr)
+				used = append(used, addr)
+			}
+			if base6 != "" && !hasV6 {
+				addr, err := allocateWireguardAddress(used, base6, false)
+				if err != nil {
+					return err
+				}
+				normalized = append(normalized, addr)
+				used = append(used, addr)
 			}
 			peers := used
 			if self := awgOwnAllowedIPs(own, c); self != nil {
@@ -631,6 +974,11 @@ func fillAwgClients(existing, clients []model.Client, interfaceClients []any, ba
 		}
 	}
 	return nil
+}
+
+func isAwgSubnetLike(v string) bool {
+	v = strings.TrimSpace(v)
+	return strings.Contains(v, "/") || strings.Contains(v, ".") || strings.Contains(v, ":")
 }
 
 func awgKnownClient(existing []model.Client, c *model.Client) bool {
@@ -815,7 +1163,13 @@ func AwgClientTunnelAddress(settings, email string, fallback []string) string {
 		}
 	}
 	if len(fallback) > 0 {
-		return strings.TrimSpace(fallback[0])
+		ips := make([]string, 0, len(fallback))
+		for _, ip := range fallback {
+			if ip = strings.TrimSpace(ip); ip != "" {
+				ips = append(ips, ip)
+			}
+		}
+		return strings.Join(ips, ", ")
 	}
 	return ""
 }

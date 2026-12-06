@@ -1,5 +1,5 @@
 {
   "title": "Address pools",
   "icon": "Shuffle",
-  "pages": ["index", "tunnels", "lanes", "openwrt", "troubleshooting"]
+  "pages": ["index", "tunnels", "lanes", "openwrt", "awg-dual-stack", "troubleshooting"]
 }

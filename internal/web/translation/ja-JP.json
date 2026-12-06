@@ -910,6 +910,8 @@
         "awgRouteOutboundPlaceholder": "ルーティングルールを使用",
         "awgAddress": "サーバートンネルアドレス",
         "awgAddressHint": "サーバートンネルのIP/CIDR(例: 10.8.0.1/24)。クライアントはこのサブネットからアドレスを取得します。",
+        "awgAddress6": "Server tunnel IPv6 address (dual-stack)",
+        "awgAddress6Hint": "Optional ULA /64 IPv6 CIDR, e.g. fd00:1234::1/64. Empty = pure IPv4.",
         "awgSubnetConflict": "このサブネットは別の AWG インバウンドと重複しています — このインバウンドのクライアントはトラフィックを受信できません（kernel route 競合）。",
         "awgSubnetConflictHint": "サブネット {subnet} は既に使用中です。Address を重複しない /24 に変更してください（例: 10.8.1.1/24）。",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",

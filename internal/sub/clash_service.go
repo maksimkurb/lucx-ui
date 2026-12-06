@@ -88,7 +88,7 @@ func (s *SubClashService) buildAwgProxy(subReq *SubService, inbound *model.Inbou
 	}
 	addrs := client.AllowedIPs
 	if ip := service.AwgClientTunnelAddress(inbound.Settings, client.Email, nil); ip != "" {
-		addrs = []string{ip}
+		addrs = strings.Split(ip, ",")
 	}
 	for _, addr := range addrs {
 		ip := stripCIDR(addr)

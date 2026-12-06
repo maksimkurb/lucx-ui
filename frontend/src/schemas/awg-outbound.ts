@@ -64,6 +64,8 @@ export const AwgOutboundSettingsSchema = z.object({
   // Outer-leg source pin for multi-IP hosts: rendered as a `ip route … src`
   // PostUp hook when the endpoint is a literal IP; empty = kernel default.
   sourceIP: z.string().default(''),
+  // Freedom outbound domain strategy ("AsIs", "UseIP", "UseIPv4", "UseIPv6", ...).
+  domainStrategy: z.string().default('UseIP'),
   // Only parseConf fills it, from the lane comment of a subscription config; the form moves it to the row.
   sprayLaneUrl: z.string().optional(),
 });

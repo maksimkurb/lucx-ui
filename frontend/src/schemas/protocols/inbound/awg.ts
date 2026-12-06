@@ -30,6 +30,7 @@ export const AwgInboundSettingsSchema = z
     privateKey: z.string().default(''),
     publicKey: z.string().default(''),
     address: z.string().default(''), // server tunnel address, e.g. "10.200.0.1/24"
+    address6: z.string().optional(), // second server tunnel address (ULA /64) for dual-stack IPv6; empty/undefined = pure IPv4
     // 1420 = 1500 (typical Ethernet) minus WireGuard/AWG overhead — optimal on a
     // normal VPS. Drop to 1320 behind an extra encapsulation hop that eats more
     // headroom (mobile/CGNAT, PPPoE, or a host reached over another tunnel).

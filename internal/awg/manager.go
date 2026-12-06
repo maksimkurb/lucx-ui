@@ -957,7 +957,11 @@ func renderServerConf(inst Instance) string {
 	fmt.Fprintf(&b, "PrivateKey = %s\n", confValue(inst.PrivateKey))
 	fmt.Fprintf(&b, "ListenPort = %d\n", inst.Port)
 	if inst.Address != "" {
-		fmt.Fprintf(&b, "Address = %s\n", confValue(inst.Address))
+		if strings.TrimSpace(inst.Address6) != "" {
+			fmt.Fprintf(&b, "Address = %s, %s\n", confValue(inst.Address), confValue(inst.Address6))
+		} else {
+			fmt.Fprintf(&b, "Address = %s\n", confValue(inst.Address))
+		}
 	}
 	fmt.Fprintf(&b, "MTU = %d\n", inst.MTU)
 	b.WriteString("Table = off\n")

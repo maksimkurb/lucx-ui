@@ -32,6 +32,7 @@ func ValidateTproxySettings(settings string) error {
 		XrayRoutingMode  string `json:"xrayRoutingMode"`
 		TproxyPort       int    `json:"tproxyPort"`
 		Address          string `json:"address"`
+		Address6         string `json:"address6"`
 		Clients          []struct {
 			AllowedIPs []string `json:"allowedIPs"`
 		} `json:"clients"`
@@ -44,7 +45,7 @@ func ValidateTproxySettings(settings string) error {
 	}
 	inst := Instance{
 		Id: 1, Ifname: "awg1", RouteThroughXray: s.RouteThroughXray,
-		XrayRoutingMode: s.XrayRoutingMode, TproxyPort: s.TproxyPort, Address: s.Address,
+		XrayRoutingMode: s.XrayRoutingMode, TproxyPort: s.TproxyPort, Address: s.Address, Address6: s.Address6,
 	}
 	if !inst.UsesTproxy() {
 		return nil
@@ -66,23 +67,47 @@ func (inst Instance) validateTproxy() error {
 	if err != nil || !subnet.Addr().Is4() || subnet.Bits() < 8 || subnet.Bits() > 30 {
 		return fmt.Errorf("awg: TPROXY requires an IPv4 server subnet /8../30")
 	}
+	dual := strings.TrimSpace(inst.Address6) != ""
+	if dual {
+		subnet6, err := netip.ParsePrefix(inst.Address6)
+		if err != nil || !subnet6.Addr().Is6() || subnet6.Bits() < 64 || subnet6.Bits() > 128 {
+			return fmt.Errorf("awg: TPROXY requires an IPv6 server subnet /64../128 when dual-stack")
+		}
+	}
 	for _, peer := range inst.Peers {
 		for _, raw := range strings.Split(peer.AllowedIPs, ",") {
 			if strings.TrimSpace(raw) == "" {
 				continue
 			}
 			p, err := netip.ParsePrefix(strings.TrimSpace(raw))
-			if err != nil || !p.Addr().Is4() || p.Bits() < subnet.Bits() || !subnet.Masked().Contains(p.Addr()) {
+			if err != nil {
+				return fmt.Errorf("awg: TPROXY peer AllowedIPs must be valid prefixes")
+			}
+			if p.Addr().Is4() {
+				if p.Bits() < subnet.Bits() || !subnet.Masked().Contains(p.Addr()) {
+					return fmt.Errorf("awg: TPROXY peer AllowedIPs must be IPv4 prefixes inside the server subnet")
+				}
+				continue
+			}
+			if !dual {
 				return fmt.Errorf("awg: TPROXY peer AllowedIPs must be IPv4 prefixes inside the server subnet")
+			}
+			subnet6, _ := netip.ParsePrefix(inst.Address6)
+			if p.Bits() < subnet6.Bits() || !subnet6.Masked().Contains(p.Addr()) {
+				return fmt.Errorf("awg: TPROXY peer AllowedIPs must be IPv6 prefixes inside the server subnet")
 			}
 		}
 	}
 	return nil
 }
 
-func TproxyInbound(tag string, port int) xray.InboundConfig {
+func TproxyInbound(tag string, port int, listen ...string) xray.InboundConfig {
+	addr := "127.0.0.1"
+	if len(listen) > 0 && strings.TrimSpace(listen[0]) != "" {
+		addr = strings.TrimSpace(listen[0])
+	}
 	return xray.InboundConfig{
-		Listen: json_util.RawMessage(`"127.0.0.1"`), Port: port, Protocol: "dokodemo-door", Tag: tag,
+		Listen: json_util.RawMessage(`"` + addr + `"`), Port: port, Protocol: "dokodemo-door", Tag: tag,
 		Settings:       json_util.RawMessage(`{"allowedNetwork":"tcp,udp","followRedirect":true}`),
 		StreamSettings: json_util.RawMessage(`{"sockopt":{"tproxy":"tproxy"}}`),
 		Sniffing:       json_util.RawMessage(`{"enabled":true,"destOverride":["http","tls","quic"],"routeOnly":true}`),
@@ -119,10 +144,41 @@ func tproxyRules(inst Instance) []tproxyRule {
 	}
 	rules = append(rules,
 		tproxyRule{"iptables", "filter", "FORWARD", drop},
-		tproxyRule{"ip6tables", "filter", "FORWARD", "-i " + iface + " -j DROP"},
-		tproxyRule{"ip6tables", "filter", "INPUT", "-i " + iface + " -j DROP"},
+	)
+	dual := strings.TrimSpace(inst.Address6) != ""
+	if dual {
+		rules = append(rules,
+			tproxyRule{"ip6tables", "mangle", chain, "-d " + clientSubnet(inst.Address6) + " -j RETURN"},
+		)
+		for _, proto := range []string{"tcp", "udp"} {
+			rules = append(rules, tproxyRule{
+				"ip6tables", "mangle", chain,
+				fmt.Sprintf("-p %s -j TPROXY --on-ip ::1 --on-port %d --tproxy-mark %s", proto, inst.TproxyPort, mark),
+			})
+		}
+		rules = append(rules,
+			tproxyRule{"ip6tables", "filter", "INPUT", "-i " + iface + " -m mark --mark " + mark + " -j ACCEPT"},
+		)
+		if inst.P2P {
+			rules = append(rules, tproxyRule{"ip6tables", "filter", "FORWARD", "-i " + iface + " -o " + iface + " -j ACCEPT"})
+		}
+		rules = append(rules,
+			tproxyRule{"ip6tables", "filter", "FORWARD", drop},
+		)
+	} else {
+		rules = append(rules,
+			tproxyRule{"ip6tables", "filter", "FORWARD", "-i " + iface + " -j DROP"},
+			tproxyRule{"ip6tables", "filter", "INPUT", "-i " + iface + " -j DROP"},
+		)
+	}
+	rules = append(rules,
 		tproxyRule{"iptables", "mangle", "PREROUTING", "-i " + iface + " -j " + chain},
 	)
+	if dual {
+		rules = append(rules,
+			tproxyRule{"ip6tables", "mangle", "PREROUTING", "-i " + iface + " -j " + chain},
+		)
+	}
 	return rules
 }
 
@@ -144,6 +200,17 @@ func tproxyPostUpPostDown(inst Instance) (string, string) {
 		"(rules=$(ip -4 rule show " + selector + ") && { [ -n \"$rules\" ] || ip -4 rule add pref 10000 " + selector + "; })",
 		"(iptables -w 5 -t mangle -S " + chain + " >/dev/null 2>&1 || iptables -w 5 -t mangle -N " + chain + ")",
 		"[ -z \"$(iptables -w 5 -t mangle -S " + chain + " | grep -v -e '^-N ' -e 'lucx-awg-tproxy')\" ]",
+	}
+	dual := strings.TrimSpace(inst.Address6) != ""
+	if dual {
+		up = append(up,
+			"(all6=$(ip -6 route show table "+table+" 2>/dev/null | wc -l); owned6=$(ip -6 route show table "+table+" proto 242 2>/dev/null | wc -l); [ \"$all6\" = \"$owned6\" ])",
+			"sysctl -qw net.ipv6.conf.all.forwarding=1",
+			"ip -6 route replace local default dev lo table "+table+" proto 242",
+			"(rules6=$(ip -6 rule show "+selector+") && { [ -n \"$rules6\" ] || ip -6 rule add pref 10000 "+selector+"; })",
+			"(ip6tables -w 5 -t mangle -S "+chain+" >/dev/null 2>&1 || ip6tables -w 5 -t mangle -N "+chain+")",
+			"[ -z \"$(ip6tables -w 5 -t mangle -S "+chain+" | grep -v -e '^-N ' -e 'lucx-awg-tproxy')\" ]",
+		)
 	}
 	rules := tproxyRules(inst)
 	for i := len(rules) - 2; i >= 3; i-- {
@@ -172,7 +239,11 @@ func tproxyCleanup(id int) string {
 		{"iptables", "filter", "FORWARD", "-i " + iface + " -o " + iface + " -j ACCEPT"},
 		{"iptables", "filter", "FORWARD", "-i " + iface + " -j DROP"},
 		{"iptables", "filter", "FORWARD", "-i " + iface + " ! -o " + iface + " -j DROP"},
+		{"ip6tables", "mangle", "PREROUTING", "-i " + iface + " -j " + chain},
+		{"ip6tables", "filter", "INPUT", "-i " + iface + " -m mark --mark " + mark + " -j ACCEPT"},
+		{"ip6tables", "filter", "FORWARD", "-i " + iface + " -o " + iface + " -j ACCEPT"},
 		{"ip6tables", "filter", "FORWARD", "-i " + iface + " -j DROP"},
+		{"ip6tables", "filter", "FORWARD", "-i " + iface + " ! -o " + iface + " -j DROP"},
 		{"ip6tables", "filter", "INPUT", "-i " + iface + " -j DROP"},
 	}
 	down := []string{}
@@ -181,8 +252,11 @@ func tproxyCleanup(id int) string {
 	}
 	down = append(down,
 		"if [ -z \"$(iptables -w 5 -t mangle -S "+chain+" 2>/dev/null | grep -v -e '^-N ' -e 'lucx-awg-tproxy')\" ]; then iptables -w 5 -t mangle -F "+chain+" 2>/dev/null || true; iptables -w 5 -t mangle -X "+chain+" 2>/dev/null || true; fi",
+		"if [ -z \"$(ip6tables -w 5 -t mangle -S "+chain+" 2>/dev/null | grep -v -e '^-N ' -e 'lucx-awg-tproxy')\" ]; then ip6tables -w 5 -t mangle -F "+chain+" 2>/dev/null || true; ip6tables -w 5 -t mangle -X "+chain+" 2>/dev/null || true; fi",
 		fmt.Sprintf("while ip -4 rule del pref 10000 iif %s fwmark %s lookup %s 2>/dev/null; do :; done", iface, mark, table),
+		fmt.Sprintf("while ip -6 rule del pref 10000 iif %s fwmark %s lookup %s 2>/dev/null; do :; done", iface, mark, table),
 		"ip -4 route del local default dev lo table "+table+" proto 242 2>/dev/null || true",
+		"ip -6 route del local default dev lo table "+table+" proto 242 2>/dev/null || true",
 	)
 	return strings.Join(down, "; ")
 }
@@ -241,6 +315,16 @@ func diagnoseTproxy(inst Instance, p prober) []DiagCheck {
 	for _, proto := range []string{"-lnt", "-lnu"} {
 		out, err = p.Run("ss", proto, "sport", "=", fmt.Sprint(inst.TproxyPort))
 		checks = append(checks, DiagCheck{"tproxy listener " + proto, err == nil && strings.Contains(out, fmt.Sprintf("127.0.0.1:%d", inst.TproxyPort)), oneLine(out)})
+	}
+	if strings.TrimSpace(inst.Address6) != "" {
+		out, err = p.Run("ip", "-6", "rule", "show", "iif", inst.Ifname, "fwmark", mark, "lookup", table)
+		checks = append(checks, DiagCheck{"tproxy policy rule (v6)", err == nil && strings.TrimSpace(out) != "", oneLine(out)})
+		out, err = p.Run("ip", "-6", "route", "show", "table", table)
+		checks = append(checks, DiagCheck{"tproxy local route (v6)", err == nil && strings.Contains(out, "local default dev lo"), oneLine(out)})
+		for _, proto := range []string{"-lnt", "-lnu"} {
+			out, err = p.Run("ss", proto, "sport", "=", fmt.Sprint(inst.TproxyPort))
+			checks = append(checks, DiagCheck{"tproxy listener (v6) " + proto, err == nil && strings.Contains(out, "::1"), oneLine(out)})
+		}
 	}
 	return checks
 }

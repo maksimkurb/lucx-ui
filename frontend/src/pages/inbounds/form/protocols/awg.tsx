@@ -475,6 +475,14 @@ export default function AwgFields({ otherAwgSubnets = [], nodeId }: AwgFieldsPro
         <Input placeholder="10.200.0.1/24" />
       </FormField>
 
+      <FormField
+        name={['settings', 'address6']}
+        label={t('pages.inbounds.form.awgAddress6')}
+        tooltip={t('pages.inbounds.form.awgAddress6Hint')}
+      >
+        <Input placeholder="fd00:1234::1/64" />
+      </FormField>
+
       {/* LUCX-HOOK: subnet-collision warning — two AWG inbounds on the same /24
           make the kernel install two connected routes for one prefix; reverse
           path to one inbound's clients egresses via the other (zombie) →

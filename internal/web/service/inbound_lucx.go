@@ -186,8 +186,14 @@ func InboundAwgPeerAddresses(settings string) map[string]string {
 		if email == "" || len(c.AllowedIPs) == 0 {
 			continue
 		}
-		if ip := strings.TrimSpace(c.AllowedIPs[0]); ip != "" {
-			out[email] = ip
+		ips := make([]string, 0, len(c.AllowedIPs))
+		for _, ip := range c.AllowedIPs {
+			if ip = strings.TrimSpace(ip); ip != "" {
+				ips = append(ips, ip)
+			}
+		}
+		if len(ips) > 0 {
+			out[email] = strings.Join(ips, ", ")
 		}
 	}
 	if len(out) == 0 {
@@ -1443,18 +1449,59 @@ func awgOutboundSubnetConflict(newNet netip.Prefix, outAddr string) (netip.Prefi
 // nodes are separate kernels — same subnet is fine. ignoreId excludes the
 // inbound being edited. Outbound clash applies only to local inbounds (outbounds
 // live on the master kernel). Empty/unparseable address is not an error here.
-func (s *InboundService) checkAwgSubnetConflict(newAddr string, ignoreId int, nodeID *int) error {
-	return s.checkAwgSubnetConflictAllow(newAddr, ignoreId, nodeID, false)
+func parseAwgSubnetConflictArgs(parts []interface{}) (string, string, int, *int, bool) {
+	newAddr, newAddr6 := "", ""
+	ignoreId := 0
+	var nodeID *int
+	allow := false
+	strCount := 0
+	for _, a := range parts {
+		switch v := a.(type) {
+		case string:
+			if strCount == 0 {
+				newAddr = v
+			} else {
+				newAddr6 = v
+			}
+			strCount++
+		case int:
+			ignoreId = v
+		case int64:
+			ignoreId = int(v)
+		case *int:
+			nodeID = v
+		case bool:
+			allow = v
+		}
+	}
+	return newAddr, newAddr6, ignoreId, nodeID, allow
 }
 
-func (s *InboundService) checkAwgSubnetConflictAllow(newAddr string, ignoreId int, nodeID *int, allowOverlap bool) error {
+func (s *InboundService) checkAwgSubnetConflict(parts ...interface{}) error {
+	newAddr, newAddr6, ignoreId, nodeID, allow := parseAwgSubnetConflictArgs(parts)
+	return s.checkAwgSubnetConflictAllow(newAddr, newAddr6, ignoreId, nodeID, allow)
+}
+
+func (s *InboundService) checkAwgSubnetConflictAllow(parts ...interface{}) error {
+	newAddr, newAddr6, ignoreId, nodeID, allowOverlap := parseAwgSubnetConflictArgs(parts)
 	if allowOverlap {
 		return nil
 	}
-	newAddr = strings.TrimSpace(newAddr)
-	if newAddr == "" {
-		return nil
+	// IPv4
+	if strings.TrimSpace(newAddr) != "" {
+		if err := s.checkAwgSubnetConflictOne(strings.TrimSpace(newAddr), ignoreId, nodeID, false); err != nil {
+			return err
+		}
 	}
+	if strings.TrimSpace(newAddr6) != "" {
+		if err := s.checkAwgSubnetConflictOne(strings.TrimSpace(newAddr6), ignoreId, nodeID, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *InboundService) checkAwgSubnetConflictOne(newAddr string, ignoreId int, nodeID *int, v6 bool) error {
 	newP, err := netip.ParsePrefix(newAddr)
 	if err != nil {
 		return nil
@@ -1478,12 +1525,24 @@ func (s *InboundService) checkAwgSubnetConflictAllow(newAddr string, ignoreId in
 
 	for _, c := range candidates {
 		cAddr := awgSettingsAddress(c.Settings)
+		if v6 {
+			cAddr = awgSettingsAddress6(c.Settings)
+		}
 		if cAddr == "" {
 			continue
 		}
 		cP, pErr := netip.ParsePrefix(cAddr)
 		if pErr != nil {
 			continue
+		}
+		if v6 {
+			if !cP.Addr().Is6() {
+				continue
+			}
+		} else {
+			if !cP.Addr().Is4() {
+				continue
+			}
 		}
 		if newNet.Overlaps(cP.Masked()) {
 			label := c.Remark
@@ -1495,7 +1554,7 @@ func (s *InboundService) checkAwgSubnetConflictAllow(newAddr string, ignoreId in
 	}
 
 	// Outbounds are local to the master kernel — only local inbounds clash.
-	if nodeID == nil {
+	if nodeID == nil && !v6 {
 		if outAddrs, oErr := (&AwgOutboundService{}).outboundAddresses(false); oErr == nil {
 			for _, oAddr := range outAddrs {
 				if oNet, clash := awgOutboundSubnetConflict(newNet, oAddr); clash {
@@ -1873,7 +1932,7 @@ func defaultAwgInlineClients(inbound *model.Inbound, existing, clients []model.C
 	if !ok {
 		return nil
 	}
-	if err := defaultAwgClients(existing, clients, ic, awgSettingsAddress(inbound.Settings), awgSettingsVersion(inbound.Settings)); err != nil {
+	if err := defaultAwgClients(existing, clients, ic, awgSettingsAddress(inbound.Settings), awgSettingsAddress6(inbound.Settings), awgSettingsVersion(inbound.Settings)); err != nil {
 		return err
 	}
 	settings["clients"] = ic
@@ -1895,20 +1954,37 @@ func (s *InboundService) migrateAwgSettingsOnUpdate(inbound, oldInbound *model.I
 	if oldInbound.Protocol == model.AWG {
 		inbound.Settings = migrateAwgClientSubnets(
 			awgSettingsAddress(oldInbound.Settings),
+			awgSettingsAddress6(oldInbound.Settings),
 			awgSettingsAddress(inbound.Settings),
+			awgSettingsAddress6(inbound.Settings),
 			inbound.Settings,
 		)
 	}
 	oldAddr := awgSettingsAddress(oldInbound.Settings)
 	newAddr := awgSettingsAddress(inbound.Settings)
+	oldAddr6 := awgSettingsAddress6(oldInbound.Settings)
+	newAddr6 := awgSettingsAddress6(inbound.Settings)
 	subnetChanged := true
 	if oldP, oErr := netip.ParsePrefix(strings.TrimSpace(oldAddr)); oErr == nil {
 		if newP, nErr := netip.ParsePrefix(strings.TrimSpace(newAddr)); nErr == nil {
 			subnetChanged = oldP.Masked().String() != newP.Masked().String()
 		}
 	}
+	if oldAddr6 != "" || newAddr6 != "" {
+		if oldP, oErr := netip.ParsePrefix(strings.TrimSpace(oldAddr6)); oErr == nil {
+			if newP, nErr := netip.ParsePrefix(strings.TrimSpace(newAddr6)); nErr == nil {
+				if oldP.Masked().String() == newP.Masked().String() {
+					// keep previous
+				} else {
+					subnetChanged = true
+				}
+			}
+		} else {
+			subnetChanged = true
+		}
+	}
 	if subnetChanged {
-		if err := s.checkAwgSubnetConflict(newAddr, inbound.Id, inbound.NodeID); err != nil {
+		if err := s.checkAwgSubnetConflict(newAddr, newAddr6, inbound.Id, inbound.NodeID); err != nil {
 			return err
 		}
 	}

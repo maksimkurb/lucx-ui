@@ -507,6 +507,7 @@ export function createDefaultAwgInboundSettings(): AwgInboundSettings {
     privateKey: kp.privateKey,
     publicKey: kp.publicKey,
     address: '10.200.0.1/24', // server tunnel address (matches defaultAwgBase in client_awg.go)
+    address6: '',
     // 1420 = 1500 (typical Ethernet) minus WireGuard/AWG's own overhead — the
     // throughput-optimal value on a normal VPS/hosting network. Drop to 1320
     // (the old default) only behind an extra encapsulation hop that eats more
