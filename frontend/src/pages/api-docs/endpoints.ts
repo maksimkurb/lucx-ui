@@ -869,6 +869,13 @@ export const sections: readonly Section[] = [
             desc: 'Seconds between path switches for pick interval (at least 5; 0 means 30).',
             optional: true,
           },
+          {
+            name: 'sprayIntervalMaxSec',
+            in: 'body (json)',
+            type: 'number',
+            desc: 'End of an interval range: with sprayIntervalSec as its start every switch gets a length between the two (0 means a fixed interval).',
+            optional: true,
+          },
         ],
         body: '{\n  "tag": "awgo-upstream",\n  "remark": "Amnezia NL",\n  "enable": true,\n  "settings": "{\\"privateKey\\":\\"…\\",\\"address\\":\\"10.9.0.5/32\\",\\"publicKey\\":\\"…\\",\\"endpoint\\":\\"vpn.example.com:51820\\",\\"mtu\\":1320,\\"allowedIPs\\":\\"0.0.0.0/0, ::/0\\"}"\n}',
         errorResponse: '{\n  "success": false,\n  "msg": "awg-outbound: add failed"\n}',

@@ -32,6 +32,7 @@ import { renderOption } from '@/pages/pools/CrudTab';
 import { usePickOptions } from '@/pages/pools/tabs';
 import type { AwgOutbound, AwgOutboundSettings } from '@/schemas/awg-outbound';
 import { OPEN_SUB_MANAGER_EVENT } from '@/pages/xray/outbounds/outbounds-tab-helpers';
+import { formatSprayInterval, parseSprayInterval } from '@/lib/spray-interval';
 import type { AwgVersion } from '@/lib/xray/inbound-link';
 import { Wireguard } from '@/utils';
 
@@ -50,7 +51,7 @@ interface AwgOutboundFormValues {
   sprayProfileId: number;
   sprayLaneUrl: string;
   sprayPick: string;
-  sprayIntervalSec: number;
+  sprayIntervalText: string;
   sourcePoolId: number;
   // Settings fields, flattened for the form (re-packed into a JSON-string
   // settings object on submit, re-flattened on edit-load).
@@ -143,7 +144,7 @@ function buildDefaultValues(): AwgOutboundFormValues {
     sprayProfileId: 0,
     sprayLaneUrl: '',
     sprayPick: '',
-    sprayIntervalSec: 0,
+    sprayIntervalText: '',
     sourcePoolId: 0,
     ...DEFAULT_SETTINGS,
   };
@@ -169,7 +170,10 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     sprayProfileId: initial.sprayProfileId ?? 0,
     sprayLaneUrl: initial.sprayLaneUrl ?? '',
     sprayPick: initial.sprayPick ?? '',
-    sprayIntervalSec: initial.sprayIntervalSec ?? 0,
+    sprayIntervalText: formatSprayInterval(
+      initial.sprayIntervalSec ?? 0,
+      initial.sprayIntervalMaxSec ?? 0,
+    ),
     sourcePoolId: initial.sourcePoolId ?? 0,
     privateKey: parsed.privateKey ?? DEFAULT_SETTINGS.privateKey,
     address: parsed.address ?? DEFAULT_SETTINGS.address,
@@ -322,6 +326,12 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
     const values = methods.getValues();
     setSubmitting(true);
     try {
+      const interval = parseSprayInterval(values.sprayIntervalText ?? '');
+      if (!interval) {
+        messageApi.error(t('pages.xray.awgOutbound.sprayIntervalInvalid'));
+        setSubmitting(false);
+        return;
+      }
       const settings = formValuesToSettings(values);
       const payload: Partial<AwgOutbound> = {
         tag: values.tag.trim(),
@@ -331,7 +341,8 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         sprayProfileId: values.sprayLaneUrl.trim() ? 0 : (values.sprayProfileId ?? 0),
         sprayLaneUrl: values.sprayLaneUrl.trim(),
         sprayPick: values.sprayLaneUrl.trim() ? values.sprayPick : '',
-        sprayIntervalSec: values.sprayLaneUrl.trim() ? Number(values.sprayIntervalSec) || 0 : 0,
+        sprayIntervalSec: values.sprayLaneUrl.trim() ? interval.min : 0,
+        sprayIntervalMaxSec: values.sprayLaneUrl.trim() ? interval.max : 0,
         sourcePoolId: Number(values.sourcePoolId) || 0,
         settings: JSON.stringify(settings),
       };
@@ -491,15 +502,10 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                     {lanePick === 'interval' && (
                       <FormField
                         label={t('pages.pools.f.interval')}
-                        name="sprayIntervalSec"
-                        tooltip={t('pages.pools.tip.interval')}
+                        name="sprayIntervalText"
+                        tooltip={t('pages.xray.awgOutbound.sprayIntervalTip')}
                       >
-                        <InputNumber
-                          min={5}
-                          placeholder="30"
-                          disabled={false}
-                          style={{ width: '100%' }}
-                        />
+                        <Input placeholder="30 / 40-90" disabled={false} />
                       </FormField>
                     )}
                   </Col>

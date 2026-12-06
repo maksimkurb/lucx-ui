@@ -505,6 +505,7 @@ func backfillAwgOutboundSprayColumns() error {
 		"UPDATE awg_outbounds SET spray_lane_url = '' WHERE spray_lane_url IS NULL",
 		"UPDATE awg_outbounds SET spray_pick = '' WHERE spray_pick IS NULL",
 		"UPDATE awg_outbounds SET spray_interval_sec = 0 WHERE spray_interval_sec IS NULL",
+		"UPDATE awg_outbounds SET spray_interval_max_sec = 0 WHERE spray_interval_max_sec IS NULL",
 		"UPDATE awg_outbounds SET subscription_id = 0 WHERE subscription_id IS NULL",
 		"UPDATE awg_outbounds SET subscription_key = '' WHERE subscription_key IS NULL",
 	} {

@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "Uç nokta, havuzun ana adresi {addr} ile değiştirildi",
         "sprayTestOk": "Spray: {n} isteğin {ok} tanesi başarılı, istemci havuzu {pool}; {req} istek ve {rep} yanıt uç noktası",
         "sprayTest": "Spray testi",
-        "laneClientPool": "istemci havuzu: {n} önek ({origin})"
+        "laneClientPool": "istemci havuzu: {n} önek ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

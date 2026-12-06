@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {addr}",
         "sprayTestOk": "Spray: {ok}/{n} yêu cầu thành công, nhóm máy khách {pool}; thấy {req} điểm cuối yêu cầu và {rep} điểm cuối trả lời",
         "sprayTest": "Kiểm tra spray",
-        "laneClientPool": "nhóm máy khách: {n} tiền tố ({origin})"
+        "laneClientPool": "nhóm máy khách: {n} tiền tố ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

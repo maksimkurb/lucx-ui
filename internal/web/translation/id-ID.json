@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "Endpoint diganti dengan alamat utama pool {addr}",
         "sprayTestOk": "Spray: {ok} dari {n} permintaan berhasil, kumpulan klien {pool}; {req} endpoint permintaan dan {rep} endpoint balasan",
         "sprayTest": "Uji spray",
-        "laneClientPool": "kumpulan klien: {n} prefiks ({origin})"
+        "laneClientPool": "kumpulan klien: {n} prefiks ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

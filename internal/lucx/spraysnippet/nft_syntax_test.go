@@ -33,3 +33,21 @@ func TestGoldensQualifyAddressRewrites(t *testing.T) {
 		}
 	}
 }
+
+// A router with flash storage must not be written to on every refetch: the download stays in /tmp.
+func TestRefreshScriptDownloadsToRAM(t *testing.T) {
+	s := refreshScript(Params{FetchURL: "https://d.example.com/sub/abc/spray.nft?format=nft&lane=1"})
+	if !strings.Contains(s, "tmp=/tmp/") {
+		t.Fatalf("the download must go to /tmp:\n%s", s)
+	}
+	for _, line := range strings.Split(s, "\n") {
+		if strings.Contains(line, "/etc/lucx/") && (strings.Contains(line, "mv ") || strings.Contains(line, "cp ")) {
+			if !strings.Contains(s, "md5sum") {
+				t.Fatalf("a write to /etc/lucx must be guarded by a comparison: %s", line)
+			}
+		}
+	}
+	if strings.Contains(s, "tmp=/etc") {
+		t.Fatalf("no download to flash:\n%s", s)
+	}
+}

@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "تم استبدال نقطة الاتصال بالعنوان الرئيسي للمجموعة {addr}",
         "sprayTestOk": "Spray: نجح {ok} من {n} طلبات، مجمّع العميل {pool}؛ {req} نقاط طلب و{rep} نقاط رد",
         "sprayTest": "اختبار spray",
-        "laneClientPool": "مجمّع العميل: {n} بادئات ({origin})"
+        "laneClientPool": "مجمّع العميل: {n} بادئات ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

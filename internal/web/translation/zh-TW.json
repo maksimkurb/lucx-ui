@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "端點已替換為位址池主位址 {addr}",
         "sprayTestOk": "Spray：{n} 個請求中 {ok} 個成功，用戶端池 {pool}；請求端點 {req} 個，回覆端點 {rep} 個",
         "sprayTest": "Spray 測試",
-        "laneClientPool": "用戶端池：{n} 個前綴（{origin}）"
+        "laneClientPool": "用戶端池：{n} 個前綴（{origin}）",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

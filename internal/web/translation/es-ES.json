@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {addr}",
         "sprayTestOk": "Spray: {ok} de {n} solicitudes correctas, grupo del cliente {pool}; {req} extremos de solicitud y {rep} de respuesta",
         "sprayTest": "Prueba de spray",
-        "laneClientPool": "grupo del cliente: {n} prefijos ({origin})"
+        "laneClientPool": "grupo del cliente: {n} prefijos ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

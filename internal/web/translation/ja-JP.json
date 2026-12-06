@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "エンドポイントをプールのメインアドレス {addr} に置き換えました",
         "sprayTestOk": "Spray: {n} 件中 {ok} 件成功、クライアントプール {pool}; リクエスト {req} 端点、応答 {rep} 端点",
         "sprayTest": "Spray テスト",
-        "laneClientPool": "クライアントプール: {n} プレフィックス（{origin}）"
+        "laneClientPool": "クライアントプール: {n} プレフィックス（{origin}）",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

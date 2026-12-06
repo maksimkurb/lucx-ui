@@ -45,7 +45,7 @@ table inet lucx_spray {
 }
 ### /etc/lucx/refresh.sh
 #!/bin/sh
-tmp=/etc/lucx/.spray.nft.new
+tmp=/tmp/lucx-spray.nft.new
 [ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
 q=''
 if lucx_pool_detect; then
@@ -59,7 +59,13 @@ else
     wget -qO "$tmp" "$url"
 fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
-mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+if [ "$(md5sum < "$tmp")" != "$(md5sum < /etc/lucx/spray.nft 2>/dev/null)" ]; then
+    cp "$tmp" /etc/lucx/.spray.nft.new && mv /etc/lucx/.spray.nft.new /etc/lucx/spray.nft
+fi
+nft -f "$tmp"
+rc=$?
+rm -f "$tmp"
+exit $rc
 ### /etc/lucx/pool.sh
 #!/bin/sh
 # lucx-ui client address pool: detect it, announce it and add it to the lane URL.

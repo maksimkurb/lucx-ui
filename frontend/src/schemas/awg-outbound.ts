@@ -80,6 +80,7 @@ export const AwgOutboundSchema = z.object({
   sprayLaneUrl: z.string().default(''),
   sprayPick: z.string().default(''),
   sprayIntervalSec: z.number().int().default(0),
+  sprayIntervalMaxSec: z.number().int().default(0),
   sourcePoolId: z.number().int().optional(),
   // Set when an outbound subscription owns the tunnel and rewrites it on every refresh.
   subscriptionId: z.number().int().default(0),

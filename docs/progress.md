@@ -19,6 +19,15 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.409 - Interval range on AWG outbounds, router refresh keeps flash untouched (2026-12-07)
+
+- The **Interval** of an AWG outbound with a lane takes a range such as `40-90`: every path switch gets its own length between the two, along a fixed daily schedule (a restart lands in the same slot). A single number stays a fixed interval. API: `sprayIntervalMaxSec`.
+- The router `refresh.sh` downloads and loads the rules from `/tmp`; `/etc/lucx/spray.nft`, the copy loaded at boot, is rewritten only when the rules change, so flash storage is not written every ten minutes.
+
+**lucxVersion:** lucx.409
+
+---
+
 ## lucx.408 - Client pool rules load in nftables (2026-12-07)
 
 - The client spray rules for a client address pool lacked the `ip`/`ip6` keyword before `saddr set` and `daddr set`, so nft refused the whole table and the lane carried no spray rules. The rules now load; a test keeps every address rewrite in the goldens qualified.

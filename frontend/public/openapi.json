@@ -10037,6 +10037,10 @@
                   "sprayIntervalSec": {
                     "type": "integer",
                     "description": "Seconds between path switches for pick interval (at least 5; 0 means 30)."
+                  },
+                  "sprayIntervalMaxSec": {
+                    "type": "integer",
+                    "description": "End of an interval range: with sprayIntervalSec as its start every switch gets a length between the two (0 means a fixed interval)."
                   }
                 }
               },

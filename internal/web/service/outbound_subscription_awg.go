@@ -175,7 +175,7 @@ func upsertKernelAwg(sub *model.OutboundSubscription, e kernelAwgEntry, cur *mod
 	changed := true
 	if cur != nil {
 		row.Id, row.Enable, row.CreatedAt = cur.Id, cur.Enable, cur.CreatedAt
-		row.SprayPick, row.SprayIntervalSec = cur.SprayPick, cur.SprayIntervalSec
+		row.SprayPick, row.SprayIntervalSec, row.SprayIntervalMaxSec = cur.SprayPick, cur.SprayIntervalSec, cur.SprayIntervalMaxSec
 		changed = cur.Tag != row.Tag || cur.Remark != row.Remark || cur.Settings != row.Settings || cur.SprayLaneUrl != e.laneURL
 	}
 	if err := (&AwgOutboundService{}).saveManaged(row); err != nil {

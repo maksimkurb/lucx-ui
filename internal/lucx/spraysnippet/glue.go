@@ -186,14 +186,15 @@ func destPortLine(p Params) string {
 	return ""
 }
 
-// refreshScript swaps rules in only after nft -c accepts the download, which sits next to the
-// target so the final mv is a rename, never a copy across filesystems. The URL carries the
-// subscription id, so curl reads it from stdin and keeps it out of the process list. The
-// client pool, when enabled, is detected again on every run and appended to the URL.
+// refreshScript loads rules only after nft -c accepts the download, which lives in /tmp (RAM) so a
+// router with flash storage is not written to every few minutes. /etc/lucx/spray.nft, the copy loaded
+// at boot, is rewritten only when the rules really change. The URL carries the subscription id, so
+// curl reads it from stdin and keeps it out of the process list. The client pool, when enabled, is
+// detected again on every run and appended to the URL.
 func refreshScript(p Params) string {
 	base := laneBaseURL(p.FetchURL)
 	return fmt.Sprintf(`#!/bin/sh
-tmp=/etc/lucx/.spray.nft.new
+tmp=/tmp/lucx-spray.nft.new
 [ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
 q=''
 if lucx_pool_detect; then
@@ -207,6 +208,12 @@ else
     wget -qO "$tmp" "$url"
 fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
-mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+if [ "$(md5sum < "$tmp")" != "$(md5sum < /etc/lucx/spray.nft 2>/dev/null)" ]; then
+    cp "$tmp" /etc/lucx/.spray.nft.new && mv /etc/lucx/.spray.nft.new /etc/lucx/spray.nft
+fi
+nft -f "$tmp"
+rc=$?
+rm -f "$tmp"
+exit $rc
 `, base)
 }

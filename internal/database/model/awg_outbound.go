@@ -24,6 +24,8 @@ type AwgOutbound struct {
 	// SprayPick and SprayIntervalSec choose the path pick of a lane taken from SprayLaneUrl ("" = the lane default).
 	SprayPick        string `json:"sprayPick" form:"sprayPick" gorm:"column:spray_pick;default:''"`
 	SprayIntervalSec int    `json:"sprayIntervalSec" form:"sprayIntervalSec" gorm:"column:spray_interval_sec;default:0"`
+	// SprayIntervalMaxSec turns the interval into the range SprayIntervalSec..SprayIntervalMaxSec (0 = a fixed interval).
+	SprayIntervalMaxSec int `json:"sprayIntervalMaxSec" form:"sprayIntervalMaxSec" gorm:"column:spray_interval_max_sec;default:0"`
 	// SourcePoolId is the panel pool this outbound sends from (0 = none): a client address pool.
 	SourcePoolId int `json:"sourcePoolId" form:"sourcePoolId" gorm:"column:source_pool_id;default:0"`
 	// SubscriptionId is the outbound subscription that owns this tunnel and rewrites it on refresh (0 = made by hand).

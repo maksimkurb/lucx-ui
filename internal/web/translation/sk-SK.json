@@ -3350,7 +3350,9 @@
         "laneEndpointReplaced": "Koncový bod nahradený hlavnou adresou poolu {addr}",
         "sprayTestOk": "Spray: {ok} z {n} požiadaviek uspelo, pul klienta {pool}; {req} koncových bodov požiadaviek a {rep} odpovedí",
         "sprayTest": "Test spray",
-        "laneClientPool": "pul klienta: {n} prefixov ({origin})"
+        "laneClientPool": "pul klienta: {n} prefixov ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

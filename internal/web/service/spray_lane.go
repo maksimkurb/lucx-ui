@@ -239,6 +239,9 @@ func laneURLTarget(o *model.AwgOutbound, doc spraydoc.Doc, now int64) (sprayclie
 	}
 	rl := remoteLane(spec, l.HelloLane)
 	e, err := outboundEntry(o, rl, lane, mode, laneInterval(o), l.S4, l.ListenPort, l.ClientPool, now)
+	if err == nil && o.SprayIntervalMaxSec > laneInterval(o) {
+		e.Params.IntervalMaxSec = o.SprayIntervalMaxSec
+	}
 	return e, l.ListenPort, eff, err
 }
 
@@ -262,7 +265,7 @@ func laneURLEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 func checkOutboundSprayLane(o *model.AwgOutbound) error {
 	o.SprayLaneUrl = strings.TrimSpace(o.SprayLaneUrl)
 	if o.SprayLaneUrl == "" {
-		o.SprayPick, o.SprayIntervalSec = "", 0
+		o.SprayPick, o.SprayIntervalSec, o.SprayIntervalMaxSec = "", 0, 0
 		return nil
 	}
 	if o.SprayProfileId > 0 {
@@ -280,6 +283,12 @@ func checkOutboundSprayLane(o *model.AwgOutbound) error {
 	}
 	if o.SprayIntervalSec < 0 || (o.SprayIntervalSec > 0 && o.SprayIntervalSec < 5) {
 		return errors.New("the interval must be at least 5 seconds")
+	}
+	if o.SprayIntervalMaxSec < 0 || (o.SprayIntervalMaxSec > 0 && o.SprayIntervalMaxSec < laneInterval(o)) {
+		return errors.New("the end of the interval range must not be smaller than its start")
+	}
+	if o.SprayIntervalMaxSec > 86400 {
+		return errors.New("the interval must not exceed a day")
 	}
 	return nil
 }

@@ -3224,7 +3224,9 @@
         "laneEndpointReplaced": "Адресу підключення замінено на основну адресу пулу {addr}",
         "sprayTestOk": "Spray: успішно {ok} з {n} запитів, пул клієнта {pool}; помічено {req} адрес:портів сервера і {rep} пар клієнта",
         "sprayTest": "Тест spray",
-        "laneClientPool": "пул клієнта: {n} префіксів ({origin})"
+        "laneClientPool": "пул клієнта: {n} префіксів ({origin})",
+        "sprayIntervalTip": "Seconds between path switches, at least 5. A single number is a fixed interval; a range such as 40-90 picks a different length for every switch.",
+        "sprayIntervalInvalid": "The interval must be a number of seconds (at least 5) or a range such as 40-90."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

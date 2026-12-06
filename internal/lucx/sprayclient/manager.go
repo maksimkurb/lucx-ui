@@ -93,7 +93,7 @@ func (m *Manager) render(e Entry, now time.Time) (string, string, error) {
 	p.Format = spraysnippet.FormatNft
 	p.Table = tableName(e.Key)
 	if p.IntervalSec > 0 {
-		p.Slot = int(now.Unix() / int64(p.IntervalSec))
+		p.Slot = SlotAt(now, p.IntervalSec, p.IntervalMaxSec)
 	}
 	b, err := spraysnippet.Render(p)
 	if err != nil {

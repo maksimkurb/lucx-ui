@@ -49,11 +49,13 @@ type Params struct {
 	ClientListen int
 	WanDev       string
 	IntervalSec  int
-	S4           int
-	Table        string
-	Slot         int
-	FetchURL     string
-	ClientPool   *ClientPool
+	// IntervalMaxSec makes the panel-side interval a range IntervalSec..IntervalMaxSec; router scripts ignore it.
+	IntervalMaxSec int
+	S4             int
+	Table          string
+	Slot           int
+	FetchURL       string
+	ClientPool     *ClientPool
 }
 
 // File is one file of a bundle.

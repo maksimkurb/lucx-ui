@@ -247,6 +247,31 @@ func TestOutboundRefusesAProfileTogetherWithALaneURL(t *testing.T) {
 	}
 }
 
+func TestOutboundIntervalRangeIsChecked(t *testing.T) {
+	poolTestDB(t)
+	base := "https://d.example.com/sub/a"
+	for _, tc := range []struct {
+		name         string
+		lo, hi       int
+		wantErr, url bool
+	}{
+		{"a range", 40, 90, false, true},
+		{"fixed", 40, 0, false, true},
+		{"end below start", 90, 40, true, true},
+		{"range with the default start", 0, 20, true, true},
+		{"too long", 40, 90000, true, true},
+	} {
+		o := &model.AwgOutbound{Tag: "x", SprayLaneUrl: base, SprayPick: "interval", SprayIntervalSec: tc.lo, SprayIntervalMaxSec: tc.hi}
+		if err := checkOutboundSprayLane(o); (err != nil) != tc.wantErr {
+			t.Errorf("%s: got %v", tc.name, err)
+		}
+	}
+	o := &model.AwgOutbound{Tag: "x", SprayIntervalSec: 40, SprayIntervalMaxSec: 90}
+	if err := checkOutboundSprayLane(o); err != nil || o.SprayIntervalMaxSec != 0 {
+		t.Fatalf("an outbound without a lane keeps no interval: %v, %d", err, o.SprayIntervalMaxSec)
+	}
+}
+
 func TestFetchSprayLaneDoesNotReachAHostnameThatResolvesToLoopback(t *testing.T) {
 	f := newLaneFixture(t)
 	o := f.outbound(t, "")
