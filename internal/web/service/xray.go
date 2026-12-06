@@ -1583,7 +1583,7 @@ func injectAwgOutbounds(cfg *xray.Config, outbounds []*model.AwgOutbound) {
 			continue
 		}
 		settings := map[string]any{
-			"domainStrategy": "UseIP",
+			"domainStrategy": ci.Settings.DomainStrategy,
 		}
 		streamSettings := map[string]any{
 			"sockopt": map[string]any{
@@ -1597,9 +1597,34 @@ func injectAwgOutbounds(cfg *xray.Config, outbounds []*model.AwgOutbound) {
 			"streamSettings": streamSettings,
 		}
 		// Xray reads sendThrough from the outbound, not from a protocol's
-		// settings, and drops the unknown key there without a word.
-		if ip := strings.SplitN(ci.Settings.Address, "/", 2)[0]; ip != "" {
-			outbound["sendThrough"] = ip
+		// settings, and drops the unknown key there without a word. A single
+		// IPv4 sendThrough pins the socket to that address and prevents the
+		// freedom outbound from opening IPv6 connections, so for a dual-stack
+		// tunnel (Address carrying both an IPv4 and an IPv6 prefix) we omit
+		// sendThrough and let the kernel pick the source address per family
+		// from the bound interface (sockopt.interface). Single-family tunnels
+		// keep the explicit pin to preserve the historical source-IP behaviour.
+		addrs := strings.FieldsFunc(ci.Settings.Address, func(r rune) bool { return r == ',' || r == ' ' })
+		var v4, v6 string
+		for _, a := range addrs {
+			ip := strings.SplitN(strings.TrimSpace(a), "/", 2)[0]
+			if ip == "" {
+				continue
+			}
+			if strings.Contains(ip, ":") {
+				if v6 == "" {
+					v6 = ip
+				}
+			} else {
+				if v4 == "" {
+					v4 = ip
+				}
+			}
+		}
+		if v4 != "" && v6 == "" {
+			outbound["sendThrough"] = v4
+		} else if v6 != "" && v4 == "" {
+			outbound["sendThrough"] = v6
 		}
 		if err := appendAwgOutbound(cfg, outbound); err != nil {
 			logger.Warning("awg outbound: failed to inject freedom outbound for tag", o.Tag, ":", err)

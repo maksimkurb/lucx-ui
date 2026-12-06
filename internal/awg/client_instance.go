@@ -93,6 +93,10 @@ type ClientSettings struct {
 	// default route source, byte-identical .conf (Rule 0). Rendered as
 	// PostUp/PreDown `ip route … src` pairs in renderClientConf.
 	SourceIP string `json:"sourceIP"`
+	// DomainStrategy controls how the freedom outbound resolves domains
+	// ("AsIs", "UseIP", "UseIPv4", "UseIPv6", "ForceIP", ...). Defaults to
+	// "UseIP" to keep the historical behaviour (dual-stack aware).
+	DomainStrategy string `json:"domainStrategy"`
 }
 
 // ClientInstanceFromOutbound parses an AwgOutbound row into a ClientInstance.
@@ -110,6 +114,9 @@ func ClientInstanceFromOutbound(o *model.AwgOutbound) (ClientInstance, bool) {
 	s.PublicKey = strings.TrimSpace(s.PublicKey)
 	s.Endpoint = strings.TrimSpace(s.Endpoint)
 	s.SourceIP = strings.TrimSpace(s.SourceIP)
+	if strings.TrimSpace(s.DomainStrategy) == "" {
+		s.DomainStrategy = "UseIP"
+	}
 	if le := strings.TrimSpace(s.LaneEndpoint); le != "" && o.SprayLaneUrl != "" {
 		s.Endpoint = le
 	}
