@@ -4521,6 +4521,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "defaultEgress": {
+        "description": "DefaultEgress routes this server's own IPv6 through the tunnel (main-table default route); one tunnel only.",
+        "example": false,
+        "type": "boolean"
+      },
       "enable": {
         "example": true,
         "type": "boolean"
@@ -4625,6 +4630,7 @@ export const SCHEMAS: Record<string, unknown> = {
     },
     "required": [
       "createdAt",
+      "defaultEgress",
       "enable",
       "id",
       "innerLocal",

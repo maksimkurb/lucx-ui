@@ -1170,6 +1170,7 @@ export const EXAMPLES: Record<string, unknown> = {
   },
   "Ipv6Tunnel": {
     "createdAt": 0,
+    "defaultEgress": false,
     "enable": true,
     "id": 1,
     "innerLocal": "2001:db8:1::2/64",

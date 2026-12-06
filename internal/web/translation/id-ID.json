@@ -3872,6 +3872,7 @@
         "wgPresharedKey": "Kunci pra-bagi (opsional)",
         "wgKeepalive": "Keepalive (detik)",
         "wgListenPort": "Port mendengarkan",
+        "defaultEgress": "Pakai untuk IPv6 keluar server ini",
         "target": "Lane untuk outbound AWG (opsional)"
       },
       "tip": {
@@ -3900,6 +3901,7 @@
         "wgPresharedKey": "Rahasia bersama tambahan yang opsional: baris PresharedKey pada konfigurasi broker. Isi hanya jika broker memberikannya. Kosong saat mengedit mempertahankan yang tersimpan; pada tunnel baru kosong berarti tidak ada.",
         "wgKeepalive": "Detik antar paket keep-alive yang menjaga koneksi tetap terbuka melewati NAT. Disarankan 25; 0 mematikannya. Boleh 0-65535.",
         "wgListenPort": "Port UDP tempat server ini mendengarkan. 0 memilih acak, yang hampir selalu tepat. Tetapkan port tetap (contoh: 51820) hanya jika broker atau firewall memerlukannya.",
+        "defaultEgress": "Menjadikan tunnel ini rute default IPv6 untuk server itu sendiri. Dibutuhkan saat server tidak punya IPv6 asli (misalnya VPS hanya IPv4 dengan tunnel 6in4) dan sesuatu di dalamnya harus menjangkau alamat IPv6: outbound AWG, WireGuard, atau Xray ke endpoint IPv6. Tanpa ini hanya lalu lintas dari prefiks tunnel yang lewat tunnel. Rute hanya ada selama tunnel aktif dan tidak pernah menggantikan rute default IPv6 asli (status akan menampilkan peringatan). Alamat sumber: alamat utama pool yang dibangun di atas tunnel ini, jika tidak ada alamat pertama prefiks yang dirutekan, jika tidak alamat tunnel itu sendiri. Hanya satu tunnel yang boleh mengaktifkannya.",
         "items": "Jaringan pool ini, satu per baris: prefiks seperti 2001:db8:abcd::/48 atau 198.51.100.0/28, atau tunnel:ID (contoh: tunnel:1) untuk semua prefiks sebuah tunnel. Wajib.",
         "ban6": "Ukuran subnet IPv6 yang dapat diblokir sensor secara utuh, sebagai panjang prefiks. Alamat klien diambil dari subnet berbeda berukuran ini, sehingga memblokir satu tidak mengenai yang lain. Umumnya 64; 56 dan 48 juga lazim; nilai 1-128 apa pun boleh. Prefiks pool yang lebih panjang dari nilai ini dihitung sebagai satu blok. Kosong berarti 64.",
         "ban4": "Sama untuk IPv4: ukuran blok yang bisa diblokir sekaligus. 32 satu alamat, 24 satu /24 penuh. Nilai 1-32 apa pun boleh; prefiks pool yang lebih panjang dari nilai ini dihitung sebagai satu blok. Kosong berarti 32.",

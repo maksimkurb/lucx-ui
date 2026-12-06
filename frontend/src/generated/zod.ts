@@ -1083,6 +1083,7 @@ export type InboundTrafficSummary = z.infer<typeof InboundTrafficSummarySchema>;
 
 export const Ipv6TunnelSchema = z.object({
   createdAt: z.number().int(),
+  defaultEgress: z.boolean(),
   enable: z.boolean(),
   id: z.number().int(),
   innerLocal: z.string(),

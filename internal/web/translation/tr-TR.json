@@ -3872,6 +3872,7 @@
         "wgPresharedKey": "Önceden paylaşılan anahtar (isteğe bağlı)",
         "wgKeepalive": "Keepalive (saniye)",
         "wgListenPort": "Dinleme portu",
+        "defaultEgress": "Bu sunucunun giden IPv6 trafiği için kullan",
         "target": "AWG çıkışı için şerit (isteğe bağlı)"
       },
       "tip": {
@@ -3900,6 +3901,7 @@
         "wgPresharedKey": "İsteğe bağlı ek ortak sır: sağlayıcı yapılandırmasındaki PresharedKey satırı. Yalnızca sağlayıcı verdiyse doldurun. Düzenlerken boş bırakmak kayıtlı olanı korur; yeni tünelde boş \"yok\" demektir.",
         "wgKeepalive": "NAT arkasında bağlantıyı açık tutan keep-alive paketleri arasındaki saniye. 25 önerilir; 0 kapatır. İzin verilen 0-65535.",
         "wgListenPort": "Bu sunucunun dinlediği UDP portu. 0 rastgele bir port seçer, çoğu zaman doğrusu budur. Sabit port (örnek: 51820) yalnızca sağlayıcı veya bir güvenlik duvarı gerektiriyorsa verin.",
+        "defaultEgress": "Bu tüneli sunucunun kendisi için varsayılan IPv6 rotası yapar. Sunucuda yerel IPv6 yoksa (örneğin yalnızca IPv4 olan bir VPS ve 6in4 tüneli) ve üzerinde çalışan bir şeyin IPv6 adresine ulaşması gerekiyorsa gerekir: IPv6 uç noktasına giden AWG, WireGuard veya Xray çıkışı. Bu olmadan tünelden yalnızca önek trafiği geçer. Rota yalnızca tünel çalışırken vardır ve yerel IPv6 varsayılan rotasının yerini asla almaz (durum bir uyarı gösterir). Kaynak adres: bu tünel üzerine kurulu bir havuzun ana adresi, yoksa yönlendirilen önekin ilk adresi, yoksa tünelin kendi adresi. Yalnızca bir tünelde açılabilir.",
         "items": "Bu havuzun ağları, satır başına bir tane: 2001:db8:abcd::/48 veya 198.51.100.0/28 gibi bir önek ya da bir tünelin tüm önekleri için tunnel:ID (örnek: tunnel:1). Zorunlu.",
         "ban6": "Bir sansürcünün bütün olarak engelleyebileceği IPv6 alt ağının boyutu, önek uzunluğu olarak. İstemci adresleri bu boyuttaki farklı alt ağlardan alınır; böylece birinin engellenmesi diğerlerini etkilemez. Genelde 64, 56 ve 48 de yaygındır; 1-128 arası her değer olur. Bu değerden uzun bir havuz öneki tek blok sayılır. Boş 64 demektir.",
         "ban4": "IPv4 için aynısı: birlikte yasaklanabilecek blok boyutu. 32 tek adres, 24 bütün bir /24'tür. 1-32 arası her değer olur; bu değerden uzun bir havuz öneki tek blok sayılır. Boş 32 demektir.",

@@ -1019,6 +1019,7 @@ export interface InboundTrafficSummary {
 
 export interface Ipv6Tunnel {
   createdAt: number;
+  defaultEgress: boolean;
   enable: boolean;
   id: number;
   innerLocal: string;

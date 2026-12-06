@@ -45,6 +45,7 @@ export interface TunnelStatus {
   detail: string;
   since: string;
   localV4?: string;
+  egress?: string;
 }
 
 export interface SprayRulesRequest {

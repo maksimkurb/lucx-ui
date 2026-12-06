@@ -3872,6 +3872,7 @@
         "wgPresharedKey": "Clave precompartida (opcional)",
         "wgKeepalive": "Keepalive (segundos)",
         "wgListenPort": "Puerto de escucha",
+        "defaultEgress": "Usar para el IPv6 saliente de este servidor",
         "target": "Carril para una salida AWG (opcional)"
       },
       "tip": {
@@ -3900,6 +3901,7 @@
         "wgPresharedKey": "Un secreto compartido adicional opcional: la línea PresharedKey de la configuración del proveedor. Rellénelo solo si el proveedor lo da. Vacío al editar conserva la guardada; en un túnel nuevo vacío significa ninguna.",
         "wgKeepalive": "Segundos entre paquetes keep-alive, que mantienen abierta la conexión a través de NAT. Se recomienda 25; 0 lo desactiva. Permitido 0-65535.",
         "wgListenPort": "El puerto UDP en el que escucha este servidor. 0 elige uno aleatorio, que casi siempre es lo correcto. Fije un puerto (ejemplo: 51820) solo si el proveedor o un cortafuegos lo exige.",
+        "defaultEgress": "Convierte este túnel en la ruta IPv6 por defecto del propio servidor. Hace falta cuando el servidor no tiene IPv6 nativo (por ejemplo, un VPS solo IPv4 con un túnel 6in4) y algo que corre en él debe alcanzar una dirección IPv6: una salida AWG, WireGuard o Xray hacia un endpoint IPv6. Sin esto, solo el tráfico de los prefijos del túnel pasa por él. La ruta existe solo mientras el túnel está activo y nunca sustituye una ruta IPv6 por defecto nativa (el estado mostrará una advertencia). Dirección de origen: la principal de un pool creado sobre este túnel; si no, la primera del prefijo enrutado; si no, la propia del túnel. Solo un túnel puede tenerlo activado.",
         "items": "Las redes de este pool, una por línea: un prefijo como 2001:db8:abcd::/48 o 198.51.100.0/28, o tunnel:ID (ejemplo: tunnel:1) para todos los prefijos de un túnel. Obligatorio.",
         "ban6": "El tamaño de la subred IPv6 que un censor puede bloquear entera, como longitud de prefijo. Las direcciones de los clientes salen de subredes distintas de este tamaño, así que bloquear una no afecta a las demás. Lo habitual es 64; 56 y 48 también son comunes; vale cualquier valor 1-128. Un prefijo del pool más largo que este valor cuenta como un solo bloque. Vacío equivale a 64.",
         "ban4": "Lo mismo para IPv4: el tamaño del bloque que puede vetarse junto. 32 es una dirección, 24 una /24 entera. Vale cualquier valor 1-32; un prefijo del pool más largo que este valor cuenta como un solo bloque. Vacío equivale a 32.",

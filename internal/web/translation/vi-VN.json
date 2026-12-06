@@ -3872,6 +3872,7 @@
         "wgPresharedKey": "Khóa chia sẻ trước (tùy chọn)",
         "wgKeepalive": "Keepalive (giây)",
         "wgListenPort": "Cổng lắng nghe",
+        "defaultEgress": "Dùng cho IPv6 đi ra của máy chủ này",
         "target": "Làn cho outbound AWG (tùy chọn)"
       },
       "tip": {
@@ -3900,6 +3901,7 @@
         "wgPresharedKey": "Một bí mật chia sẻ bổ sung, tùy chọn: dòng PresharedKey trong cấu hình của nhà môi giới. Chỉ điền nếu họ cấp. Để trống khi chỉnh sửa sẽ giữ giá trị đã lưu; với đường hầm mới, để trống nghĩa là không có.",
         "wgKeepalive": "Số giây giữa các gói keep-alive giúp giữ kết nối mở qua NAT. Khuyến nghị 25; 0 là tắt. Cho phép 0-65535.",
         "wgListenPort": "Cổng UDP mà máy chủ này lắng nghe. 0 chọn ngẫu nhiên, hầu như luôn đúng. Chỉ đặt cổng cố định (ví dụ: 51820) khi nhà môi giới hoặc tường lửa yêu cầu.",
+        "defaultEgress": "Biến tunnel này thành tuyến IPv6 mặc định của chính máy chủ. Cần khi máy chủ không có IPv6 gốc (ví dụ VPS chỉ có IPv4 kèm tunnel 6in4) và thứ chạy trên đó phải tới một địa chỉ IPv6: outbound AWG, WireGuard hoặc Xray tới endpoint IPv6. Nếu không bật, chỉ lưu lượng từ các tiền tố của tunnel đi qua tunnel. Tuyến chỉ tồn tại khi tunnel đang chạy và không bao giờ thay thế tuyến IPv6 mặc định gốc (trạng thái sẽ hiện cảnh báo). Địa chỉ nguồn: địa chỉ chính của pool xây trên tunnel này, nếu không có thì địa chỉ đầu tiên của tiền tố được định tuyến, nếu không thì địa chỉ của chính tunnel. Chỉ một tunnel được bật.",
         "items": "Các mạng của nhóm này, mỗi dòng một mạng: một tiền tố như 2001:db8:abcd::/48 hoặc 198.51.100.0/28, hoặc tunnel:ID (ví dụ: tunnel:1) cho mọi tiền tố của một đường hầm. Bắt buộc.",
         "ban6": "Kích thước mạng con IPv6 mà bên kiểm duyệt có thể chặn nguyên khối, tính theo độ dài tiền tố. Địa chỉ cho máy khách lấy từ các mạng con khác nhau cùng kích thước này, nên chặn một mạng không ảnh hưởng mạng khác. Thường là 64; 56 và 48 cũng phổ biến; giá trị 1-128 nào cũng được. Tiền tố của nhóm dài hơn giá trị này được tính là một khối. Để trống là 64.",
         "ban4": "Tương tự cho IPv4: kích thước khối có thể bị cấm cùng lúc. 32 là một địa chỉ, 24 là cả /24. Giá trị 1-32 nào cũng được; tiền tố của nhóm dài hơn giá trị này được tính là một khối. Để trống là 32.",

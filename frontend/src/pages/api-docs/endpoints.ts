@@ -1065,7 +1065,7 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/ip6tunnels/status',
         summary:
-          'Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, and the local IPv4 used to reach the broker. A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.',
+          'Live health of every running tunnel, keyed by tunnel id: state (waiting, up or error), a detail line, since when, the local IPv4 used to reach the broker, and egress, a warning that the tunnel could not be set as the default IPv6 route of this host (only with the defaultEgress option). A fresh tunnel stays waiting for up to 15 minutes because brokers activate with a delay. LucX-UI only.',
         response:
           '{\n  "success": true,\n  "obj": {\n    "1": { "state": "up", "detail": "ok", "since": "2026-12-06T10:00:00Z", "localV4": "198.51.100.7" }\n  }\n}',
       },

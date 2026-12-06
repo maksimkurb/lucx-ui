@@ -140,6 +140,33 @@ describe('tunnel form', () => {
     });
   });
 
+  it('sends the outgoing IPv6 option', async () => {
+    const post = mockApi();
+    renderWithProviders(<TunnelsTab />);
+    await openAdd();
+    const label = "Use for this server's outgoing IPv6";
+    type('Name', 'he');
+    type('Broker server IPv4', '203.0.113.10');
+    fireEvent.click(screen.getByLabelText(label));
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(sentBody(post, '/panel/api/ip6tunnels/add')).toMatchObject({ defaultEgress: true });
+  });
+
+  it('hides the outgoing IPv6 option for a natively routed tunnel', async () => {
+    mockApi();
+    renderWithProviders(<TunnelsTab />);
+    await openAdd();
+    const label = "Use for this server's outgoing IPv6";
+    expect(screen.getByLabelText(label)).toBeTruthy();
+    fireEvent.mouseDown(screen.getByLabelText('Tunnel type'));
+    fireEvent.click(
+      await screen.findByText('none', { selector: '.ant-select-item-option-content div' }),
+    );
+    await screen.findByLabelText('Prefixes routed to this server');
+    expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
   it('offers only the prefixes for a natively routed tunnel', async () => {
     mockApi();
     renderWithProviders(<TunnelsTab />);

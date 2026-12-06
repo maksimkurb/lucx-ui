@@ -48,6 +48,7 @@ the prefix and watches its health. Nothing is hardcoded to one provider.
 | Routed prefixes / Prefixes routed to this server | yes | yes | yes | yes (required) | One IPv6 prefix per line, for example `2001:db8:abcd::/48`. For `none` the prefix is already routed to this server natively, so nothing is configured for it. |
 | MTU | yes (1480) | yes (1480) | yes | | Largest packet; lower it if big downloads stall. WireGuard brokers often use `1420`. |
 | TTL | yes (255) | yes (255) | | | Leave the default unless the broker asks. |
+| Use for this server's outgoing IPv6 | yes | yes | yes | | Turn on when the server has no native IPv6. See [below](#outgoing-ipv6-of-the-server-itself). One tunnel only. |
 | IPv4 update URL, Update secret | yes | | | | Only for a changing IPv4. `{ip}` and `{secret}` are substituted; the secret never reaches the log. |
 
 A WireGuard broker tunnel has exactly one peer, the broker, and `allowed-ips`
@@ -56,6 +57,28 @@ preshared keys are passed to `wg` on standard input, never on the command line.
 Existing WireGuard tunnels keep the 25 second keepalive they always used.
 
 Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` in **Prefixes**.
+
+## Outgoing IPv6 of the server itself
+
+By default a tunnel serves only traffic from its own prefixes (`from <prefix>` rules). The
+main routing table has no IPv6 default route, so on a VPS whose only IPv6 is the tunnel
+(for example a Hurricane Electric 6in4 on an IPv4-only server) a local process cannot
+connect to an IPv6 address. This hits AWG, WireGuard and Xray outbounds whose destination
+is an IPv6 endpoint.
+
+Turn on **Use for this server's outgoing IPv6** and the panel adds a `::/0` route to the
+main table through the tunnel (via the inner gateway when one is set):
+
+- The source address is chosen in this order: the main address of a pool built on this
+  tunnel; else the first address of the routed prefix; else the tunnel's own address. The
+  panel puts the chosen address on the tunnel interface itself.
+- The route carries the panel's marker and metric 2048, higher than a native IPv6 route
+  (usually 1024). If the main table already has an IPv6 default route, the panel leaves it
+  alone and adds none: a warning appears in the tunnel status and the same line is logged.
+- The route exists only while the tunnel is "Up". It is removed when the option is turned
+  off, when the tunnel is disabled or deleted, and when the tunnel goes down.
+- Only one tunnel can have the option; saving a second one returns an error.
+
 
 ## Status
 
