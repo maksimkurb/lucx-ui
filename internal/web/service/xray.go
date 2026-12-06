@@ -1309,6 +1309,8 @@ func injectAwgEgress(cfg *xray.Config, inbound *model.Inbound) {
 		RouteThroughXray bool   `json:"routeThroughXray"`
 		OutboundTag      string `json:"outboundTag"`
 		MTU              int    `json:"mtu"`
+		Address          string `json:"address"`
+		Address6         string `json:"address6"`
 	}
 	if err := json.Unmarshal([]byte(inbound.Settings), &parsed); err != nil {
 		return
@@ -1369,6 +1371,9 @@ func injectAwgEgress(cfg *xray.Config, inbound *model.Inbound) {
 
 	if parsed.XrayRoutingMode == "tproxy" {
 		cfg.InboundConfigs = append(cfg.InboundConfigs, awg.TproxyInbound(tag, parsed.TproxyPort))
+		if strings.TrimSpace(parsed.Address6) != "" {
+			cfg.InboundConfigs = append(cfg.InboundConfigs, awg.TproxyInbound(tag+"-6", parsed.TproxyPort, "::1"))
+		}
 		return
 	}
 

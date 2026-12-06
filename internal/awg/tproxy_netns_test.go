@@ -46,7 +46,9 @@ func TestTproxyNetnsChild(t *testing.T) {
 	run("ip", "link", "add", "awg7", "type", "dummy")
 	run("ip", "link", "set", "awg7", "up")
 	run("ip", "addr", "add", "10.8.0.1/24", "dev", "awg7")
+	run("ip", "-6", "addr", "add", "fd00::1/64", "dev", "awg7")
 	i := tproxyFixture()
+	i.Address6 = "fd00::1/64"
 	up, down := tproxyPostUpPostDown(i)
 	apply := func() {
 		t.Helper()
@@ -76,6 +78,9 @@ func TestTproxyNetnsChild(t *testing.T) {
 	}
 	if strings.Count(run("iptables", "-t", "mangle", "-S", "LXAT7"), "-j TPROXY") != 2 {
 		t.Fatal("TCP/UDP interception not repaired")
+	}
+	if strings.Count(run("ip6tables", "-t", "mangle", "-S", "LXAT7"), "-j TPROXY") != 2 {
+		t.Fatal("IPv6 TCP/UDP interception not repaired")
 	}
 	run("iptables", "-A", "FORWARD", "-i", "awg7", "-j", "DROP", "-m", "comment", "--comment", "foreign-test")
 	run("ip", "link", "del", "awg7")

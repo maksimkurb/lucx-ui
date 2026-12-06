@@ -101,9 +101,13 @@ func (inst Instance) validateTproxy() error {
 	return nil
 }
 
-func TproxyInbound(tag string, port int) xray.InboundConfig {
+func TproxyInbound(tag string, port int, listen ...string) xray.InboundConfig {
+	addr := "127.0.0.1"
+	if len(listen) > 0 && strings.TrimSpace(listen[0]) != "" {
+		addr = strings.TrimSpace(listen[0])
+	}
 	return xray.InboundConfig{
-		Listen: json_util.RawMessage(`"127.0.0.1"`), Port: port, Protocol: "dokodemo-door", Tag: tag,
+		Listen: json_util.RawMessage(`"` + addr + `"`), Port: port, Protocol: "dokodemo-door", Tag: tag,
 		Settings:       json_util.RawMessage(`{"allowedNetwork":"tcp,udp","followRedirect":true}`),
 		StreamSettings: json_util.RawMessage(`{"sockopt":{"tproxy":"tproxy"}}`),
 		Sniffing:       json_util.RawMessage(`{"enabled":true,"destOverride":["http","tls","quic"],"routeOnly":true}`),
@@ -239,6 +243,7 @@ func tproxyCleanup(id int) string {
 		{"ip6tables", "filter", "INPUT", "-i " + iface + " -m mark --mark " + mark + " -j ACCEPT"},
 		{"ip6tables", "filter", "FORWARD", "-i " + iface + " -o " + iface + " -j ACCEPT"},
 		{"ip6tables", "filter", "FORWARD", "-i " + iface + " -j DROP"},
+		{"ip6tables", "filter", "FORWARD", "-i " + iface + " ! -o " + iface + " -j DROP"},
 		{"ip6tables", "filter", "INPUT", "-i " + iface + " -j DROP"},
 	}
 	down := []string{}
@@ -310,6 +315,16 @@ func diagnoseTproxy(inst Instance, p prober) []DiagCheck {
 	for _, proto := range []string{"-lnt", "-lnu"} {
 		out, err = p.Run("ss", proto, "sport", "=", fmt.Sprint(inst.TproxyPort))
 		checks = append(checks, DiagCheck{"tproxy listener " + proto, err == nil && strings.Contains(out, fmt.Sprintf("127.0.0.1:%d", inst.TproxyPort)), oneLine(out)})
+	}
+	if strings.TrimSpace(inst.Address6) != "" {
+		out, err = p.Run("ip", "-6", "rule", "show", "iif", inst.Ifname, "fwmark", mark, "lookup", table)
+		checks = append(checks, DiagCheck{"tproxy policy rule (v6)", err == nil && strings.TrimSpace(out) != "", oneLine(out)})
+		out, err = p.Run("ip", "-6", "route", "show", "table", table)
+		checks = append(checks, DiagCheck{"tproxy local route (v6)", err == nil && strings.Contains(out, "local default dev lo"), oneLine(out)})
+		for _, proto := range []string{"-lnt", "-lnu"} {
+			out, err = p.Run("ss", proto, "sport", "=", fmt.Sprint(inst.TproxyPort))
+			checks = append(checks, DiagCheck{"tproxy listener (v6) " + proto, err == nil && strings.Contains(out, "::1"), oneLine(out)})
+		}
 	}
 	return checks
 }
