@@ -149,6 +149,7 @@ type Values = ClientFormValues & {
   awgAllowedIPs: string;
   awgForwardedPorts: string;
   awgListenPort: number | null;
+  awgClientPool: string;
   secret: string;
   adTag: string;
 };
@@ -191,6 +192,7 @@ const EMPTY: Values = {
   awgAllowedIPs: '',
   awgForwardedPorts: '',
   awgListenPort: null,
+  awgClientPool: '',
   secret: '',
   adTag: '',
 };
@@ -412,6 +414,7 @@ export default function ClientFormModal({
         awgAllowedIPs: awgTunnelIPs ?? client.allowedIPs ?? '',
         awgForwardedPorts: client.forwardedPorts || '',
         awgListenPort: client.listenPort || null,
+        awgClientPool: (client.clientPool || []).join('\n'),
         wgKeepAlive: client.keepAlive,
         secret: client.secret || '',
         adTag: client.adTag || '',
@@ -895,6 +898,12 @@ export default function ClientFormModal({
       // Empty keeps the stored port; the server mints a hashed default for lane inbounds.
       if (showAwg && Number(values.awgListenPort) > 0) {
         clientPayload.listenPort = Number(values.awgListenPort);
+      }
+      if (showAwg) {
+        clientPayload.clientPool = String(values.awgClientPool ?? '')
+          .split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean);
       }
       // PersistentKeepalive: peer-level; AWG3 range ok; unchanged legacy and
       // cleared values ride the omitted key so the stored value survives
@@ -1634,6 +1643,15 @@ export default function ClientFormModal({
                               tooltip={t('pages.clients.awgListenPortTip')}
                             >
                               <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+                            </FormField>
+                          )}
+                          {showAwg && (
+                            <FormField
+                              name="awgClientPool"
+                              label={t('pages.clients.awgClientPool')}
+                              tooltip={t('pages.clients.awgClientPoolTip')}
+                            >
+                              <Input.TextArea rows={2} placeholder="2001:db8:aa::/56" />
                             </FormField>
                           )}
                           {(showAmneziawg || showAwg) && (

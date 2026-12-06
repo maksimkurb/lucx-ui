@@ -78,6 +78,8 @@ export interface LaneStat {
   epoch: number;
   conntrackEstimate?: number;
   conntrackMax?: number;
+  stages?: Record<string, { packets: number; bytes: number }>;
+  sets?: Record<string, number>;
 }
 
 export interface HostPlanRow {
@@ -94,6 +96,17 @@ export interface HostPlanRow {
 }
 
 // LaneTarget is a lane an AWG outbound can point at; nodeId null means this panel.
+export interface SprayDiag {
+  ok: boolean;
+  requests: number;
+  succeeded: number;
+  clientPool: boolean;
+  stages: Record<string, { packets: number; bytes: number }>;
+  sets: Record<string, number>;
+  rules: boolean;
+  error?: string;
+}
+
 export interface LaneTarget {
   nodeId: number | null;
   nodeName: string;
@@ -126,4 +139,6 @@ export const poolsApi = {
     HttpUtil.post(`/panel/api/inbound-lanes/rotate/${id}`, {}, JSON_HEADERS),
   rules: (req: SprayRulesRequest): Promise<Msg<SprayRulesBundle>> =>
     HttpUtil.post('/panel/api/spray/rules', req, JSON_HEADERS),
+  sprayTest: (id: number): Promise<Msg<SprayDiag>> =>
+    HttpUtil.post(`/panel/api/awg-outbounds/test-spray/${id}`, {}, JSON_HEADERS),
 };

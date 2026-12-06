@@ -598,6 +598,9 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 		plan := lanePlan(l, spec)
 		eff := addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)
 		t.Lanes = append(t.Lanes, spraynft.LaneTable{Cfg: laneConfig(l), Plan: plan, Epoch: eff, Prev: prevEpoch(l, eff)})
+		if l.Lane == string(addrpool.LaneSpray) {
+			t.ClientPools = ClientPoolsForInbound(l.InboundId, now)
+		}
 	}
 	out := make([]spraynft.Table, 0, len(order))
 	for _, id := range order {
@@ -723,6 +726,33 @@ func validateHostSprayProfile(id int) error {
 	}
 	if !addrpool.ClassALane(addrpool.Lane(p.Lane)) {
 		return fmt.Errorf("spray profile %q uses lane %s; a host serves class A clients, which only get lane hop", p.Name, p.Lane)
+	}
+	return nil
+}
+
+// checkOutboundSourcePool validates the client address pool of an outbound: it needs a spray lane.
+func checkOutboundSourcePool(o *model.AwgOutbound) error {
+	if o.SourcePoolId < 0 {
+		return fmt.Errorf("source pool id must be positive or zero")
+	}
+	if o.SourcePoolId == 0 {
+		return nil
+	}
+	if _, err := SourcePoolPrefixes(o.SourcePoolId); err != nil {
+		return err
+	}
+	if o.SprayLaneUrl != "" {
+		return nil
+	}
+	if o.SprayProfileId == 0 {
+		return fmt.Errorf("a source address pool needs a spray lane: set a lane URL or a spray profile")
+	}
+	prof, err := (&SprayProfileService{}).Get(o.SprayProfileId)
+	if err != nil {
+		return err
+	}
+	if prof.Lane != string(addrpool.LaneSpray) {
+		return fmt.Errorf("a source address pool needs the spray lane, profile %q uses %s", prof.Name, prof.Lane)
 	}
 	return nil
 }

@@ -2,6 +2,8 @@
 # lucx-ui router rules installer, generated for one subscription. Do not edit.
 #   install or update:  curl -fsSL '<this URL>' | sh
 #   remove:             curl -fsSL '<this URL>' | sh -s -- --uninstall
+#   client pool:        ... | sh -s -- --client-pool auto|<prefix>[,<prefix>]|off
+#   diagnostics:        ... | sh -s -- --diag
 # It never changes the client listen port: if the port is taken, change it in the panel.
 PORT='51821'
 TABLE='lucx_spray'
@@ -11,21 +13,45 @@ REPLY='yes'
 SRC='2001:db8:1::1'
 SPORT='51820'
 FAMILY='ipv6'
+BASE=''
+POOLURL=''
+POOLMODE='off'
+POOLFIXED=''
+export BASE POOLURL
 
 ROOT="${LUCX_ROOT:-}"
 DIR="$ROOT/etc/lucx"
 MODE=install
-for arg in "$@"; do
-    case "$arg" in
+case "$POOLMODE" in fixed) POOLARG="$POOLFIXED" ;; *) POOLARG="$POOLMODE" ;; esac
+while [ $# -gt 0 ]; do
+    case "$1" in
         --uninstall) MODE=uninstall ;;
+        --diag) MODE=diag ;;
+        --client-pool=*) POOLARG=${1#*=} ;;
+        --client-pool)
+            shift
+            [ $# -gt 0 ] || { printf 'lucx: --client-pool needs auto, a prefix list or off\n' >&2; exit 2; }
+            POOLARG=$1
+            ;;
         -h | --help) MODE=help ;;
-        *) printf 'lucx: unknown option %s\n' "$arg" >&2; exit 2 ;;
+        *) printf 'lucx: unknown option %s\n' "$1" >&2; exit 2 ;;
     esac
+    shift
 done
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'lucx: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# write_pool stores the chosen client pool mode: auto, fixed prefixes, or off.
+write_pool() {
+    case "$POOLARG" in
+        off | '') pm=off; pf='' ;;
+        auto) pm=auto; pf='' ;;
+        *) pm=fixed; pf=$POOLARG ;;
+    esac
+    printf "LUCX_POOLMODE='%s'\nLUCX_POOLFIXED='%s'\n" "$pm" "$pf" > "$DIR/spray.pool"
+}
 
 # put FILE MODE < content: write next to the target and rename, so a reader never sees half a file.
 put() {
@@ -181,11 +207,11 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+        iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror fold"
     }
 }
 LUCX_EOF
@@ -299,14 +325,25 @@ do_install() {
     detect
     need_root
     have nft || die "nft not found: install nftables"
+    if [ "$REFRESH" != yes ] && [ "$POOLARG" != off ] && [ "$POOLARG" != '' ]; then
+        say "lucx: warning: the rules have no fetch URL, so the client pool needs a manual update; set a rules URL in the panel"
+    fi
     check_port
     mkdir -p "$DIR" || die "cannot create $DIR"
+    write_pool
     files_common
     out=$(nft -c -f "$DIR/spray.nft.new" 2>&1) || { rm -f "$DIR/spray.nft.new"; die "nft rejects the rules: $out"; }
     mv "$DIR/spray.nft.new" "$DIR/spray.nft" || die "cannot install $DIR/spray.nft"
     if [ "$OS" = openwrt ]; then install_openwrt; else install_linux; fi
     printf '%s\n' "$PORT" > "$DIR/spray.port"
+    # With a client pool the first rules must already carry it: refetch them now, keep the embedded ones on failure.
+    if [ "$REFRESH" = yes ] && [ -x "$DIR/refresh.sh" ]; then
+        "$DIR/refresh.sh" || say "lucx: warning: could not refetch the rules with the client pool; the rules without it are loaded"
+    fi
     say "lucx: rules installed ($OS). The path is picked by the rules, the tunnel itself stays untouched."
+    if [ "$POOLARG" != off ] && [ "$POOLARG" != '' ]; then
+        say "lucx: client address pool mode: $POOLARG (change it by re-running with --client-pool)"
+    fi
     if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then
         say "lucx: your AWG client must use ListenPort = $PORT (the exported client config already has it)."
     fi
@@ -337,13 +374,34 @@ do_uninstall() {
     rm -f "$ROOT/etc/init.d/lucx-spray" "$ROOT"/etc/systemd/system/lucx-spray.service "$ROOT"/etc/systemd/system/lucx-spray.timer \
         "$ROOT"/etc/systemd/system/lucx-rotate.service "$ROOT"/etc/systemd/system/lucx-rotate.timer "$ROOT"/etc/systemd/system/lucx-spray-load.service
     have systemctl && systemctl daemon-reload >/dev/null 2>&1
-    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw"
+    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port" "$DIR/fw.sh" "$DIR/spray.fw" "$DIR/spray.pool" "$DIR/pool.sh"
     rmdir "$DIR" 2>/dev/null
     say "lucx: rules removed."
+}
+
+# do_diag prints the same counters as the panel: per-stage packets, and the number of
+# distinct server and client endpoints seen in the dynamic sets of the last ten minutes.
+do_diag() {
+    need_root
+    have nft || die "nft not found"
+    nft list table inet "$TABLE" >/dev/null 2>&1 || die "the rules are not loaded; install them first"
+    say "lucx spray diagnostics (counters since the table was loaded):"
+    nft list table inet "$TABLE" | grep 'comment "lucx ' | while IFS= read -r line; do
+        stage=$(printf '%s' "$line" | sed -n 's/.*comment "lucx \([^"]*\)".*/\1/p')
+        pkts=$(printf '%s' "$line" | sed -n 's/.*counter packets \([0-9][0-9]*\) bytes [0-9][0-9]*.*/\1/p')
+        bytes=$(printf '%s' "$line" | sed -n 's/.*counter packets [0-9][0-9]* bytes \([0-9][0-9]*\).*/\1/p')
+        [ -n "$stage" ] && say "  $stage: packets ${pkts:-0} bytes ${bytes:-0}"
+    done
+    for s in seen_req seen_rep; do
+        n=$(nft -j list set inet "$TABLE" "$s" 2>/dev/null | grep -o '"val"' | wc -l | tr -d ' ')
+        say "  distinct entries in $s (address . port): $((n / 2))"
+    done
+    say "columns: seen_req = requests to server addresses and ports, seen_rep = replies from server addresses to client ports"
 }
 
 case "$MODE" in
     install) do_install ;;
     uninstall) do_uninstall ;;
-    *) say "usage: curl -fsSL URL | sh [-s -- --uninstall]"; exit 0 ;;
+    diag) do_diag ;;
+    *) say "usage: curl -fsSL URL | sh [-s -- [--uninstall] [--client-pool auto|PREFIXES|off] [--diag]]"; exit 0 ;;
 esac

@@ -143,3 +143,60 @@ called `X spray` give two clearly named groups of entries. Create one host per v
 and give each its own remark and profile; clients pick the entry they want. Hosts only accept
 hop profiles (class A clients); mirror and spray variants for routers are the rules from the
 **Router rules** tab (or button), one per profile, and a router fetches the rules of the variant it needs.
+
+## Client address pool (fully cross spray)
+
+A spray lane normally rotates the server address and both ports, while the
+client keeps one address. A **client address pool** rotates the client side
+too: requests leave from a random address of the client pool, and the server
+answers to a random address of that pool, independent of the request.
+
+The pool of a client comes from one of these places, strongest first:
+
+1. **Explicit on the server**: the **Client address pool** field of the client
+   in the AWG inbound form (prefixes, one per line). It wins over everything.
+2. **Explicit on the client panel**: **Source address pool** of an AWG outbound
+   (an address pool of that panel or **none**). The outbound announces its
+   prefixes to the server after every `spray.json` fetch.
+3. **Announcement** from a router: `spray.sh --client-pool auto|<prefixes>|off`
+   reports the detected prefix to `POST <subscription path>/<subId>/spray-pool`.
+
+An announcement is accepted only when the **source address of the announcing
+request lies inside the prefix**; prefixes that do not contain it are dropped,
+and a request with no acceptable prefix is refused with HTTP 422. A subId alone
+therefore cannot point the server at third-party addresses. Announce over the
+family you announce (IPv6 from inside the delegated prefix), otherwise use the
+explicit server field. An accepted announcement expires after **15 minutes**
+(three 5-minute refresh periods) without a refresh; the client then falls back
+to no pool, and the server stops rewriting reply addresses to it. The UI shows
+the effective pool and its origin: **explicit**, **announced** (with the last
+seen time) or **none**.
+
+`spray.json` carries the effective `clientPool` (prefixes, origin, `seenAt`,
+digest). The client pool version is part of the lane digest and of the address
+derivation, so a changed pool changes every table without touching the epoch.
+
+How it works in nftables:
+
+- **Client output** rewrites the source address to a random address of the
+  client pool (`numgen random map @csrc`) in addition to the server address,
+  server port and client source port.
+- **Client prerouting** (raw, before the routing decision) folds replies
+  addressed to any address of the pool back to the client main address (the
+  tunnel address of the AWG outbound, the uplink address on a router). No local
+  route for the pool is needed, because the rewrite happens before the route
+  lookup. Replies are untracked, so the host INPUT accept still applies to the
+  folded packet (the AWG outbound adds it, `spray.sh` adds it).
+- **Server prerouting** folds requests to the main server address and learns
+  the client address in the `peers` set, as before.
+- **Server output** sees a reply addressed to the client address of the last
+  request. That address lies inside exactly one client pool, so the pool's
+  prefix set and random address map are selected by the reply destination
+  (`daddr @cpool_<key>`), and the destination is rewritten to a random address
+  of that pool. If client pools overlap, the first one in deterministic order
+  wins. Clients without a pool get exactly the previous behaviour.
+
+The server keeps one prefix set and one address map per client pool of the
+inbound (`cpool_<key>6/4`, `caddr_<key>6/4`); the address list is derived with
+`addrpool.ClientPoolAddrs`, which honours the blocked-subnet size like the
+server pool.

@@ -1675,7 +1675,9 @@
       "fieldGroup": "Nhóm",
       "changes": "Thay đổi",
       "awgListenPort": "Cổng lắng nghe",
-      "awgListenPortTip": "Cổng UDP mà đường hầm của client chiếm (ListenPort). Với inbound có làn Spray hoặc Mirror, nó cũng dùng trong quy tắc router; không được trùng cổng inbound hay nằm trong dải của làn. Để trống: máy chủ gán một cổng cố định trong 40000-60000."
+      "awgListenPortTip": "Cổng UDP mà đường hầm của client chiếm (ListenPort). Với inbound có làn Spray hoặc Mirror, nó cũng dùng trong quy tắc router; không được trùng cổng inbound hay nằm trong dải của làn. Để trống: máy chủ gán một cổng cố định trong 40000-60000.",
+      "awgClientPool": "Nhóm địa chỉ máy khách (tiền tố, mỗi dòng một cái)",
+      "awgClientPoolTip": "Cho inbound có làn spray: các tiền tố máy khách được phép gửi từ đó. Máy chủ trả lời tới một địa chỉ ngẫu nhiên trong nhóm. Để trống giữ nguyên địa chỉ máy khách; thông báo của máy khách chỉ có hiệu lực khi trường này trống."
     },
     "groups": {
       "name": "Tên",
@@ -3202,6 +3204,8 @@
         "sprayProfileTip": "Áp dụng quy tắc đường đi của hồ sơ trên máy này cho outbound; điểm cuối phải là địa chỉ chuẩn của nhóm.",
         "sprayLaneUrl": "URL làn từ đăng ký",
         "sprayLaneUrlTip": "Tùy chọn. Địa chỉ spray.json của đăng ký trong bảng điều khiển máy chủ, hoặc chính địa chỉ đăng ký. Khi đó bảng điều khiển cứ 5 phút lấy làn, S4 và cổng client từ máy chủ và tự áp dụng quy tắc; không cần hồ sơ.",
+        "sourcePool": "Nhóm địa chỉ nguồn",
+        "sourcePoolTip": "Outbound spray gửi từ một địa chỉ ngẫu nhiên của nhóm này và máy chủ trả lời tới một địa chỉ ngẫu nhiên. Để trống sẽ dùng nhóm máy khách của làn.",
         "sprayPick": "Cách chọn đường đi",
         "sprayPickTip": "Cách quy tắc chọn đường đi: mặc định theo từng gói với spray và canonical, theo cổng nguồn với mirror. «Theo khoảng thời gian» đổi đường đi theo bộ hẹn giờ.",
         "sprayPickDefault": "Mặc định của làn",
@@ -3215,7 +3219,10 @@
         "managedBy": "Đăng ký: {name}",
         "managedDeleteTip": "Do đăng ký outbound quản lý: hãy xóa mục khỏi đăng ký hoặc xóa cả đăng ký",
         "laneWaiting": "Đang chờ lần lấy đầu tiên",
-        "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {addr}"
+        "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {addr}",
+        "sprayTestOk": "Spray: {ok}/{n} yêu cầu thành công, nhóm máy khách {pool}; thấy {req} điểm cuối yêu cầu và {rep} điểm cuối trả lời",
+        "sprayTest": "Kiểm tra spray",
+        "laneClientPool": "nhóm máy khách: {n} tiền tố ({origin})"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3894,7 +3901,10 @@
         "wgListenPort": "Cổng lắng nghe",
         "defaultEgress": "Dùng cho IPv6 đi ra của máy chủ này",
         "target": "Làn cho outbound AWG (tùy chọn)",
-        "overrideS4": "Ghi đè S4"
+        "overrideS4": "Ghi đè S4",
+        "clientPoolMode": "Nhóm địa chỉ máy khách",
+        "clientPoolPrefixes": "Tiền tố nhóm",
+        "installDiag": "Chẩn đoán"
       },
       "tip": {
         "conntrack": "Tối đa {n} mục conntrack.",
@@ -3951,7 +3961,9 @@
         "s4": "Mặc định S4 lấy từ inbound AWG của làn nên luôn khớp với máy chủ. Chỉ dùng khi bật «Ghi đè S4».",
         "fetchUrl": "Địa chỉ mà bộ định tuyến tải quy tắc bằng cron để luôn cập nhật, ví dụ https://panel.example.com/sub/<subId>/spray.nft. Để trống: quy tắc được tạo một lần và bạn tự cài.",
         "target": "Chỉ cần khi một outbound AWG dùng hồ sơ này: chọn làn của máy chủ (cục bộ hoặc trên nút) mà nó kết nối tới. Đích xác định loại làn nên trường Làn bị ẩn. Với host của gói đăng ký hãy để trống: làn được lấy từ inbound của host.",
-        "overrideS4": "Chỉ bật khi bạn phải đặt giá trị thủ công, ví dụ cho máy chủ có inbound không nằm trong bảng điều khiển này."
+        "overrideS4": "Chỉ bật khi bạn phải đặt giá trị thủ công, ví dụ cho máy chủ có inbound không nằm trong bảng điều khiển này.",
+        "clientPoolMode": "Trên router, spray.sh có thể tự phát hiện tiền tố IPv6 được cấp (tự động), dùng tiền tố của bạn hoặc không đổi địa chỉ máy khách (tắt).",
+        "clientPool": "Các tiền tố router thông báo và gửi từ đó, cách nhau bởi dấu phẩy hoặc khoảng trắng."
       },
       "state": {
         "up": "Hoạt động",
@@ -4019,7 +4031,14 @@
       "installCurl": "curl",
       "installWget": "OpenWrt không có curl (wget)",
       "installUninstall": "Gỡ các quy tắc",
-      "filesTitle": "Tệp (cài thủ công)"
+      "filesTitle": "Tệp (cài thủ công)",
+      "clientPool": {
+        "off": "Tắt",
+        "auto": "Tự phát hiện",
+        "fixed": "Tiền tố cố định"
+      },
+      "diagSummary": "Yêu cầu đi tới {req} cặp địa chỉ:cổng máy chủ; trả lời phủ {rep} cặp địa chỉ:cổng máy khách",
+      "installDiag": "Chẩn đoán"
     }
   },
   "tgbot": {

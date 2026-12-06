@@ -41,6 +41,28 @@ type Lane struct {
 	Pool       nodetype.HelloPool `json:"pool"`
 	S4         int                `json:"s4" example:"0"`
 	ListenPort int                `json:"listenPort" example:"51821"`
+	// ClientPool is the effective client address pool of this subscription: the explicit
+	// server setting wins over the last accepted announcement, and neither means no pool.
+	ClientPool *ClientPool `json:"clientPool,omitempty"`
+}
+
+// ClientPool is what the client may send from and what the server answers to.
+type ClientPool struct {
+	Prefixes []string `json:"prefixes"`
+	// Origin is "explicit" (set in the client form on the server) or "announced".
+	Origin string `json:"origin" example:"explicit"`
+	// SeenAt is when the accepted announcement was last refreshed, unix seconds.
+	SeenAt int64  `json:"seenAt,omitempty" example:"1760000000"`
+	Digest string `json:"digest,omitempty" example:"0123456789abcdef"`
+}
+
+// Spec resolves the announced or explicit client pool.
+func (c *ClientPool) Spec() (addrpool.Spec, error) {
+	prefixes, err := addrpool.ParseClientPool(c.Prefixes)
+	if err != nil {
+		return addrpool.Spec{}, err
+	}
+	return addrpool.ClientPoolSpec(prefixes), nil
 }
 
 // Spec resolves the pool prefixes and canonical addresses.
@@ -72,13 +94,22 @@ func (l Lane) Plan() addrpool.Sizing {
 	return addrpool.Sizing{Addrs: l.PlanAddrs, Ports: l.PlanPorts, ClientPorts: l.PlanClientPorts}
 }
 
-// ComputeDigest derives the tables of the stored epoch and fingerprints them; "" when the pool does not parse.
+// ComputeDigest derives the tables of the stored epoch and fingerprints them, the client pool
+// included; "" when the pool does not parse.
 func (l Lane) ComputeDigest() string {
 	spec, err := l.Spec()
 	if err != nil {
 		return ""
 	}
-	return addrpool.Digest(spec, l.Config(), l.Plan(), l.Epoch)
+	d := addrpool.Digest(spec, l.Config(), l.Plan(), l.Epoch)
+	if l.ClientPool != nil {
+		cs, err := l.ClientPool.Spec()
+		if err != nil {
+			return ""
+		}
+		d += "." + addrpool.ClientPoolVersion(cs)
+	}
+	return d
 }
 
 func portOK(p int) bool { return p >= 1 && p <= 65535 }
@@ -150,6 +181,18 @@ func (l Lane) Validate() error {
 	}
 	if l.ListenPort < 0 || l.ListenPort > 65535 {
 		return fmt.Errorf("listen port %d is out of range", l.ListenPort)
+	}
+	if l.ClientPool != nil {
+		cs, err := l.ClientPool.Spec()
+		if err != nil {
+			return fmt.Errorf("client pool: %w", err)
+		}
+		if l.ClientPool.Origin != "explicit" && l.ClientPool.Origin != "announced" {
+			return fmt.Errorf("client pool origin %q is unknown", l.ClientPool.Origin)
+		}
+		if l.ClientPool.Digest != "" && l.ClientPool.Digest != addrpool.ClientPoolVersion(cs) {
+			return fmt.Errorf("the client pool digest %s differs from the prefixes (server %s)", l.ClientPool.Digest, addrpool.ClientPoolVersion(cs))
+		}
 	}
 	if l.Digest != "" {
 		if got := l.ComputeDigest(); got != l.Digest {

@@ -24,6 +24,8 @@ type AwgOutbound struct {
 	// SprayPick and SprayIntervalSec choose the path pick of a lane taken from SprayLaneUrl ("" = the lane default).
 	SprayPick        string `json:"sprayPick" form:"sprayPick" gorm:"column:spray_pick;default:''"`
 	SprayIntervalSec int    `json:"sprayIntervalSec" form:"sprayIntervalSec" gorm:"column:spray_interval_sec;default:0"`
+	// SourcePoolId is the panel pool this outbound sends from (0 = none): a client address pool.
+	SourcePoolId int `json:"sourcePoolId" form:"sourcePoolId" gorm:"column:source_pool_id;default:0"`
 	// SubscriptionId is the outbound subscription that owns this tunnel and rewrites it on refresh (0 = made by hand).
 	SubscriptionId int `json:"subscriptionId" gorm:"column:subscription_id;default:0;index"`
 	// SubscriptionKey is the identity of the entry inside that subscription; never sent out, it embeds the client key.
@@ -40,7 +42,21 @@ type AwgOutboundLane struct {
 	FetchedAt  int64  `json:"fetchedAt"`
 	CheckedAt  int64  `json:"checkedAt"`
 	Error      string `json:"error"`
-	Fails      int    `json:"fails"`
+	// PoolError is why the server refused the announced client pool, if it did.
+	PoolError string `json:"poolError" gorm:"column:pool_error"`
+	Fails     int    `json:"fails"`
 }
 
 func (AwgOutboundLane) TableName() string { return "awg_outbound_lanes" }
+
+// ClientPoolAnnouncement is a client address pool a subscription reported to the server.
+// It expires when not refreshed; the explicit pool in the client form always wins.
+type ClientPoolAnnouncement struct {
+	Id         int      `json:"id" gorm:"primaryKey;autoIncrement"`
+	SubId      string   `json:"subId" gorm:"uniqueIndex;not null"`
+	Prefixes   []string `json:"prefixes" gorm:"serializer:json"`
+	SourceAddr string   `json:"sourceAddr"`
+	SeenAt     int64    `json:"seenAt" gorm:"index"`
+}
+
+func (ClientPoolAnnouncement) TableName() string { return "client_pool_announcements" }

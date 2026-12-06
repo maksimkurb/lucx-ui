@@ -1,0 +1,773 @@
+# lucx-ui address pool rules: lane spray, pick packet, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    set cpool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:aa::/56 }
+    }
+    map csrc {
+        typeof numgen random mod 256 : ip6 saddr
+        elements = {
+            0 : 2001:db8:aa:0:e619:7abf:582d:b7ac,
+            1 : 2001:db8:aa:1:78e:afe7:6be0:159e,
+            2 : 2001:db8:aa:2:b560:f56c:6117:8e6b,
+            3 : 2001:db8:aa:3:80d1:5fca:df55:64ee,
+            4 : 2001:db8:aa:4:a109:cc26:58a9:7973,
+            5 : 2001:db8:aa:5:eb1e:90ee:5b68:3d78,
+            6 : 2001:db8:aa:6:19e9:422c:8177:bbcc,
+            7 : 2001:db8:aa:7:be20:38a6:e5a3:d8b2,
+            8 : 2001:db8:aa:8:66ae:ed87:e1c0:4a08,
+            9 : 2001:db8:aa:9:c26c:f493:edb5:743c,
+            10 : 2001:db8:aa:a:2b01:31bb:9c3b:c22b,
+            11 : 2001:db8:aa:b:d7ff:a4e1:abaa:7c1c,
+            12 : 2001:db8:aa:c:b198:f3e1:bf49:d41e,
+            13 : 2001:db8:aa:d:daad:236b:1ee0:18f2,
+            14 : 2001:db8:aa:e:8604:a626:b08e:512d,
+            15 : 2001:db8:aa:f:eb6c:da44:3cf4:136b,
+            16 : 2001:db8:aa:10:168a:891f:bece:bda0,
+            17 : 2001:db8:aa:11:1308:21ca:5cc7:b815,
+            18 : 2001:db8:aa:12:989e:59e9:eac4:2082,
+            19 : 2001:db8:aa:13:80c:ec18:588f:33f3,
+            20 : 2001:db8:aa:14:7228:a07e:1539:5ce,
+            21 : 2001:db8:aa:15:e21:9832:a225:2c6,
+            22 : 2001:db8:aa:16:bdf5:1f17:bb75:e8cd,
+            23 : 2001:db8:aa:17:bb74:7165:7f93:f8ea,
+            24 : 2001:db8:aa:18:fae8:a2ce:7393:d194,
+            25 : 2001:db8:aa:19:c2c0:f0c:4cb:3aaf,
+            26 : 2001:db8:aa:1a:bc27:8e6e:9d4d:86b8,
+            27 : 2001:db8:aa:1b:4aea:dcaf:822a:2b2d,
+            28 : 2001:db8:aa:1c:840d:41cf:a24e:9b00,
+            29 : 2001:db8:aa:1d:df87:b0a:de06:37c8,
+            30 : 2001:db8:aa:1e:520d:ef5a:ec44:75f9,
+            31 : 2001:db8:aa:1f:c269:b614:beea:b231,
+            32 : 2001:db8:aa:20:a79:5040:8026:a070,
+            33 : 2001:db8:aa:21:9e06:df35:7e31:84e9,
+            34 : 2001:db8:aa:22:661:3777:7849:206a,
+            35 : 2001:db8:aa:23:8aac:633a:db9d:233b,
+            36 : 2001:db8:aa:24:66a5:1d8a:3e58:c2ba,
+            37 : 2001:db8:aa:25:a2dc:d5d3:163d:7aab,
+            38 : 2001:db8:aa:26:1b68:7f5f:8572:44ff,
+            39 : 2001:db8:aa:27:c388:cca9:3465:6b4e,
+            40 : 2001:db8:aa:28:38e8:bde7:d764:2368,
+            41 : 2001:db8:aa:29:bb59:f086:29fa:a95d,
+            42 : 2001:db8:aa:2a:9436:56b3:61dc:f482,
+            43 : 2001:db8:aa:2b:8ce5:446d:4958:571,
+            44 : 2001:db8:aa:2c:3da8:669:1ceb:6732,
+            45 : 2001:db8:aa:2d:c9ca:a47e:4300:25e6,
+            46 : 2001:db8:aa:2e:6529:cca7:cf4e:c27b,
+            47 : 2001:db8:aa:2f:19a1:835c:3127:8435,
+            48 : 2001:db8:aa:30:ba51:1cb1:2c6d:695e,
+            49 : 2001:db8:aa:31:e589:5922:f:f21f,
+            50 : 2001:db8:aa:32:d8de:c994:4b02:1dec,
+            51 : 2001:db8:aa:33:6c2e:c117:621b:663f,
+            52 : 2001:db8:aa:34:475b:dc85:8b18:4247,
+            53 : 2001:db8:aa:35:bbf:9b8a:d90e:6f8c,
+            54 : 2001:db8:aa:36:89f1:76e2:9692:9ceb,
+            55 : 2001:db8:aa:37:f3d7:b679:90e5:c82a,
+            56 : 2001:db8:aa:38:f4cc:fef8:9d35:9d81,
+            57 : 2001:db8:aa:39:d1fc:afe9:1e5:8342,
+            58 : 2001:db8:aa:3a:ca61:4d3d:a7f1:cb03,
+            59 : 2001:db8:aa:3b:3f80:c694:e083:783a,
+            60 : 2001:db8:aa:3c:4337:3804:98b5:f50,
+            61 : 2001:db8:aa:3d:c378:e48b:4ac3:8a5d,
+            62 : 2001:db8:aa:3e:582b:ebb7:334a:72ab,
+            63 : 2001:db8:aa:3f:e6ed:dca:423e:c407,
+            64 : 2001:db8:aa:40:ac0b:662a:53f1:50fd,
+            65 : 2001:db8:aa:41:52bc:bc8c:d48e:4368,
+            66 : 2001:db8:aa:42:3105:1f5f:ea31:7ae,
+            67 : 2001:db8:aa:43:c0b4:e2b8:e62b:d9b1,
+            68 : 2001:db8:aa:44:ea43:9e01:99f7:85dc,
+            69 : 2001:db8:aa:45:c6ce:af43:960c:637e,
+            70 : 2001:db8:aa:46:d819:5ce8:e9b6:b2d1,
+            71 : 2001:db8:aa:47:359b:24a:c0a3:d6a9,
+            72 : 2001:db8:aa:48:ae07:c481:ff5e:6e76,
+            73 : 2001:db8:aa:49:c72d:f070:4503:3923,
+            74 : 2001:db8:aa:4a:6e85:5436:c7ff:22e1,
+            75 : 2001:db8:aa:4b:f9fb:de6e:f7db:c337,
+            76 : 2001:db8:aa:4c:a76:2bd3:f6f6:996d,
+            77 : 2001:db8:aa:4d:34b5:db87:4b2a:ed0f,
+            78 : 2001:db8:aa:4e:9cfd:74c2:2b1c:5940,
+            79 : 2001:db8:aa:4f:f607:10c3:fcdf:3b63,
+            80 : 2001:db8:aa:50:c7cf:48da:9c2f:2fb5,
+            81 : 2001:db8:aa:51:1226:2836:791:aee,
+            82 : 2001:db8:aa:52:4d89:2235:f74a:4270,
+            83 : 2001:db8:aa:53:2c51:a48b:1da7:119,
+            84 : 2001:db8:aa:54:c1cb:2af0:afb1:69b5,
+            85 : 2001:db8:aa:55:bafc:fa32:9895:7ca7,
+            86 : 2001:db8:aa:56:e274:c9f1:93f1:658,
+            87 : 2001:db8:aa:57:6f99:b104:240e:8637,
+            88 : 2001:db8:aa:58:cfcf:6567:fbbc:c884,
+            89 : 2001:db8:aa:59:7a09:fcdc:9c48:936a,
+            90 : 2001:db8:aa:5a:fa70:5fec:f523:7728,
+            91 : 2001:db8:aa:5b:483b:62f0:68b4:22bd,
+            92 : 2001:db8:aa:5c:bbfc:236b:46a4:3a4d,
+            93 : 2001:db8:aa:5d:980:d1c1:2a02:bd58,
+            94 : 2001:db8:aa:5e:48f4:29a6:2362:14dc,
+            95 : 2001:db8:aa:5f:5004:2b52:3bd7:2190,
+            96 : 2001:db8:aa:60:604b:2b87:13ab:c607,
+            97 : 2001:db8:aa:61:9272:52bf:a4c:6497,
+            98 : 2001:db8:aa:62:231f:e35f:6552:81cb,
+            99 : 2001:db8:aa:63:b3ae:53bf:4374:4ac8,
+            100 : 2001:db8:aa:64:99eb:8a3e:ec0b:37e8,
+            101 : 2001:db8:aa:65:26f1:b31a:226d:df70,
+            102 : 2001:db8:aa:66:955a:63e7:16bc:3054,
+            103 : 2001:db8:aa:67:1139:d4b9:d9ab:c29b,
+            104 : 2001:db8:aa:68:165d:f64d:c675:294d,
+            105 : 2001:db8:aa:69:7225:71d4:b104:afb3,
+            106 : 2001:db8:aa:6a:c7cd:3c6b:63d0:cfc4,
+            107 : 2001:db8:aa:6b:3bb8:47b5:a186:9d5d,
+            108 : 2001:db8:aa:6c:7e07:3f19:664:982e,
+            109 : 2001:db8:aa:6d:f614:b074:948e:f2a2,
+            110 : 2001:db8:aa:6e:70df:48b2:6ed:bb32,
+            111 : 2001:db8:aa:6f:78fd:bd5a:46f4:5d89,
+            112 : 2001:db8:aa:70:c5f4:408d:fc32:128c,
+            113 : 2001:db8:aa:71:6a42:790c:3aa0:9ae9,
+            114 : 2001:db8:aa:72:bfc9:fee3:ce6e:c983,
+            115 : 2001:db8:aa:73:d482:43ac:83e2:95cb,
+            116 : 2001:db8:aa:74:3fab:4380:ebd5:f6e1,
+            117 : 2001:db8:aa:75:e6b8:30b6:7e4:caab,
+            118 : 2001:db8:aa:76:f003:f900:1e32:c036,
+            119 : 2001:db8:aa:77:a8a7:d282:6964:aa34,
+            120 : 2001:db8:aa:78:e4e9:121c:b51a:1730,
+            121 : 2001:db8:aa:79:4743:ae5c:ca29:1cd0,
+            122 : 2001:db8:aa:7a:abb2:e50c:fa0a:3881,
+            123 : 2001:db8:aa:7b:806a:e90a:9400:6e41,
+            124 : 2001:db8:aa:7c:7203:ed2e:47dc:69e9,
+            125 : 2001:db8:aa:7d:edcf:a09a:5716:a629,
+            126 : 2001:db8:aa:7e:7dcd:f089:57cb:c732,
+            127 : 2001:db8:aa:7f:9cdc:c872:d696:54df,
+            128 : 2001:db8:aa:80:14b4:793f:cb4e:9f58,
+            129 : 2001:db8:aa:81:6b81:f203:fd43:63ee,
+            130 : 2001:db8:aa:82:3c26:53b3:4918:76fd,
+            131 : 2001:db8:aa:83:11a2:604d:1883:817,
+            132 : 2001:db8:aa:84:f567:6841:bbaa:62,
+            133 : 2001:db8:aa:85:f5ad:b080:7758:bfe9,
+            134 : 2001:db8:aa:86:ebac:f713:9b46:8406,
+            135 : 2001:db8:aa:87:53b7:5578:484e:440e,
+            136 : 2001:db8:aa:88:7016:3849:e186:f2d7,
+            137 : 2001:db8:aa:89:57cd:2567:37ec:35d5,
+            138 : 2001:db8:aa:8a:7a55:a7b6:6f51:4484,
+            139 : 2001:db8:aa:8b:fcd2:643d:ba82:101b,
+            140 : 2001:db8:aa:8c:2c99:c0ed:ddc5:3b4,
+            141 : 2001:db8:aa:8d:dfa2:b097:5de8:713f,
+            142 : 2001:db8:aa:8e:3904:e4a4:b56c:dc6,
+            143 : 2001:db8:aa:8f:e00:5aeb:5607:231c,
+            144 : 2001:db8:aa:90:2686:7219:a4fa:ede1,
+            145 : 2001:db8:aa:91:98b6:93fa:714f:bdf8,
+            146 : 2001:db8:aa:92:fef5:52f2:20c0:5c74,
+            147 : 2001:db8:aa:93:eacf:6c2d:72da:2d9f,
+            148 : 2001:db8:aa:94:b310:647a:550c:a7c7,
+            149 : 2001:db8:aa:95:9286:872e:e709:7be1,
+            150 : 2001:db8:aa:96:1ce5:d95d:ff6b:1039,
+            151 : 2001:db8:aa:97:bbdf:73cc:c3ae:a6e7,
+            152 : 2001:db8:aa:98:aea:bcf0:6ebc:1c5c,
+            153 : 2001:db8:aa:99:ff2c:8377:802d:ac50,
+            154 : 2001:db8:aa:9a:7bf1:7aba:c223:d522,
+            155 : 2001:db8:aa:9b:5402:971c:ce8b:b4e4,
+            156 : 2001:db8:aa:9c:bdcc:ab28:4989:466e,
+            157 : 2001:db8:aa:9d:31f8:8e74:f604:df52,
+            158 : 2001:db8:aa:9e:24b9:e7ec:e3b6:e059,
+            159 : 2001:db8:aa:9f:906e:c7aa:372d:f86d,
+            160 : 2001:db8:aa:a0:3fb6:a1ce:c6b2:40d2,
+            161 : 2001:db8:aa:a1:4df0:f79d:efdc:e2cd,
+            162 : 2001:db8:aa:a2:f49:bc2:ef91:d865,
+            163 : 2001:db8:aa:a3:87aa:e7af:a0d9:b0fb,
+            164 : 2001:db8:aa:a4:b0b0:59f:476d:aff6,
+            165 : 2001:db8:aa:a5:45cc:226f:3ac9:8d17,
+            166 : 2001:db8:aa:a6:202f:f97c:5ff8:f2bc,
+            167 : 2001:db8:aa:a7:3078:1cae:f0e4:d6ed,
+            168 : 2001:db8:aa:a8:de9c:d50e:6314:41b6,
+            169 : 2001:db8:aa:a9:3fb3:c609:9ff7:dbfd,
+            170 : 2001:db8:aa:aa:16f:8bbc:9656:7eb,
+            171 : 2001:db8:aa:ab:282d:878a:81d4:eea1,
+            172 : 2001:db8:aa:ac:5da8:af49:3670:6d2a,
+            173 : 2001:db8:aa:ad:234:8f96:dcf7:4bbc,
+            174 : 2001:db8:aa:ae:e734:fef7:e528:6d75,
+            175 : 2001:db8:aa:af:5f2e:3a1:f451:3b59,
+            176 : 2001:db8:aa:b0:e6df:2637:a212:f252,
+            177 : 2001:db8:aa:b1:a08b:54ed:8d3c:f44d,
+            178 : 2001:db8:aa:b2:7b45:d03d:c255:d31d,
+            179 : 2001:db8:aa:b3:47b:efa5:67e0:acfb,
+            180 : 2001:db8:aa:b4:bb9e:edf0:26fe:2866,
+            181 : 2001:db8:aa:b5:8950:92f3:d6c5:a201,
+            182 : 2001:db8:aa:b6:f472:a8af:2f3c:10bc,
+            183 : 2001:db8:aa:b7:2d49:8e19:77fa:d12f,
+            184 : 2001:db8:aa:b8:3a59:290c:ec15:32a0,
+            185 : 2001:db8:aa:b9:64a:a8cc:dc2e:88d9,
+            186 : 2001:db8:aa:ba:32c8:b6f:9db9:3823,
+            187 : 2001:db8:aa:bb:fa4a:eff3:9ff4:8c6,
+            188 : 2001:db8:aa:bc:1aa9:f67f:e4ec:935,
+            189 : 2001:db8:aa:bd:916b:3176:a258:bdd8,
+            190 : 2001:db8:aa:be:1bce:a66f:d17b:5c4c,
+            191 : 2001:db8:aa:bf:b576:ebb0:9e91:b428,
+            192 : 2001:db8:aa:c0:1c55:2692:9f5e:6c62,
+            193 : 2001:db8:aa:c1:a1e9:e197:e51e:978d,
+            194 : 2001:db8:aa:c2:75b3:125f:128:a9db,
+            195 : 2001:db8:aa:c3:ad81:42bc:adfa:5fdc,
+            196 : 2001:db8:aa:c4:6451:fc34:b0ad:d634,
+            197 : 2001:db8:aa:c5:fb3b:ea3:ae0d:88e9,
+            198 : 2001:db8:aa:c6:7c3f:a455:bd45:6183,
+            199 : 2001:db8:aa:c7:225e:e44d:4b90:cbd9,
+            200 : 2001:db8:aa:c8:37a5:1224:38f2:764e,
+            201 : 2001:db8:aa:c9:c13b:b656:e93c:fdf1,
+            202 : 2001:db8:aa:ca:1980:c6eb:4c4:56fa,
+            203 : 2001:db8:aa:cb:2790:1c80:f2d7:a005,
+            204 : 2001:db8:aa:cc:e85a:f5c2:2f74:fd26,
+            205 : 2001:db8:aa:cd:f43b:306f:f569:491c,
+            206 : 2001:db8:aa:ce:d4af:6d76:8c68:3956,
+            207 : 2001:db8:aa:cf:b523:4d38:5e37:2fac,
+            208 : 2001:db8:aa:d0:ac10:bc7c:ecd9:b705,
+            209 : 2001:db8:aa:d1:5b4e:c4c7:96f2:bc02,
+            210 : 2001:db8:aa:d2:9e1d:c734:2f2b:d51,
+            211 : 2001:db8:aa:d3:c11f:68a9:38a4:73f2,
+            212 : 2001:db8:aa:d4:b1cb:f332:496d:59dd,
+            213 : 2001:db8:aa:d5:5a80:765c:dd3:f0,
+            214 : 2001:db8:aa:d6:32c1:8173:da10:70bc,
+            215 : 2001:db8:aa:d7:64ce:2724:444e:e0fb,
+            216 : 2001:db8:aa:d8:4a5c:b1c:7df1:3e67,
+            217 : 2001:db8:aa:d9:ce6f:4fcb:545d:af7e,
+            218 : 2001:db8:aa:da:9971:9182:9bf2:6d8a,
+            219 : 2001:db8:aa:db:7897:864f:3cd6:c3ac,
+            220 : 2001:db8:aa:dc:8739:9fb6:201e:74b0,
+            221 : 2001:db8:aa:dd:79dd:9f59:ebae:31df,
+            222 : 2001:db8:aa:de:8391:90ca:3691:9dc1,
+            223 : 2001:db8:aa:df:7636:647:6fe:762c,
+            224 : 2001:db8:aa:e0:b3e3:311a:a33f:5932,
+            225 : 2001:db8:aa:e1:d424:4667:f051:40c,
+            226 : 2001:db8:aa:e2:fdb8:83e6:20a7:e265,
+            227 : 2001:db8:aa:e3:c736:3d8a:12b3:2286,
+            228 : 2001:db8:aa:e4:a99a:f79c:71b4:2eee,
+            229 : 2001:db8:aa:e5:f3e6:85d9:55bb:aba1,
+            230 : 2001:db8:aa:e6:480a:7524:f77e:17b0,
+            231 : 2001:db8:aa:e7:a673:75f9:8178:d311,
+            232 : 2001:db8:aa:e8:9b2c:99fc:5e42:b51e,
+            233 : 2001:db8:aa:e9:6451:c068:657:7e53,
+            234 : 2001:db8:aa:ea:a946:f3cb:dc1:7d56,
+            235 : 2001:db8:aa:eb:10fb:9cf8:a777:409f,
+            236 : 2001:db8:aa:ec:4ee9:36f4:c4de:3eb2,
+            237 : 2001:db8:aa:ed:2b40:5f3a:60a2:9f6c,
+            238 : 2001:db8:aa:ee:abe8:d5ff:685f:27a,
+            239 : 2001:db8:aa:ef:75d3:d0af:7222:17fb,
+            240 : 2001:db8:aa:f0:cfae:b8f3:861a:6593,
+            241 : 2001:db8:aa:f1:f2fc:1439:738b:23d4,
+            242 : 2001:db8:aa:f2:2fd8:ce78:e336:9e82,
+            243 : 2001:db8:aa:f3:b400:ecbd:c26b:14db,
+            244 : 2001:db8:aa:f4:cd34:620f:37c4:4250,
+            245 : 2001:db8:aa:f5:ab4f:7418:362d:cab6,
+            246 : 2001:db8:aa:f6:daba:b7ae:41ff:8cdb,
+            247 : 2001:db8:aa:f7:a468:bb64:fe42:fabb,
+            248 : 2001:db8:aa:f8:4745:c1dd:a3dd:1256,
+            249 : 2001:db8:aa:f9:62b5:3dcf:2cd7:6f38,
+            250 : 2001:db8:aa:fa:c0e0:ba2c:7506:d8d6,
+            251 : 2001:db8:aa:fb:36dd:4948:5b47:14f2,
+            252 : 2001:db8:aa:fc:5a31:2cce:1854:7638,
+            253 : 2001:db8:aa:fd:c8ab:ec64:9c67:a100,
+            254 : 2001:db8:aa:fe:b06b:1451:c1ee:bfeb,
+            255 : 2001:db8:aa:ff:3384:778e:fd3b:48ae,
+        }
+    }
+    set seen_req {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    set seen_rep {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    map dst_addrs {
+        typeof numgen random mod 3 : ip6 daddr
+        elements = {
+            0 : 2001:db8:1:172e:ec6c:7df2:906e:be9b,
+            1 : 2001:db8:1:28e:5a51:94a6:5d81:793,
+            2 : 2001:db8:1:c6a2:c28d:d24e:407a:d1d2,
+        }
+    }
+    map dst_ports {
+        typeof numgen random mod 2 : udp dport
+        elements = {
+            0 : 42000,
+            1 : 42001,
+        }
+    }
+    map src_ports {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20016,
+            1 : 20020,
+            2 : 20024,
+            3 : 20028,
+        }
+    }
+    set sports {
+        type inet_service
+        elements = { 20016, 20020, 20024, 20028 }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane spray, pick packet, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    set cpool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:aa::/56 }
+    }
+    map csrc {
+        typeof numgen random mod 256 : ip6 saddr
+        elements = {
+            0 : 2001:db8:aa:0:e619:7abf:582d:b7ac,
+            1 : 2001:db8:aa:1:78e:afe7:6be0:159e,
+            2 : 2001:db8:aa:2:b560:f56c:6117:8e6b,
+            3 : 2001:db8:aa:3:80d1:5fca:df55:64ee,
+            4 : 2001:db8:aa:4:a109:cc26:58a9:7973,
+            5 : 2001:db8:aa:5:eb1e:90ee:5b68:3d78,
+            6 : 2001:db8:aa:6:19e9:422c:8177:bbcc,
+            7 : 2001:db8:aa:7:be20:38a6:e5a3:d8b2,
+            8 : 2001:db8:aa:8:66ae:ed87:e1c0:4a08,
+            9 : 2001:db8:aa:9:c26c:f493:edb5:743c,
+            10 : 2001:db8:aa:a:2b01:31bb:9c3b:c22b,
+            11 : 2001:db8:aa:b:d7ff:a4e1:abaa:7c1c,
+            12 : 2001:db8:aa:c:b198:f3e1:bf49:d41e,
+            13 : 2001:db8:aa:d:daad:236b:1ee0:18f2,
+            14 : 2001:db8:aa:e:8604:a626:b08e:512d,
+            15 : 2001:db8:aa:f:eb6c:da44:3cf4:136b,
+            16 : 2001:db8:aa:10:168a:891f:bece:bda0,
+            17 : 2001:db8:aa:11:1308:21ca:5cc7:b815,
+            18 : 2001:db8:aa:12:989e:59e9:eac4:2082,
+            19 : 2001:db8:aa:13:80c:ec18:588f:33f3,
+            20 : 2001:db8:aa:14:7228:a07e:1539:5ce,
+            21 : 2001:db8:aa:15:e21:9832:a225:2c6,
+            22 : 2001:db8:aa:16:bdf5:1f17:bb75:e8cd,
+            23 : 2001:db8:aa:17:bb74:7165:7f93:f8ea,
+            24 : 2001:db8:aa:18:fae8:a2ce:7393:d194,
+            25 : 2001:db8:aa:19:c2c0:f0c:4cb:3aaf,
+            26 : 2001:db8:aa:1a:bc27:8e6e:9d4d:86b8,
+            27 : 2001:db8:aa:1b:4aea:dcaf:822a:2b2d,
+            28 : 2001:db8:aa:1c:840d:41cf:a24e:9b00,
+            29 : 2001:db8:aa:1d:df87:b0a:de06:37c8,
+            30 : 2001:db8:aa:1e:520d:ef5a:ec44:75f9,
+            31 : 2001:db8:aa:1f:c269:b614:beea:b231,
+            32 : 2001:db8:aa:20:a79:5040:8026:a070,
+            33 : 2001:db8:aa:21:9e06:df35:7e31:84e9,
+            34 : 2001:db8:aa:22:661:3777:7849:206a,
+            35 : 2001:db8:aa:23:8aac:633a:db9d:233b,
+            36 : 2001:db8:aa:24:66a5:1d8a:3e58:c2ba,
+            37 : 2001:db8:aa:25:a2dc:d5d3:163d:7aab,
+            38 : 2001:db8:aa:26:1b68:7f5f:8572:44ff,
+            39 : 2001:db8:aa:27:c388:cca9:3465:6b4e,
+            40 : 2001:db8:aa:28:38e8:bde7:d764:2368,
+            41 : 2001:db8:aa:29:bb59:f086:29fa:a95d,
+            42 : 2001:db8:aa:2a:9436:56b3:61dc:f482,
+            43 : 2001:db8:aa:2b:8ce5:446d:4958:571,
+            44 : 2001:db8:aa:2c:3da8:669:1ceb:6732,
+            45 : 2001:db8:aa:2d:c9ca:a47e:4300:25e6,
+            46 : 2001:db8:aa:2e:6529:cca7:cf4e:c27b,
+            47 : 2001:db8:aa:2f:19a1:835c:3127:8435,
+            48 : 2001:db8:aa:30:ba51:1cb1:2c6d:695e,
+            49 : 2001:db8:aa:31:e589:5922:f:f21f,
+            50 : 2001:db8:aa:32:d8de:c994:4b02:1dec,
+            51 : 2001:db8:aa:33:6c2e:c117:621b:663f,
+            52 : 2001:db8:aa:34:475b:dc85:8b18:4247,
+            53 : 2001:db8:aa:35:bbf:9b8a:d90e:6f8c,
+            54 : 2001:db8:aa:36:89f1:76e2:9692:9ceb,
+            55 : 2001:db8:aa:37:f3d7:b679:90e5:c82a,
+            56 : 2001:db8:aa:38:f4cc:fef8:9d35:9d81,
+            57 : 2001:db8:aa:39:d1fc:afe9:1e5:8342,
+            58 : 2001:db8:aa:3a:ca61:4d3d:a7f1:cb03,
+            59 : 2001:db8:aa:3b:3f80:c694:e083:783a,
+            60 : 2001:db8:aa:3c:4337:3804:98b5:f50,
+            61 : 2001:db8:aa:3d:c378:e48b:4ac3:8a5d,
+            62 : 2001:db8:aa:3e:582b:ebb7:334a:72ab,
+            63 : 2001:db8:aa:3f:e6ed:dca:423e:c407,
+            64 : 2001:db8:aa:40:ac0b:662a:53f1:50fd,
+            65 : 2001:db8:aa:41:52bc:bc8c:d48e:4368,
+            66 : 2001:db8:aa:42:3105:1f5f:ea31:7ae,
+            67 : 2001:db8:aa:43:c0b4:e2b8:e62b:d9b1,
+            68 : 2001:db8:aa:44:ea43:9e01:99f7:85dc,
+            69 : 2001:db8:aa:45:c6ce:af43:960c:637e,
+            70 : 2001:db8:aa:46:d819:5ce8:e9b6:b2d1,
+            71 : 2001:db8:aa:47:359b:24a:c0a3:d6a9,
+            72 : 2001:db8:aa:48:ae07:c481:ff5e:6e76,
+            73 : 2001:db8:aa:49:c72d:f070:4503:3923,
+            74 : 2001:db8:aa:4a:6e85:5436:c7ff:22e1,
+            75 : 2001:db8:aa:4b:f9fb:de6e:f7db:c337,
+            76 : 2001:db8:aa:4c:a76:2bd3:f6f6:996d,
+            77 : 2001:db8:aa:4d:34b5:db87:4b2a:ed0f,
+            78 : 2001:db8:aa:4e:9cfd:74c2:2b1c:5940,
+            79 : 2001:db8:aa:4f:f607:10c3:fcdf:3b63,
+            80 : 2001:db8:aa:50:c7cf:48da:9c2f:2fb5,
+            81 : 2001:db8:aa:51:1226:2836:791:aee,
+            82 : 2001:db8:aa:52:4d89:2235:f74a:4270,
+            83 : 2001:db8:aa:53:2c51:a48b:1da7:119,
+            84 : 2001:db8:aa:54:c1cb:2af0:afb1:69b5,
+            85 : 2001:db8:aa:55:bafc:fa32:9895:7ca7,
+            86 : 2001:db8:aa:56:e274:c9f1:93f1:658,
+            87 : 2001:db8:aa:57:6f99:b104:240e:8637,
+            88 : 2001:db8:aa:58:cfcf:6567:fbbc:c884,
+            89 : 2001:db8:aa:59:7a09:fcdc:9c48:936a,
+            90 : 2001:db8:aa:5a:fa70:5fec:f523:7728,
+            91 : 2001:db8:aa:5b:483b:62f0:68b4:22bd,
+            92 : 2001:db8:aa:5c:bbfc:236b:46a4:3a4d,
+            93 : 2001:db8:aa:5d:980:d1c1:2a02:bd58,
+            94 : 2001:db8:aa:5e:48f4:29a6:2362:14dc,
+            95 : 2001:db8:aa:5f:5004:2b52:3bd7:2190,
+            96 : 2001:db8:aa:60:604b:2b87:13ab:c607,
+            97 : 2001:db8:aa:61:9272:52bf:a4c:6497,
+            98 : 2001:db8:aa:62:231f:e35f:6552:81cb,
+            99 : 2001:db8:aa:63:b3ae:53bf:4374:4ac8,
+            100 : 2001:db8:aa:64:99eb:8a3e:ec0b:37e8,
+            101 : 2001:db8:aa:65:26f1:b31a:226d:df70,
+            102 : 2001:db8:aa:66:955a:63e7:16bc:3054,
+            103 : 2001:db8:aa:67:1139:d4b9:d9ab:c29b,
+            104 : 2001:db8:aa:68:165d:f64d:c675:294d,
+            105 : 2001:db8:aa:69:7225:71d4:b104:afb3,
+            106 : 2001:db8:aa:6a:c7cd:3c6b:63d0:cfc4,
+            107 : 2001:db8:aa:6b:3bb8:47b5:a186:9d5d,
+            108 : 2001:db8:aa:6c:7e07:3f19:664:982e,
+            109 : 2001:db8:aa:6d:f614:b074:948e:f2a2,
+            110 : 2001:db8:aa:6e:70df:48b2:6ed:bb32,
+            111 : 2001:db8:aa:6f:78fd:bd5a:46f4:5d89,
+            112 : 2001:db8:aa:70:c5f4:408d:fc32:128c,
+            113 : 2001:db8:aa:71:6a42:790c:3aa0:9ae9,
+            114 : 2001:db8:aa:72:bfc9:fee3:ce6e:c983,
+            115 : 2001:db8:aa:73:d482:43ac:83e2:95cb,
+            116 : 2001:db8:aa:74:3fab:4380:ebd5:f6e1,
+            117 : 2001:db8:aa:75:e6b8:30b6:7e4:caab,
+            118 : 2001:db8:aa:76:f003:f900:1e32:c036,
+            119 : 2001:db8:aa:77:a8a7:d282:6964:aa34,
+            120 : 2001:db8:aa:78:e4e9:121c:b51a:1730,
+            121 : 2001:db8:aa:79:4743:ae5c:ca29:1cd0,
+            122 : 2001:db8:aa:7a:abb2:e50c:fa0a:3881,
+            123 : 2001:db8:aa:7b:806a:e90a:9400:6e41,
+            124 : 2001:db8:aa:7c:7203:ed2e:47dc:69e9,
+            125 : 2001:db8:aa:7d:edcf:a09a:5716:a629,
+            126 : 2001:db8:aa:7e:7dcd:f089:57cb:c732,
+            127 : 2001:db8:aa:7f:9cdc:c872:d696:54df,
+            128 : 2001:db8:aa:80:14b4:793f:cb4e:9f58,
+            129 : 2001:db8:aa:81:6b81:f203:fd43:63ee,
+            130 : 2001:db8:aa:82:3c26:53b3:4918:76fd,
+            131 : 2001:db8:aa:83:11a2:604d:1883:817,
+            132 : 2001:db8:aa:84:f567:6841:bbaa:62,
+            133 : 2001:db8:aa:85:f5ad:b080:7758:bfe9,
+            134 : 2001:db8:aa:86:ebac:f713:9b46:8406,
+            135 : 2001:db8:aa:87:53b7:5578:484e:440e,
+            136 : 2001:db8:aa:88:7016:3849:e186:f2d7,
+            137 : 2001:db8:aa:89:57cd:2567:37ec:35d5,
+            138 : 2001:db8:aa:8a:7a55:a7b6:6f51:4484,
+            139 : 2001:db8:aa:8b:fcd2:643d:ba82:101b,
+            140 : 2001:db8:aa:8c:2c99:c0ed:ddc5:3b4,
+            141 : 2001:db8:aa:8d:dfa2:b097:5de8:713f,
+            142 : 2001:db8:aa:8e:3904:e4a4:b56c:dc6,
+            143 : 2001:db8:aa:8f:e00:5aeb:5607:231c,
+            144 : 2001:db8:aa:90:2686:7219:a4fa:ede1,
+            145 : 2001:db8:aa:91:98b6:93fa:714f:bdf8,
+            146 : 2001:db8:aa:92:fef5:52f2:20c0:5c74,
+            147 : 2001:db8:aa:93:eacf:6c2d:72da:2d9f,
+            148 : 2001:db8:aa:94:b310:647a:550c:a7c7,
+            149 : 2001:db8:aa:95:9286:872e:e709:7be1,
+            150 : 2001:db8:aa:96:1ce5:d95d:ff6b:1039,
+            151 : 2001:db8:aa:97:bbdf:73cc:c3ae:a6e7,
+            152 : 2001:db8:aa:98:aea:bcf0:6ebc:1c5c,
+            153 : 2001:db8:aa:99:ff2c:8377:802d:ac50,
+            154 : 2001:db8:aa:9a:7bf1:7aba:c223:d522,
+            155 : 2001:db8:aa:9b:5402:971c:ce8b:b4e4,
+            156 : 2001:db8:aa:9c:bdcc:ab28:4989:466e,
+            157 : 2001:db8:aa:9d:31f8:8e74:f604:df52,
+            158 : 2001:db8:aa:9e:24b9:e7ec:e3b6:e059,
+            159 : 2001:db8:aa:9f:906e:c7aa:372d:f86d,
+            160 : 2001:db8:aa:a0:3fb6:a1ce:c6b2:40d2,
+            161 : 2001:db8:aa:a1:4df0:f79d:efdc:e2cd,
+            162 : 2001:db8:aa:a2:f49:bc2:ef91:d865,
+            163 : 2001:db8:aa:a3:87aa:e7af:a0d9:b0fb,
+            164 : 2001:db8:aa:a4:b0b0:59f:476d:aff6,
+            165 : 2001:db8:aa:a5:45cc:226f:3ac9:8d17,
+            166 : 2001:db8:aa:a6:202f:f97c:5ff8:f2bc,
+            167 : 2001:db8:aa:a7:3078:1cae:f0e4:d6ed,
+            168 : 2001:db8:aa:a8:de9c:d50e:6314:41b6,
+            169 : 2001:db8:aa:a9:3fb3:c609:9ff7:dbfd,
+            170 : 2001:db8:aa:aa:16f:8bbc:9656:7eb,
+            171 : 2001:db8:aa:ab:282d:878a:81d4:eea1,
+            172 : 2001:db8:aa:ac:5da8:af49:3670:6d2a,
+            173 : 2001:db8:aa:ad:234:8f96:dcf7:4bbc,
+            174 : 2001:db8:aa:ae:e734:fef7:e528:6d75,
+            175 : 2001:db8:aa:af:5f2e:3a1:f451:3b59,
+            176 : 2001:db8:aa:b0:e6df:2637:a212:f252,
+            177 : 2001:db8:aa:b1:a08b:54ed:8d3c:f44d,
+            178 : 2001:db8:aa:b2:7b45:d03d:c255:d31d,
+            179 : 2001:db8:aa:b3:47b:efa5:67e0:acfb,
+            180 : 2001:db8:aa:b4:bb9e:edf0:26fe:2866,
+            181 : 2001:db8:aa:b5:8950:92f3:d6c5:a201,
+            182 : 2001:db8:aa:b6:f472:a8af:2f3c:10bc,
+            183 : 2001:db8:aa:b7:2d49:8e19:77fa:d12f,
+            184 : 2001:db8:aa:b8:3a59:290c:ec15:32a0,
+            185 : 2001:db8:aa:b9:64a:a8cc:dc2e:88d9,
+            186 : 2001:db8:aa:ba:32c8:b6f:9db9:3823,
+            187 : 2001:db8:aa:bb:fa4a:eff3:9ff4:8c6,
+            188 : 2001:db8:aa:bc:1aa9:f67f:e4ec:935,
+            189 : 2001:db8:aa:bd:916b:3176:a258:bdd8,
+            190 : 2001:db8:aa:be:1bce:a66f:d17b:5c4c,
+            191 : 2001:db8:aa:bf:b576:ebb0:9e91:b428,
+            192 : 2001:db8:aa:c0:1c55:2692:9f5e:6c62,
+            193 : 2001:db8:aa:c1:a1e9:e197:e51e:978d,
+            194 : 2001:db8:aa:c2:75b3:125f:128:a9db,
+            195 : 2001:db8:aa:c3:ad81:42bc:adfa:5fdc,
+            196 : 2001:db8:aa:c4:6451:fc34:b0ad:d634,
+            197 : 2001:db8:aa:c5:fb3b:ea3:ae0d:88e9,
+            198 : 2001:db8:aa:c6:7c3f:a455:bd45:6183,
+            199 : 2001:db8:aa:c7:225e:e44d:4b90:cbd9,
+            200 : 2001:db8:aa:c8:37a5:1224:38f2:764e,
+            201 : 2001:db8:aa:c9:c13b:b656:e93c:fdf1,
+            202 : 2001:db8:aa:ca:1980:c6eb:4c4:56fa,
+            203 : 2001:db8:aa:cb:2790:1c80:f2d7:a005,
+            204 : 2001:db8:aa:cc:e85a:f5c2:2f74:fd26,
+            205 : 2001:db8:aa:cd:f43b:306f:f569:491c,
+            206 : 2001:db8:aa:ce:d4af:6d76:8c68:3956,
+            207 : 2001:db8:aa:cf:b523:4d38:5e37:2fac,
+            208 : 2001:db8:aa:d0:ac10:bc7c:ecd9:b705,
+            209 : 2001:db8:aa:d1:5b4e:c4c7:96f2:bc02,
+            210 : 2001:db8:aa:d2:9e1d:c734:2f2b:d51,
+            211 : 2001:db8:aa:d3:c11f:68a9:38a4:73f2,
+            212 : 2001:db8:aa:d4:b1cb:f332:496d:59dd,
+            213 : 2001:db8:aa:d5:5a80:765c:dd3:f0,
+            214 : 2001:db8:aa:d6:32c1:8173:da10:70bc,
+            215 : 2001:db8:aa:d7:64ce:2724:444e:e0fb,
+            216 : 2001:db8:aa:d8:4a5c:b1c:7df1:3e67,
+            217 : 2001:db8:aa:d9:ce6f:4fcb:545d:af7e,
+            218 : 2001:db8:aa:da:9971:9182:9bf2:6d8a,
+            219 : 2001:db8:aa:db:7897:864f:3cd6:c3ac,
+            220 : 2001:db8:aa:dc:8739:9fb6:201e:74b0,
+            221 : 2001:db8:aa:dd:79dd:9f59:ebae:31df,
+            222 : 2001:db8:aa:de:8391:90ca:3691:9dc1,
+            223 : 2001:db8:aa:df:7636:647:6fe:762c,
+            224 : 2001:db8:aa:e0:b3e3:311a:a33f:5932,
+            225 : 2001:db8:aa:e1:d424:4667:f051:40c,
+            226 : 2001:db8:aa:e2:fdb8:83e6:20a7:e265,
+            227 : 2001:db8:aa:e3:c736:3d8a:12b3:2286,
+            228 : 2001:db8:aa:e4:a99a:f79c:71b4:2eee,
+            229 : 2001:db8:aa:e5:f3e6:85d9:55bb:aba1,
+            230 : 2001:db8:aa:e6:480a:7524:f77e:17b0,
+            231 : 2001:db8:aa:e7:a673:75f9:8178:d311,
+            232 : 2001:db8:aa:e8:9b2c:99fc:5e42:b51e,
+            233 : 2001:db8:aa:e9:6451:c068:657:7e53,
+            234 : 2001:db8:aa:ea:a946:f3cb:dc1:7d56,
+            235 : 2001:db8:aa:eb:10fb:9cf8:a777:409f,
+            236 : 2001:db8:aa:ec:4ee9:36f4:c4de:3eb2,
+            237 : 2001:db8:aa:ed:2b40:5f3a:60a2:9f6c,
+            238 : 2001:db8:aa:ee:abe8:d5ff:685f:27a,
+            239 : 2001:db8:aa:ef:75d3:d0af:7222:17fb,
+            240 : 2001:db8:aa:f0:cfae:b8f3:861a:6593,
+            241 : 2001:db8:aa:f1:f2fc:1439:738b:23d4,
+            242 : 2001:db8:aa:f2:2fd8:ce78:e336:9e82,
+            243 : 2001:db8:aa:f3:b400:ecbd:c26b:14db,
+            244 : 2001:db8:aa:f4:cd34:620f:37c4:4250,
+            245 : 2001:db8:aa:f5:ab4f:7418:362d:cab6,
+            246 : 2001:db8:aa:f6:daba:b7ae:41ff:8cdb,
+            247 : 2001:db8:aa:f7:a468:bb64:fe42:fabb,
+            248 : 2001:db8:aa:f8:4745:c1dd:a3dd:1256,
+            249 : 2001:db8:aa:f9:62b5:3dcf:2cd7:6f38,
+            250 : 2001:db8:aa:fa:c0e0:ba2c:7506:d8d6,
+            251 : 2001:db8:aa:fb:36dd:4948:5b47:14f2,
+            252 : 2001:db8:aa:fc:5a31:2cce:1854:7638,
+            253 : 2001:db8:aa:fd:c8ab:ec64:9c67:a100,
+            254 : 2001:db8:aa:fe:b06b:1451:c1ee:bfeb,
+            255 : 2001:db8:aa:ff:3384:778e:fd3b:48ae,
+        }
+    }
+    set seen_req {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    set seen_rep {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    map dst_addrs {
+        typeof numgen random mod 3 : ip6 daddr
+        elements = {
+            0 : 2001:db8:1:172e:ec6c:7df2:906e:be9b,
+            1 : 2001:db8:1:28e:5a51:94a6:5d81:793,
+            2 : 2001:db8:1:c6a2:c28d:d24e:407a:d1d2,
+        }
+    }
+    map dst_ports {
+        typeof numgen random mod 2 : udp dport
+        elements = {
+            0 : 42000,
+            1 : 42001,
+        }
+    }
+    map src_ports {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20016,
+            1 : 20020,
+            2 : 20024,
+            3 : 20028,
+        }
+    }
+    set sports {
+        type inet_service
+        elements = { 20016, 20020, 20024, 20028 }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
+    }
+}
+### /etc/lucx/uci.sh
+#!/bin/sh
+# Load the rules in their own table after fw4, and accept the untracked pool replies on the WAN zone.
+uci -q delete firewall.lucx_spray_inc
+uci set firewall.lucx_spray_inc=include
+uci set firewall.lucx_spray_inc.type='nftables'
+uci set firewall.lucx_spray_inc.path='/etc/lucx/spray.nft'
+uci set firewall.lucx_spray_inc.position='ruleset-post'
+uci -q delete firewall.lucx_spray
+uci set firewall.lucx_spray=rule
+uci set firewall.lucx_spray.name='lucx-spray-replies'
+uci set firewall.lucx_spray.src='wan'
+uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.family='ipv6'
+uci set firewall.lucx_spray.src_ip='2001:db8:1::1'
+uci set firewall.lucx_spray.src_port='51820'
+uci set firewall.lucx_spray.dest_port='51821'
+uci set firewall.lucx_spray.target='ACCEPT'
+uci commit firewall
+/etc/init.d/firewall reload
+( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/refresh.sh # lucx-spray" ) | crontab -
+/etc/init.d/cron enable
+/etc/init.d/cron restart
+### /etc/lucx/refresh.sh
+#!/bin/sh
+tmp=/etc/lucx/.spray.nft.new
+[ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
+q=''
+if lucx_pool_detect; then
+    q="&clientPool=$LUCX_POOLS&clientMain=$LUCX_MAIN"
+    lucx_announce || true
+fi
+url="https://example.com/sub/abc/spray.nft$q"
+if command -v curl >/dev/null 2>&1; then
+    printf 'url = "%s"\n' "$url" | curl -fsS -K - -o "$tmp"
+else
+    wget -qO "$tmp" "$url"
+fi || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+### /etc/lucx/pool.sh
+#!/bin/sh
+# lucx-ui client address pool: detect it, announce it and add it to the lane URL.
+LUCX_POOLMODE='off'
+LUCX_POOLFIXED=''
+LUCX_POOLS=''
+LUCX_MAIN=''
+[ -r /etc/lucx/spray.pool ] && . /etc/lucx/spray.pool
+
+lucx_main_addr() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
+    if [ -z "$src" ]; then
+        src=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\)\/[0-9][0-9]* .*/\1/p' | head -n 1)
+    fi
+    [ -n "$src" ] || return 1
+    printf '%s' "$src"
+}
+
+# lucx_pool_ip reads the global IPv6 prefixes of the default route interface.
+lucx_pool_ip() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN=''
+    list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | grep -v '/128$' | tr '\n' ',')
+    [ -n "$list" ] || list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | tr '\n' ',')
+    LUCX_POOLS=${list%,}
+    [ -n "$LUCX_POOLS" ] || return 1
+    [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+}
+
+# lucx_pool_auto prefers the delegated prefix from ubus on OpenWrt, then the interface prefixes.
+lucx_pool_auto() {
+    if command -v ubus >/dev/null 2>&1; then
+        st=''
+        for i in wan6 wan; do
+            st=$(ubus call "network.interface.$i" status 2>/dev/null) && [ -n "$st" ] && break
+            st=''
+        done
+        if [ -n "$st" ]; then
+            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//')
+            main=$(printf '%s' "$st" | grep -o '"ipv6-address":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*"' | head -n 1 | sed 's/"address":"//; s/"//')
+            [ -n "$pfx" ] || pfx=$(printf '%s' "$st" | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | grep -v '/128$')
+            if [ -n "$pfx" ]; then
+                LUCX_POOLS=$(printf '%s\n' "$pfx" | tr '\n' ',' | sed 's/,$//')
+                LUCX_MAIN=$main
+                [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+            fi
+        fi
+    fi
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] && return 0
+    lucx_pool_ip
+}
+
+lucx_pool_detect() {
+    LUCX_POOLS=''
+    LUCX_MAIN=''
+    case "$LUCX_POOLMODE" in
+        off | '') return 1 ;;
+        auto) lucx_pool_auto || return 1 ;;
+        *) LUCX_POOLS=$LUCX_POOLFIXED; LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN='' ;;
+    esac
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] || return 1
+    return 0
+}
+
+# lucx_announce reports the detected prefixes; the server accepts only those that contain
+# the source address of the request, so a failure here is not fatal.
+lucx_announce() {
+    [ -n "$LUCX_POOLS" ] && [ -n "$POOLURL" ] || return 1
+    json=$(printf '{"prefixes":["%s"]}' "$(printf '%s' "$LUCX_POOLS" | sed 's/,/","/g')")
+    fam=''
+    case "$LUCX_POOLS" in *:*) fam=-6 ;; *) fam=-4 ;; esac
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS $fam -X POST -H 'Content-Type: application/json' --data "$json" "$POOLURL" >/dev/null 2>&1 && return 0
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O /dev/null --header='Content-Type: application/json' --post-data="$json" "$POOLURL" 2>/dev/null && return 0
+    fi
+    return 1
+}
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

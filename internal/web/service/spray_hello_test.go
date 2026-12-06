@@ -80,7 +80,7 @@ func TestAwgOutboundAppliesTheNodesLane(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := renderEntry(e)
-	if err != nil || !strings.Contains(b, "2001:db8:9::1 udp dport 10001") || !strings.Contains(b, `"lucx canonical"`) {
+	if err != nil || !strings.Contains(b, "2001:db8:9::1 udp dport 10001") || !strings.Contains(b, `"lucx canonical output"`) {
 		t.Fatalf("rules must match the canonical endpoint: %v\n%s", err, b)
 	}
 	if _, err := awgSprayEntry(mk("[2001:db8:9::77]:10001"), 0); err == nil {

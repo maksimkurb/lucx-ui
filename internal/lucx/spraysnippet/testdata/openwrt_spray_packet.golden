@@ -7,6 +7,18 @@ table inet lucx_spray {
         flags interval
         elements = { 2001:db8:1::/48 }
     }
+    set seen_req {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    set seen_rep {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
     map dst_addrs {
         typeof numgen random mod 3 : ip6 daddr
         elements = {
@@ -37,11 +49,11 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports counter comment "lucx spray"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray fold"
     }
 }
 ### /etc/lucx/spray.nft
@@ -54,6 +66,18 @@ table inet lucx_spray {
         flags interval
         elements = { 2001:db8:1::/48 }
     }
+    set seen_req {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
+    set seen_rep {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 10m
+        size 65536
+    }
     map dst_addrs {
         typeof numgen random mod 3 : ip6 daddr
         elements = {
@@ -84,11 +108,11 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports counter comment "lucx spray"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray reply"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray fold"
     }
 }
 ### /etc/lucx/uci.sh
@@ -117,7 +141,13 @@ uci commit firewall
 ### /etc/lucx/refresh.sh
 #!/bin/sh
 tmp=/etc/lucx/.spray.nft.new
-url='https://example.com/sub/abc/spray.nft'
+[ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
+q=''
+if lucx_pool_detect; then
+    q="&clientPool=$LUCX_POOLS&clientMain=$LUCX_MAIN"
+    lucx_announce || true
+fi
+url="https://example.com/sub/abc/spray.nft$q"
 if command -v curl >/dev/null 2>&1; then
     printf 'url = "%s"\n' "$url" | curl -fsS -K - -o "$tmp"
 else
@@ -125,6 +155,87 @@ else
 fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+### /etc/lucx/pool.sh
+#!/bin/sh
+# lucx-ui client address pool: detect it, announce it and add it to the lane URL.
+LUCX_POOLMODE='off'
+LUCX_POOLFIXED=''
+LUCX_POOLS=''
+LUCX_MAIN=''
+[ -r /etc/lucx/spray.pool ] && . /etc/lucx/spray.pool
+
+lucx_main_addr() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
+    if [ -z "$src" ]; then
+        src=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\)\/[0-9][0-9]* .*/\1/p' | head -n 1)
+    fi
+    [ -n "$src" ] || return 1
+    printf '%s' "$src"
+}
+
+# lucx_pool_ip reads the global IPv6 prefixes of the default route interface.
+lucx_pool_ip() {
+    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
+    [ -n "$dev" ] || return 1
+    LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN=''
+    list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | grep -v '/128$' | tr '\n' ',')
+    [ -n "$list" ] || list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | tr '\n' ',')
+    LUCX_POOLS=${list%,}
+    [ -n "$LUCX_POOLS" ] || return 1
+    [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+}
+
+# lucx_pool_auto prefers the delegated prefix from ubus on OpenWrt, then the interface prefixes.
+lucx_pool_auto() {
+    if command -v ubus >/dev/null 2>&1; then
+        st=''
+        for i in wan6 wan; do
+            st=$(ubus call "network.interface.$i" status 2>/dev/null) && [ -n "$st" ] && break
+            st=''
+        done
+        if [ -n "$st" ]; then
+            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//')
+            main=$(printf '%s' "$st" | grep -o '"ipv6-address":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*"' | head -n 1 | sed 's/"address":"//; s/"//')
+            [ -n "$pfx" ] || pfx=$(printf '%s' "$st" | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | grep -v '/128$')
+            if [ -n "$pfx" ]; then
+                LUCX_POOLS=$(printf '%s\n' "$pfx" | tr '\n' ',' | sed 's/,$//')
+                LUCX_MAIN=$main
+                [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
+            fi
+        fi
+    fi
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] && return 0
+    lucx_pool_ip
+}
+
+lucx_pool_detect() {
+    LUCX_POOLS=''
+    LUCX_MAIN=''
+    case "$LUCX_POOLMODE" in
+        off | '') return 1 ;;
+        auto) lucx_pool_auto || return 1 ;;
+        *) LUCX_POOLS=$LUCX_POOLFIXED; LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN='' ;;
+    esac
+    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] || return 1
+    return 0
+}
+
+# lucx_announce reports the detected prefixes; the server accepts only those that contain
+# the source address of the request, so a failure here is not fatal.
+lucx_announce() {
+    [ -n "$LUCX_POOLS" ] && [ -n "$POOLURL" ] || return 1
+    json=$(printf '{"prefixes":["%s"]}' "$(printf '%s' "$LUCX_POOLS" | sed 's/,/","/g')")
+    fam=''
+    case "$LUCX_POOLS" in *:*) fam=-6 ;; *) fam=-4 ;; esac
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS $fam -X POST -H 'Content-Type: application/json' --data "$json" "$POOLURL" >/dev/null 2>&1 && return 0
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O /dev/null --header='Content-Type: application/json' --post-data="$json" "$POOLURL" 2>/dev/null && return 0
+    fi
+    return 1
+}
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

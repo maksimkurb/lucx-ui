@@ -30,10 +30,14 @@ type LaneStat struct {
 	// ConntrackEstimate is set for hop lanes: entries the lane may hold, with the host limit when known.
 	ConntrackEstimate int `json:"conntrackEstimate,omitempty"`
 	ConntrackMax      int `json:"conntrackMax,omitempty"`
+	// Stages and Sets are the diagnostics of a spray lane: counters per stage and
+	// the number of distinct addresses and ports seen in the last ten minutes.
+	Stages map[string]spraynft.Counter `json:"stages,omitempty"`
+	Sets   map[string]int              `json:"sets,omitempty"`
 }
 
 // Stats builds the status of every lane from the manager's errors and counters.
-func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId int) (map[string]spraynft.Counter, bool), now int64) (map[int]LaneStat, error) {
+func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId int) (map[string]spraynft.Counter, bool), diag func(inboundId int) (spraynft.Diag, bool), now int64) (map[int]LaneStat, error) {
 	lanes, err := s.List(0)
 	if err != nil {
 		return nil, err
@@ -41,6 +45,7 @@ func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId 
 	out := make(map[int]LaneStat, len(lanes))
 	type loaded struct {
 		c  map[string]spraynft.Counter
+		d  spraynft.Diag
 		ok bool
 	}
 	cache := map[int]loaded{}
@@ -54,6 +59,9 @@ func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId 
 			c, seen := cache[l.InboundId]
 			if !seen {
 				c.c, c.ok = counters(l.InboundId)
+				if diag != nil {
+					c.d, _ = diag(l.InboundId)
+				}
 				cache[l.InboundId] = c
 			}
 			if !c.ok && st.State == "up" {
@@ -61,6 +69,17 @@ func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId 
 				st.State = "off"
 			}
 			st.Packets, st.Bytes = c.c[l.Lane].Packets, c.c[l.Lane].Bytes
+			if l.Lane == string(addrpool.LaneSpray) {
+				st.Stages, st.Sets = map[string]spraynft.Counter{}, map[string]int{}
+				for k, v := range c.d.Stages {
+					if strings.HasPrefix(k, "spray/") {
+						st.Stages[k] = v
+					}
+				}
+				for k, v := range c.d.Sets {
+					st.Sets[k] = v
+				}
+			}
 		}
 		if l.Lane == string(addrpool.LaneHop) {
 			st.ConntrackEstimate = laneClients(l) * hopFlowsPerClient

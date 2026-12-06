@@ -247,6 +247,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return nil, err
 	}
+	if err := checkOutboundSourcePool(o); err != nil {
+		return nil, err
+	}
 	db := database.GetDB()
 	if err := db.Create(o).Error; err != nil {
 		return nil, err
@@ -311,6 +314,9 @@ func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return err
 	}
+	if err := checkOutboundSourcePool(o); err != nil {
+		return err
+	}
 	db := database.GetDB()
 	var prev model.AwgOutbound
 	if db.First(&prev, o.Id).Error == nil && prev.SprayLaneUrl != o.SprayLaneUrl {
@@ -329,7 +335,7 @@ func (s *AwgOutboundService) saveManaged(o *model.AwgOutbound) error {
 		return err
 	}
 	for _, check := range []func(*model.AwgOutbound) error{
-		checkOutboundIFields, checkOutboundHeaderProtectionKey, checkOutboundSourceIP, s.checkSubnetConflict, checkOutboundSprayLane,
+		checkOutboundIFields, checkOutboundHeaderProtectionKey, checkOutboundSourceIP, s.checkSubnetConflict, checkOutboundSprayLane, checkOutboundSourcePool,
 	} {
 		if err := check(o); err != nil {
 			return err

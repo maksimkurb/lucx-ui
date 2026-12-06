@@ -40,7 +40,7 @@ table inet lucx_pool_7 {
     }
     chain prerouting_raw {
         type filter hook prerouting priority raw; policy accept;
-        ip6 daddr @pool6 udp dport 41000-41999 udp sport @s2a6 update @peers6 { ip6 saddr . udp sport } notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx mirror lucx-ui:address-pool"
+        ip6 daddr @pool6 udp dport 41000-41999 udp sport @s2a6 update @peers6 { ip6 saddr . udp sport } notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx mirror fold lucx-ui:address-pool"
     }
     chain prerouting_nat {
         type nat hook prerouting priority dstnat; policy accept;

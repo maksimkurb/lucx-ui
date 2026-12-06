@@ -104,3 +104,60 @@ The AWG outbound of the panel itself needs the same rule. The panel inserts it a
 the server port and the **Listen port** of the outbound, and removes it when the outbound is
 deleted, disabled or its lane changes. Stale rules are swept at start. It works under ufw
 and firewalld, because their rules come after it.
+
+## Client address pool
+
+A router can give a spray lane the same full asymmetry as the server:
+`spray.sh` detects its IPv6 prefix, announces it and sends requests from
+random addresses of it. Choose one variant when running the installer:
+
+```sh
+# detect the delegated prefix on every refresh (ubus on OpenWrt, the default
+# route interface elsewhere); best for a changing ISP prefix
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- --client-pool auto
+
+# hard-code the prefixes
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- --client-pool '2001:db8:aa::/56'
+
+# no announcement, current behaviour (the default)
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- --client-pool off
+```
+
+The command variants are also shown in the panel's **Router rules** generator
+(a select in the form, applied to the copyable install commands). `--diag`
+prints the counters:
+
+```sh
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh -s -- --diag
+```
+
+It prints the per-stage packets of the client rules (requests out, replies
+folded) and the number of distinct entries in the dynamic sets: requests to
+server addresses and ports, and replies from server addresses to client ports.
+
+The installer writes `/etc/lucx/pool.sh` (detection and announcement) and
+`/etc/lucx/spray.pool` (the chosen mode). The refresh script re-detects the
+prefix on every run and appends it to the rules URL, so a changed prefix
+re-renders the local nft rules. The announcement is accepted only if the
+request comes from inside the prefix: announce over IPv6 (the router's
+delegated prefix contains its uplink address) or set the pool explicitly in the
+client form on the server. A router prefix that the server cannot verify leaves
+the local rewrite working, only the reply address is then not randomized by the
+server.
+
+The refresh runs from the cron entry `uci.sh` writes on OpenWrt and from
+`/etc/lucx/refresh.sh` in the systemd timer (or the cron entry) on plain Linux:
+
+```sh
+# OpenWrt crontab (written by the installer)
+*/10 * * * * /etc/lucx/refresh.sh # lucx-spray
+
+# plain Linux, systemd timer (written by the installer)
+# /etc/systemd/system/lucx-spray.timer runs /etc/lucx/refresh.sh every 10 minutes
+
+# plain Linux without systemd
+*/10 * * * * /etc/lucx/refresh.sh
+```
+
+The announcement expires after 15 minutes without a refresh; the 10-minute
+refresh keeps it alive.

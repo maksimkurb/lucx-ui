@@ -96,3 +96,28 @@ func TestParseChecksVersionAndSize(t *testing.T) {
 		t.Fatal("an oversized document must be refused")
 	}
 }
+
+func TestClientPoolIsPartOfTheDigest(t *testing.T) {
+	l := goodLane(t)
+	plain := l.ComputeDigest()
+	l.ClientPool = &ClientPool{Prefixes: []string{"2001:db8:aa::/56"}, Origin: "explicit"}
+	l.Digest = l.ComputeDigest()
+	if l.Digest == plain {
+		t.Fatal("the client pool must change the digest")
+	}
+	if err := l.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	l.ClientPool.Prefixes = []string{"2001:db8::/8"}
+	if err := l.Validate(); err == nil {
+		t.Fatal("a too wide client prefix must be refused")
+	}
+	l.ClientPool = &ClientPool{Prefixes: []string{"2001:db8:aa::/56"}, Origin: "weird"}
+	if err := l.Validate(); err == nil {
+		t.Fatal("an unknown origin must be refused")
+	}
+	raw, _ := json.Marshal(l)
+	if !strings.Contains(string(raw), `"clientPool"`) {
+		t.Fatalf("the document must carry the client pool: %s", raw)
+	}
+}

@@ -9,6 +9,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -35,6 +36,10 @@ type SprayRulesRequest struct {
 	FetchURL string `json:"fetchUrl" form:"fetchUrl" example:""`
 	// SubId makes the server build the fetch URL of the subscription from the other fields.
 	SubId string `json:"subId" form:"subId" example:""`
+	// ClientPool is the client address pool of a spray lane: prefixes, comma or space separated.
+	ClientPool string `json:"clientPool" form:"clientPool" example:"2001:db8:aa::/56"`
+	// ClientMain is the client address replies are folded to; it must be of the pool family.
+	ClientMain string `json:"clientMain" form:"clientMain" example:"2001:db8:aa::1"`
 	// Host is the host the panel was reached on; it is only a fallback for the subscription base URL.
 	Host string `json:"-" form:"-"`
 	// scopeSub names the subscription whose client supplies the default listen port.
@@ -113,13 +118,34 @@ func (s *SprayRulesService) params(req SprayRulesRequest, now int64) (spraysnipp
 	if req.ClientListen <= 0 {
 		req.ClientListen = subClientListen(firstNonEmpty(req.SubId, req.scopeSub), ib.Id, l.Lane != string(addrpool.LaneCanonical))
 	}
+	cp, err := requestClientPool(req)
+	if err != nil {
+		return zero, none, err
+	}
 	return spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
 		Spec: spec, Cfg: laneConfig(&l), Plan: lanePlan(&l, spec),
 		Epoch:      addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now),
 		ServerPort: ib.Port, ClientListen: req.ClientListen, WanDev: req.WanDev,
-		IntervalSec: req.IntervalSec, S4: req.S4, FetchURL: req.FetchURL,
+		IntervalSec: req.IntervalSec, S4: req.S4, FetchURL: req.FetchURL, ClientPool: cp,
 	}, install, nil
+}
+
+// requestClientPool parses the optional client address pool of a router request.
+func requestClientPool(req SprayRulesRequest) (*spraysnippet.ClientPool, error) {
+	list := strings.FieldsFunc(req.ClientPool, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
+	if len(list) == 0 {
+		return nil, nil
+	}
+	prefixes, err := addrpool.ParseClientPool(list)
+	if err != nil {
+		return nil, err
+	}
+	main, err := netip.ParseAddr(strings.TrimSpace(req.ClientMain))
+	if err != nil {
+		return nil, fmt.Errorf("clientMain %q: %w", req.ClientMain, err)
+	}
+	return &spraysnippet.ClientPool{Prefixes: prefixes, Main: main}, nil
 }
 
 // inboundS4 is the S4 pad of an AWG inbound: the client and the server must use the same one.
@@ -244,6 +270,12 @@ func (s *SprayRulesService) subURL(req SprayRulesRequest, file string, withForma
 	}
 	if req.S4 > 0 {
 		v.Set("s4", strconv.Itoa(req.S4))
+	}
+	if req.ClientPool != "" {
+		v.Set("clientPool", req.ClientPool)
+	}
+	if req.ClientMain != "" {
+		v.Set("clientMain", req.ClientMain)
 	}
 	return base + url.PathEscape(req.SubId) + "/" + file + "?" + v.Encode()
 }

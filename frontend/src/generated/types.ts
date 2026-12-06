@@ -543,6 +543,7 @@ export interface Client {
   allowedIPsByInbound?: Record<number, string[]>;
   auth?: string;
   clientHostRuleIds?: number[];
+  clientPool?: string[];
   comment: string;
   created_at?: number;
   email: string;
@@ -617,6 +618,7 @@ export interface ClientRecord {
   allowedIPs: string;
   auth: string;
   clientHostRuleIds?: number[];
+  clientPool: string[];
   comment: string;
   createdAt: number;
   email: string;

@@ -17,6 +17,7 @@ import {
   Select,
   Space,
   Switch,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -51,6 +52,8 @@ export default function RulesTab({ subId }: { subId?: string }) {
   const [msg, holder] = message.useMessage();
   const [form] = Form.useForm<FormValues>();
   const [bundle, setBundle] = useState<SprayRulesBundle | null>(null);
+  const [poolMode, setPoolMode] = useState<'off' | 'auto' | 'fixed'>('off');
+  const [poolPrefixes, setPoolPrefixes] = useState('');
   const pickOptions = usePickOptions();
   const { data } = useQuery({
     queryKey: keys.pools('lanes'),
@@ -81,6 +84,13 @@ export default function RulesTab({ subId }: { subId?: string }) {
 
   const copy = (text: string) =>
     void navigator.clipboard.writeText(text).then(() => void msg.success(t('copied')));
+
+  const poolArg =
+    poolMode === 'auto'
+      ? '--client-pool auto'
+      : poolMode === 'fixed' && poolPrefixes.trim()
+        ? `--client-pool '${poolPrefixes.trim().replace(/'/g, '')}'`
+        : '';
 
   const files = bundle
     ? [{ path: 'spray.nft', content: bundle.nft, exec: false }, ...bundle.files]
@@ -188,6 +198,35 @@ export default function RulesTab({ subId }: { subId?: string }) {
             <Input placeholder="https://panel.example.com/sub/<subId>/spray.nft" />
           </Form.Item>
         )}
+        <Form.Item
+          name="poolMode"
+          label={p('f.clientPoolMode')}
+          tooltip={p('tip.clientPoolMode')}
+          initialValue="off"
+        >
+          <Select
+            value={poolMode}
+            onChange={(v) => setPoolMode(v as 'off' | 'auto' | 'fixed')}
+            options={[
+              { value: 'off', label: p('clientPool.off') },
+              { value: 'auto', label: p('clientPool.auto') },
+              { value: 'fixed', label: p('clientPool.fixed') },
+            ]}
+          />
+        </Form.Item>
+        {poolMode === 'fixed' && (
+          <div style={{ marginBottom: 16 }}>
+            <Tooltip title={p('tip.clientPool')}>
+              <Typography.Text strong>{p('f.clientPoolPrefixes')}</Typography.Text>
+            </Tooltip>
+            <Input
+              value={poolPrefixes}
+              onChange={(e) => setPoolPrefixes(e.target.value)}
+              placeholder="2001:db8:aa::/56"
+              aria-label={p('f.clientPoolPrefixes')}
+            />
+          </div>
+        )}
         <Button type="primary" htmlType="submit">
           {p('generate')}
         </Button>
@@ -199,12 +238,27 @@ export default function RulesTab({ subId }: { subId?: string }) {
               <Typography.Title level={5}>{p('installTitle')}</Typography.Title>
               <Typography.Paragraph type="secondary">{p('installHint')}</Typography.Paragraph>
               {[
-                { key: 'curl', label: p('installCurl'), cmd: bundle.install },
-                { key: 'wget', label: p('installWget'), cmd: bundle.installWget ?? '' },
+                {
+                  key: 'curl',
+                  label: p('installCurl'),
+                  cmd: poolArg ? `${bundle.install} -s -- ${poolArg}` : bundle.install,
+                },
+                {
+                  key: 'wget',
+                  label: p('installWget'),
+                  cmd: poolArg
+                    ? `${bundle.installWget ?? ''} -s -- ${poolArg}`
+                    : (bundle.installWget ?? ''),
+                },
                 {
                   key: 'uninstall',
                   label: p('installUninstall'),
                   cmd: uninstallOf(bundle.install),
+                },
+                {
+                  key: 'diag',
+                  label: p('installDiag'),
+                  cmd: bundle.install.endsWith('| sh') ? `${bundle.install} -s -- --diag` : '',
                 },
               ]
                 .filter((c) => c.cmd)

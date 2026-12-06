@@ -7,6 +7,7 @@
 package spraysnippet
 
 import (
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +24,14 @@ func installerCases() map[string]Params {
 		"installer_mirror_no_refresh": func() Params {
 			p := params(addrpool.LaneMirror, addrpool.PickMirror, FormatNft)
 			p.FetchURL = ""
+			return p
+		}(),
+		"installer_spray_clientpool": func() Params {
+			p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft)
+			p.ClientPool = &ClientPool{
+				Prefixes: []netip.Prefix{netip.MustParsePrefix("2001:db8:aa::/56")},
+				Main:     netip.MustParseAddr("2001:db8:aa::1"),
+			}
 			return p
 		}(),
 	}
@@ -417,5 +426,98 @@ func TestRefreshScriptKeepsTheURLOutOfTheArguments(t *testing.T) {
 		if strings.HasPrefix(l, "curl ") && strings.Contains(l, "example.com") {
 			t.Fatalf("the URL is in the curl arguments: %s", l)
 		}
+	}
+}
+
+func TestInstallerClientPoolModes(t *testing.T) {
+	script, err := RenderInstaller(params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		args []string
+		want string
+	}{
+		"off":     {args: []string{"--client-pool", "off"}, want: "LUCX_POOLMODE='off'"},
+		"fixed":   {args: []string{"--client-pool", "2001:db8:aa::/56"}, want: "LUCX_POOLFIXED='2001:db8:aa::/56'"},
+		"auto":    {args: []string{"--client-pool=auto"}, want: "LUCX_POOLMODE='auto'"},
+		"default": {want: "LUCX_POOLMODE='off'"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			sb := newSandbox(t)
+			if out, err := sb.run(script, tc.args...); err != nil {
+				t.Fatalf("installer failed: %v\n%s", err, out)
+			}
+			b, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.pool"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), tc.want) {
+				t.Fatalf("spray.pool = %q, want %q", b, tc.want)
+			}
+		})
+	}
+}
+
+func TestPoolScriptAutodetectsOpenWrtPrefix(t *testing.T) {
+	sb := newSandbox(t)
+	sb.stub("ubus", `printf '%s' '{"ipv6-address":[{"address":"2001:db8:aa::2","mask":64}],"ipv6-prefix":[{"address":"2001:db8:aa:100::","mask":56}]}'`)
+	out, err := sb.run(poolScript() + `
+LUCX_POOLMODE=auto
+lucx_pool_detect
+printf '%s|%s|%s\n' "$?" "$LUCX_POOLS" "$LUCX_MAIN"
+`)
+	if err != nil {
+		t.Fatalf("pool script failed: %v\n%s", err, out)
+	}
+	line := strings.TrimSpace(out)
+	parts := strings.Split(line, "|")
+	if len(parts) != 3 || parts[0] != "0" {
+		t.Fatalf("detect failed: %q", line)
+	}
+	if parts[1] != "2001:db8:aa:100::/56" {
+		t.Fatalf("delegated prefix must be preferred, got %q", parts[1])
+	}
+	if parts[2] != "2001:db8:aa::2" {
+		t.Fatalf("main address = %q", parts[2])
+	}
+}
+
+func TestPoolScriptAutodetectsLinuxAddress(t *testing.T) {
+	sb := newSandbox(t)
+	sb.stub("ip", `case "$*" in
+  "-6 route show default") echo "default via fe80::1 dev eth0 proto ra metric 1024" ;;
+  "-6 route get 2606:4700:4700::1111") echo "2606:4700:4700::1111 from 2001:db8:bb::5 dev eth0 src 2001:db8:bb::5 uid 0" ;;
+  "-6 addr show dev eth0 scope global") printf 'inet6 2001:db8:bb::5/64 scope global dynamic\ninet6 2001:db8:bb::9/128 scope global\n' ;;
+esac`)
+	out, err := sb.run(poolScript() + `
+LUCX_POOLMODE=auto
+lucx_pool_detect
+printf '%s|%s|%s\n' "$?" "$LUCX_POOLS" "$LUCX_MAIN"
+`)
+	if err != nil {
+		t.Fatalf("pool script failed: %v\n%s", err, out)
+	}
+	parts := strings.Split(strings.TrimSpace(out), "|")
+	if len(parts) != 3 || parts[0] != "0" || parts[1] != "2001:db8:bb::5/64" || parts[2] != "2001:db8:bb::5" {
+		t.Fatalf("unexpected detection: %q", out)
+	}
+}
+
+func TestPoolScriptFixedNeedsAMainAddress(t *testing.T) {
+	sb := newSandbox(t)
+	sb.stub("ip", "exit 1")
+	out, err := sb.run(poolScript() + `
+LUCX_POOLMODE=fixed
+LUCX_POOLFIXED='2001:db8:cc::/56'
+lucx_pool_detect
+printf '%s|%s\n' "$?" "$LUCX_POOLS"
+`)
+	if err != nil {
+		t.Fatalf("pool script failed: %v\n%s", err, out)
+	}
+	if got := strings.TrimSpace(out); !strings.HasPrefix(got, "1|") {
+		t.Fatalf("fixed mode without a local main address must not enable the pool, got %q", got)
 	}
 }

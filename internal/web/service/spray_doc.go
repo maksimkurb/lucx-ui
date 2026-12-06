@@ -40,9 +40,12 @@ func SprayDocForSub(subId string, inboundId int, now int64) (spraydoc.Doc, error
 		}
 		// A canonical lane keeps the client port, so no default is minted for it.
 		listen := subClientListen(subId, ib.Id, l.Lane != "canonical")
-		doc.Lanes = append(doc.Lanes, spraydoc.Lane{
+		ln := spraydoc.Lane{
 			HelloLane: helloLane(l, &ib, spec), Pool: helloPool(l.PoolId, spec), S4: inboundS4(&ib), ListenPort: listen,
-		})
+		}
+		ln.ClientPool = ClientPoolForSub(subId, now)
+		ln.Digest = ln.ComputeDigest()
+		doc.Lanes = append(doc.Lanes, ln)
 	}
 	if len(doc.Lanes) == 0 {
 		return doc, fmt.Errorf("no router rules for this subscription")

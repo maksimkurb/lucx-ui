@@ -21,6 +21,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/nodetype"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraydoc"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraysnippet"
 )
 
@@ -219,15 +220,16 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 			interval = n
 		}
 	}
-	return outboundEntry(o, rl, addrpool.Lane(prof.Lane), addrpool.Mode(prof.Pick), interval, -1, lp.ListenPort, now)
+	return outboundEntry(o, rl, addrpool.Lane(prof.Lane), addrpool.Mode(prof.Pick), interval, -1, lp.ListenPort, nil, now)
 }
 
 // outboundEntry checks the endpoint of o against the lane and builds its rules. s4 < 0 and listen 0 take the outbound's own values.
-func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pick addrpool.Mode, interval, s4, listen int, now int64) (sprayclient.Entry, error) {
+func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pick addrpool.Mode, interval, s4, listen int, docPool *spraydoc.ClientPool, now int64) (sprayclient.Entry, error) {
 	var st struct {
 		Endpoint   string `json:"endpoint"`
 		S4         int    `json:"s4"`
 		ListenPort int    `json:"listenPort"`
+		Address    string `json:"address"`
 	}
 	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
 		return sprayclient.Entry{}, err
@@ -253,11 +255,50 @@ func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pic
 			return sprayclient.Entry{}, fmt.Errorf("endpoint %s is not the canonical address of the pool", a)
 		}
 	}
+	cp, err := outboundClientPool(o, lane, docPool, v6, st.Address)
+	if err != nil {
+		return sprayclient.Entry{}, err
+	}
 	return sprayclient.Entry{Key: fmt.Sprintf("awgo-%d", o.Id), Params: spraysnippet.Params{
 		Lane: lane, Pick: pick, V6: v6, Spec: rl.Spec, Cfg: laneConfig(rl.Lane), Plan: rl.Plan,
 		Epoch:      addrpool.EffectiveEpoch(rl.Lane.Epoch, rl.Lane.EpochStart, rl.Lane.EpochPeriod, now),
-		ServerPort: port, ClientListen: st.ListenPort, IntervalSec: interval, S4: st.S4,
+		ServerPort: port, ClientListen: st.ListenPort, IntervalSec: interval, S4: st.S4, ClientPool: cp,
 	}}, nil
+}
+
+// outboundClientPool chooses the pool the outbound sends from: the explicit panel pool wins over
+// the one of spray.json. Main is the tunnel address of the same family that replies are folded to.
+func outboundClientPool(o *model.AwgOutbound, lane addrpool.Lane, docPool *spraydoc.ClientPool, v6 bool, address string) (*spraysnippet.ClientPool, error) {
+	if lane != addrpool.LaneSpray {
+		return nil, nil
+	}
+	var prefixes []netip.Prefix
+	switch {
+	case o.SourcePoolId > 0:
+		p, err := SourcePoolPrefixes(o.SourcePoolId)
+		if err != nil {
+			return nil, err
+		}
+		prefixes = p
+	case docPool != nil:
+		spec, err := docPool.Spec()
+		if err != nil {
+			return nil, err
+		}
+		prefixes = spec.Prefixes
+	}
+	if len(prefixes) == 0 {
+		return nil, nil
+	}
+	main := clientMainAddr(address, v6)
+	if !main.IsValid() {
+		if o.SourcePoolId > 0 {
+			return nil, fmt.Errorf("the outbound has no %s address in Address: a client address pool needs one to fold replies to", map[bool]string{true: "IPv6", false: "IPv4"}[v6])
+		}
+		// A pool announced for the lane cannot be used without a local address: keep the lane working.
+		return nil, nil
+	}
+	return &spraysnippet.ClientPool{Prefixes: prefixes, Main: main}, nil
 }
 
 // LaneTarget is a lane a profile can point an AWG outbound at, local (NodeId nil) or on a node.

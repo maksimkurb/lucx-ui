@@ -163,6 +163,73 @@ type Counter struct {
 	Bytes   uint64 `json:"bytes"`
 }
 
+// Diag is the per-stage counters and the sizes of the diagnostics sets of one table.
+type Diag struct {
+	Stages map[string]Counter `json:"stages"`
+	Sets   map[string]int     `json:"sets"`
+}
+
+// Diag reports the counters the rules carry per lane and stage ("spray/fold", "spray/spray")
+// and how many distinct addresses and ports are in the dynamic sets right now.
+func (m *Manager) Diag(inboundId int) (Diag, bool) {
+	m.mu.Lock()
+	out, err := m.run("", "-j", "list", "table", "inet", TableName(inboundId))
+	m.mu.Unlock()
+	if err != nil {
+		return Diag{Stages: map[string]Counter{}, Sets: map[string]int{}}, false
+	}
+	return parseDiagJSON(out)
+}
+
+func parseDiagJSON(out string) (Diag, bool) {
+	var doc struct {
+		Nftables []struct {
+			Rule *struct {
+				Chain   string `json:"chain"`
+				Comment string `json:"comment"`
+				Expr    []struct {
+					Counter *Counter `json:"counter"`
+				} `json:"expr"`
+			} `json:"rule"`
+			Set *struct {
+				Name string `json:"name"`
+				Elem []any  `json:"elem"`
+			} `json:"set"`
+		} `json:"nftables"`
+	}
+	d := Diag{Stages: map[string]Counter{}, Sets: map[string]int{}}
+	if json.Unmarshal([]byte(out), &doc) != nil {
+		return d, false
+	}
+	for _, it := range doc.Nftables {
+		if it.Set != nil {
+			d.Sets[it.Set.Name] = len(it.Set.Elem)
+			continue
+		}
+		if it.Rule == nil {
+			continue
+		}
+		f := strings.Fields(it.Rule.Comment)
+		if len(f) < 2 || f[0] != "lucx" {
+			continue
+		}
+		key := f[1]
+		if len(f) > 2 {
+			key += "/" + f[2]
+		}
+		for _, e := range it.Rule.Expr {
+			if e.Counter == nil {
+				continue
+			}
+			c := d.Stages[key]
+			c.Packets += e.Counter.Packets
+			c.Bytes += e.Counter.Bytes
+			d.Stages[key] = c
+		}
+	}
+	return d, true
+}
+
 // Counters reports what the inbound's table matched per lane since it was loaded, and whether the table is
 // loaded at all. Only the lane's inbound rules count (the prerouting_raw chain, or the NAT chain of hop
 // without a ct timeout), so replies and the rules behind them are not added up twice.

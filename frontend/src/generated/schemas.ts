@@ -2297,6 +2297,13 @@ export const SCHEMAS: Record<string, unknown> = {
         },
         "type": "array"
       },
+      "clientPool": {
+        "description": "ClientPool is the client's own address pool on a spray lane: prefixes it may send from.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "comment": {
         "description": "Client comment",
         "type": "string"
@@ -2643,6 +2650,12 @@ export const SCHEMAS: Record<string, unknown> = {
         },
         "type": "array"
       },
+      "clientPool": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "comment": {
         "type": "string"
       },
@@ -2764,6 +2777,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "adTag",
       "allowedIPs",
       "auth",
+      "clientPool",
       "comment",
       "createdAt",
       "email",

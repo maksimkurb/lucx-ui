@@ -86,6 +86,10 @@ func renderNft(p Params, mode addrpool.Mode) string {
 	w.l(2, "flags interval")
 	w.l(2, "elements = { %s }", prefixList(p))
 	w.l(1, "}")
+	if p.Lane == addrpool.LaneSpray {
+		clientPoolData(&w, p)
+		diagSets(&w, p)
+	}
 
 	match := fmt.Sprintf("%s daddr %s udp dport %d", ip, p.canonical(), p.ServerPort)
 	if p.ClientListen > 0 {
@@ -128,9 +132,9 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		}
 		elems(&w, items)
 		w.l(1, "}")
-		out = append(out, fmt.Sprintf(`%s notrack%s udp sport set numgen random mod %d map @pick %s daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"`,
+		out = append(out, fmt.Sprintf(`%s notrack%s udp sport set numgen random mod %d map @pick %s daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror output"`,
 			match, flow, mod, ip))
-		pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @s2a notrack %s saddr set %s udp sport set %d%s counter comment "lucx mirror reply"`,
+		pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @s2a notrack %s saddr set %s udp sport set %d%s counter comment "lucx mirror fold"`,
 			wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, p.canonical(), p.ServerPort, dportBack(p)))
 	case addrpool.LaneHop:
 		n := modulus(mode, len(ft.Addrs))
@@ -142,7 +146,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		}
 		elems(&w, items)
 		w.l(1, "}")
-		nat = append(nat, fmt.Sprintf(`%s counter dnat %s addr . port to %s map @targets comment "lucx hop"`, match, ip, p.keyExpr(mode, n)))
+		nat = append(nat, fmt.Sprintf(`%s counter dnat %s addr . port to %s map @targets comment "lucx hop output"`, match, ip, p.keyExpr(mode, n)))
 	default:
 		na, nd := modulus(mode, len(ft.Addrs)), modulus(mode, len(ft.Ports))
 		w.l(1, "map dst_addrs {")
@@ -178,12 +182,21 @@ func renderNft(p Params, mode addrpool.Mode) string {
 			w.l(2, "elements = { %s }", strings.Join(portStrings(append(append([]uint16{}, ports...), clientSprayPorts(p, max(p.Epoch-1, 1))...)), ", "))
 			w.l(1, "}")
 			rule += fmt.Sprintf(" udp sport set numgen random mod %d map @src_ports", len(ports))
-			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @sports notrack %s saddr set %s udp sport set %d%s counter comment "lucx spray reply"`,
-				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, p.canonical(), p.ServerPort, dportBack(p)))
+			if addrs := clientPoolAddrs(p); len(addrs) > 0 {
+				rule += fmt.Sprintf(" saddr set numgen random mod %d map @csrc", len(addrs))
+			}
+			rule += fmt.Sprintf(" update @seen_req { %s daddr . udp dport }", ip)
+			fold := ""
+			if p.ClientPool != nil {
+				// The reply is addressed to an address of the client pool: return it to the address the socket owns.
+				fold = fmt.Sprintf(" daddr set %s", p.ClientPool.Main)
+			}
+			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @sports update @seen_rep { %s saddr . udp sport } notrack %s saddr set %s udp sport set %d%s%s counter comment "lucx spray fold"`,
+				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, ip, p.canonical(), p.ServerPort, dportBack(p), fold))
 		} else {
-			pre = append(pre, fmt.Sprintf(`%s%s saddr %s udp sport %d notrack counter comment "lucx canonical reply"`, wan, ip, p.canonical(), p.ServerPort))
+			pre = append(pre, fmt.Sprintf(`%s%s saddr %s udp sport %d notrack counter comment "lucx canonical fold"`, wan, ip, p.canonical(), p.ServerPort))
 		}
-		out = append(out, rule+` counter comment "lucx `+string(p.Lane)+`"`)
+		out = append(out, rule+` counter comment "lucx `+string(p.Lane)+` output"`)
 		if mode == addrpool.PickInterval {
 			writeRotation(&w, p, ft)
 		}
@@ -250,6 +263,64 @@ func clientSprayPorts(p Params, epoch int) []uint16 {
 		out[i] = uint16(lo + i*span/n)
 	}
 	return out
+}
+
+// clientPoolSpec is the normalized client pool both sides derive the same addresses from.
+func (p Params) clientPoolSpec() addrpool.Spec {
+	if p.ClientPool == nil {
+		return addrpool.Spec{}
+	}
+	return addrpool.ClientPoolSpec(p.ClientPool.Prefixes)
+}
+
+func clientPoolAddrs(p Params) []netip.Addr {
+	if p.ClientPool == nil {
+		return nil
+	}
+	return addrpool.ClientPoolAddrs(p.clientPoolSpec(), p.V6, p.Epoch)
+}
+
+// clientPoolData declares the client pool and the random source address map.
+func clientPoolData(w *nw, p Params) {
+	if p.ClientPool == nil {
+		return
+	}
+	spec := p.clientPoolSpec()
+	ps := spec.Family(p.V6).Prefixes
+	addrs := clientPoolAddrs(p)
+	if len(ps) == 0 || len(addrs) == 0 {
+		return
+	}
+	w.l(1, "set cpool {")
+	w.l(2, "type %s_addr", map[bool]string{true: "ipv6", false: "ipv4"}[p.V6])
+	w.l(2, "flags interval")
+	vals := make([]string, len(ps))
+	for i, x := range ps {
+		vals[i] = x.String()
+	}
+	w.l(2, "elements = { %s }", strings.Join(vals, ", "))
+	w.l(1, "}")
+	w.l(1, "map csrc {")
+	w.l(2, "typeof numgen random mod %d : %s saddr", len(addrs), p.ip())
+	items := make([]string, len(addrs))
+	for i, a := range addrs {
+		items[i] = a.String()
+	}
+	elems(w, items)
+	w.l(1, "}")
+}
+
+// diagSets are the dynamic sets the --diag output counts: distinct request destinations
+// and reply sources seen in the last ten minutes.
+func diagSets(w *nw, p Params) {
+	for _, name := range []string{"seen_req", "seen_rep"} {
+		w.l(1, "set %s {", name)
+		w.l(2, "type %s_addr . inet_service", map[bool]string{true: "ipv6", false: "ipv4"}[p.V6])
+		w.l(2, "flags dynamic,timeout")
+		w.l(2, "timeout 10m")
+		w.l(2, "size 65536")
+		w.l(1, "}")
+	}
 }
 
 func portStrings(ports []uint16) []string {

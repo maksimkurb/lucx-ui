@@ -200,7 +200,7 @@ func TestLaneStatsShowStateCountersAndConntrackEstimate(t *testing.T) {
 	counters := func(int) (map[string]spraynft.Counter, bool) {
 		return map[string]spraynft.Counter{"hop": {Packets: 12, Bytes: 3400}}, true
 	}
-	st, err := (&InboundLaneService{}).Stats(nil, counters, time.Now().Unix())
+	st, err := (&InboundLaneService{}).Stats(nil, counters, nil, time.Now().Unix())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,12 +208,12 @@ func TestLaneStatsShowStateCountersAndConntrackEstimate(t *testing.T) {
 	if got.State != "up" || got.Packets != 12 || got.Bytes != 3400 || got.Epoch < 1 || got.ConntrackEstimate != 200 {
 		t.Fatalf("stat: %+v", got)
 	}
-	st, _ = (&InboundLaneService{}).Stats(map[int]string{1: "boom"}, counters, time.Now().Unix())
+	st, _ = (&InboundLaneService{}).Stats(map[int]string{1: "boom"}, counters, nil, time.Now().Unix())
 	if st[l.Id].State != "error" || st[l.Id].Error != "boom" {
 		t.Fatalf("error not shown: %+v", st[l.Id])
 	}
 	none := func(int) (map[string]spraynft.Counter, bool) { return nil, false }
-	st, _ = (&InboundLaneService{}).Stats(nil, none, time.Now().Unix())
+	st, _ = (&InboundLaneService{}).Stats(nil, none, nil, time.Now().Unix())
 	if st[l.Id].State != "off" {
 		t.Fatalf("a lane with no loaded table is off, got %+v", st[l.Id])
 	}
