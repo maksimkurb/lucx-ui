@@ -910,6 +910,8 @@ func fillAwgClients(parts ...interface{}) error {
 			if len(normalized) == 0 {
 				return common.NewError("awg: allowedIPs has no usable entry")
 			}
+			// Addresses handed out below are not "another client"; check overlaps against the pool as it was.
+			usedBefore := used
 			// Ensure dual-stack completeness when address6 is configured.
 			hasV4 := false
 			hasV6 := false
@@ -941,10 +943,10 @@ func fillAwgClients(parts ...interface{}) error {
 				normalized = append(normalized, addr)
 				used = append(used, addr)
 			}
-			peers := used
+			peers := usedBefore
 			if self := awgOwnAllowedIPs(own, c); self != nil {
-				peers = make([]string, 0, len(used))
-				for _, u := range used {
+				peers = make([]string, 0, len(usedBefore))
+				for _, u := range usedBefore {
 					if _, isOwn := self[strings.TrimSpace(u)]; !isOwn {
 						peers = append(peers, u)
 					}

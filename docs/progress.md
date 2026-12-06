@@ -19,6 +19,14 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.407 - Enabling IPv6 on an AWG inbound no longer fails for existing clients (2026-12-07)
+
+- Setting `address6` on an AWG inbound that already has clients was refused with "allowedIPs entry ... overlaps ... used by another client": the IPv6 address just handed to a client was checked against itself. Each existing client now gets its own address.
+
+**lucxVersion:** lucx.407
+
+---
+
 ## lucx.406 - AWG dual-stack (IPv4+IPv6) support (2026-12-06)
 
 - AWG TPROXY: added `address6` (ULA /64) alongside the IPv4 subnet for dual-stack; `renderServerConf` now emits both addresses; `tproxyRules` steer IPv6 into Xray TPROXY (`::1`) dokodemo-door instead of `ip6tables ... -j DROP`; pure-IPv4 behaviour unchanged. Added `Address6` to `Instance` and `validateTproxy` peer validation for both families.

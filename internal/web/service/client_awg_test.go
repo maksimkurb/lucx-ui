@@ -223,6 +223,23 @@ func TestFillAwgClients(t *testing.T) {
 			t.Fatalf("unchanged clients must save, got %v", err)
 		}
 	})
+	t.Run("enabling IPv6 gives each existing client its own address", func(t *testing.T) {
+		base6 := awgAllocationFallback6("fd00:200::1/64")
+		existing := []model.Client{
+			{Email: "alice", PublicKey: "PUBA", AllowedIPs: []string{"10.200.0.2/32"}},
+			{Email: "bob", PublicKey: "PUBB", AllowedIPs: []string{"10.200.0.3/32"}},
+		}
+		clients := []model.Client{
+			{Email: "alice", PublicKey: "PUBA", AllowedIPs: []string{"10.200.0.2/32"}},
+			{Email: "bob", PublicKey: "PUBB", AllowedIPs: []string{"10.200.0.3/32"}},
+		}
+		if err := fillAwgClients(existing, clients, nil, base, base6, "25"); err != nil {
+			t.Fatalf("enabling address6 must allocate, got %v", err)
+		}
+		if len(clients[0].AllowedIPs) != 2 || len(clients[1].AllowedIPs) != 2 || clients[0].AllowedIPs[1] == clients[1].AllowedIPs[1] {
+			t.Fatalf("want distinct v6 per client, got %v and %v", clients[0].AllowedIPs, clients[1].AllowedIPs)
+		}
+	})
 	t.Run("rename matched by pubkey keeps own IP", func(t *testing.T) {
 		existing := []model.Client{
 			{Email: "alice", PublicKey: "PUBA", AllowedIPs: []string{"10.200.0.2/32"}},
