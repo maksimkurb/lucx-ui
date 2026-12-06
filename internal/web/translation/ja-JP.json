@@ -3837,7 +3837,7 @@
         "ban4": "ブロックされるブロックのサイズ（IPv4）",
         "canonical6": "サーバーのメインアドレス（IPv6）",
         "canonical4": "サーバーのメインアドレス（IPv4）",
-        "inbound": "受信 ID",
+        "inbound": "受信",
         "pool": "プール",
         "lane": "レーンのモード",
         "portStart": "サーバーの先頭ポート",

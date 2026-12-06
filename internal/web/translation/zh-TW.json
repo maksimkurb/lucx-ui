@@ -3837,7 +3837,7 @@
         "ban4": "被封鎖的位址區塊大小（IPv4）",
         "canonical6": "伺服器主位址（IPv6）",
         "canonical4": "伺服器主位址（IPv4）",
-        "inbound": "入站 ID",
+        "inbound": "入站",
         "pool": "位址池",
         "lane": "通道模式",
         "portStart": "伺服器起始連接埠",

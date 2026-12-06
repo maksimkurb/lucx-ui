@@ -3837,7 +3837,7 @@
         "ban4": "Engellenen blok boyutu, IPv4",
         "canonical6": "Ana sunucu adresi, IPv6",
         "canonical4": "Ana sunucu adresi, IPv4",
-        "inbound": "Gelen bağlantı ID'si",
+        "inbound": "Gelen bağlantı",
         "pool": "Havuz",
         "lane": "Şerit modu",
         "portStart": "İlk sunucu portu",

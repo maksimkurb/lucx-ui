@@ -3837,7 +3837,7 @@
         "ban4": "Tamanho do bloco bloqueado, IPv4",
         "canonical6": "Endereço principal do servidor, IPv6",
         "canonical4": "Endereço principal do servidor, IPv4",
-        "inbound": "ID da entrada",
+        "inbound": "Entrada",
         "pool": "Pool",
         "lane": "Modo da faixa",
         "portStart": "Primeira porta do servidor",

@@ -3837,7 +3837,7 @@
         "ban4": "Kích thước khối bị chặn, IPv4",
         "canonical6": "Địa chỉ chính của máy chủ, IPv6",
         "canonical4": "Địa chỉ chính của máy chủ, IPv4",
-        "inbound": "ID đầu vào",
+        "inbound": "Đầu vào",
         "pool": "Nhóm",
         "lane": "Chế độ làn",
         "portStart": "Cổng máy chủ đầu tiên",

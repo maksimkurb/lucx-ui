@@ -3837,7 +3837,7 @@
         "ban4": "Blocked block size, IPv4",
         "canonical6": "Main server address, IPv6",
         "canonical4": "Main server address, IPv4",
-        "inbound": "Inbound ID",
+        "inbound": "Inbound",
         "pool": "Pool",
         "lane": "Lane",
         "portStart": "First server port",
