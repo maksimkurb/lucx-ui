@@ -10,12 +10,18 @@ description: 'Renders the client-side firewall rules of an inbound lane for a
   or a plain nftables host, checks that the client listen port is free and never
   changes it, and sh -s -- --uninstall removes everything) and spray.json
   (version 1 document with the pool, lane config, sizing, epoch, server port,
-  the S4 of the AWG inbound, the client listen port and a digest of the derived
-  tables for every spray, mirror or canonical lane of the subscription;
-  ?inbound=<id> keeps one inbound; an AWG outbound of another panel reads it).
-  S4 is taken from the AWG inbound of the lane and the client listen port from
-  the client of the subscription; s4, listen and wan in the query are optional
-  overrides. LucX-UI only.'
+  the S4 of the AWG inbound, the client listen port, the effective client
+  address pool with its origin and a digest of the derived tables for every
+  spray, mirror or canonical lane of the subscription; ?inbound=<id> keeps one
+  inbound; an AWG outbound of another panel reads it). A client reports its own
+  pool with POST <subscription path>/<subId>/spray-pool, body
+  {"prefixes":["2001:db8:aa::/56"]}: only prefixes that contain the request
+  source address are accepted, and the announcement expires after 15 minutes
+  without a refresh. spray.sh --client-pool auto|<prefixes>|off automates
+  detection and the announcement, and --diag prints the same per-stage counters
+  as the panel. S4 is taken from the AWG inbound of the lane and the client
+  listen port from the client of the subscription; s4, listen and wan in the
+  query are optional overrides. LucX-UI only.'
 full: true
 _openapi:
   preload:

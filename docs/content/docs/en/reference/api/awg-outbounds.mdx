@@ -84,6 +84,16 @@ _openapi:
         interface short-circuits with an explicit warning. LucX-UI only.
       url: '#prove-the-tunnel-actually-carries-traffic-with-an-http-get-bound-to-the-awgo-id-interface-the-connectivity-check-url-from-the-xray-settings-or-httpcpcloudflarecomgenerate_204-expecting-204-or-200--a-completed-handshake-is-necessary-but-not-sufficient-icmp-is-not-used-for-the-verdict-because-the-server-awg-inbound-passes-only-tcpudp-a-ping-runs-as-an-extra-and-its-result-is-only-appended-to-raw-a-down-interface-short-circuits-with-an-explicit-warning-lucx-ui-only'
     - depth: 2
+      title: 'Diagnostics self-test of a spray lane on an AWG outbound: five fresh
+        HTTP requests through the awgo-{id} interface (the connectivity-check
+        URL, expecting 204/200 — never ICMP), then the per-stage counters of the
+        loaded client rules and the sizes of their dynamic sets. The sets hold
+        distinct entries (address . port) seen in the last ten minutes: seen_req
+        for requests to server addresses and ports, seen_rep for replies from
+        server addresses to client ports. clientPool tells whether the rules
+        rewrite the source address to a client pool. LucX-UI only.'
+      url: '#diagnostics-self-test-of-a-spray-lane-on-an-awg-outbound-five-fresh-http-requests-through-the-awgo-id-interface-the-connectivity-check-url-expecting-204200--never-icmp-then-the-per-stage-counters-of-the-loaded-client-rules-and-the-sizes-of-their-dynamic-sets-the-sets-hold-distinct-entries-address--port-seen-in-the-last-ten-minutes-seen_req-for-requests-to-server-addresses-and-ports-seen_rep-for-replies-from-server-addresses-to-client-ports-clientpool-tells-whether-the-rules-rewrite-the-source-address-to-a-client-pool-lucx-ui-only'
+    - depth: 2
       title: 'Parse a pasted awg-quick .conf and return it as a settings object so the
         "Paste .conf" UI drawer can autofill the form. Reads the [Interface] and
         [Peer] sections, tolerates comments, blank lines and valueless keys, and
@@ -155,6 +165,16 @@ _openapi:
           raw. A down interface short-circuits with an explicit warning. LucX-UI
           only.
         id: prove-the-tunnel-actually-carries-traffic-with-an-http-get-bound-to-the-awgo-id-interface-the-connectivity-check-url-from-the-xray-settings-or-httpcpcloudflarecomgenerate_204-expecting-204-or-200--a-completed-handshake-is-necessary-but-not-sufficient-icmp-is-not-used-for-the-verdict-because-the-server-awg-inbound-passes-only-tcpudp-a-ping-runs-as-an-extra-and-its-result-is-only-appended-to-raw-a-down-interface-short-circuits-with-an-explicit-warning-lucx-ui-only
+      - content: 'Diagnostics self-test of a spray lane on an AWG outbound: five fresh
+          HTTP requests through the awgo-{id} interface (the connectivity-check
+          URL, expecting 204/200 — never ICMP), then the per-stage counters of
+          the loaded client rules and the sizes of their dynamic sets. The sets
+          hold distinct entries (address . port) seen in the last ten minutes:
+          seen_req for requests to server addresses and ports, seen_rep for
+          replies from server addresses to client ports. clientPool tells
+          whether the rules rewrite the source address to a client pool. LucX-UI
+          only.'
+        id: diagnostics-self-test-of-a-spray-lane-on-an-awg-outbound-five-fresh-http-requests-through-the-awgo-id-interface-the-connectivity-check-url-expecting-204200--never-icmp-then-the-per-stage-counters-of-the-loaded-client-rules-and-the-sizes-of-their-dynamic-sets-the-sets-hold-distinct-entries-address--port-seen-in-the-last-ten-minutes-seen_req-for-requests-to-server-addresses-and-ports-seen_rep-for-replies-from-server-addresses-to-client-ports-clientpool-tells-whether-the-rules-rewrite-the-source-address-to-a-client-pool-lucx-ui-only
       - content: 'Parse a pasted awg-quick .conf and return it as a settings object so
           the "Paste .conf" UI drawer can autofill the form. Reads the
           [Interface] and [Peer] sections, tolerates comments, blank lines and
@@ -172,7 +192,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/awg-outbounds/list","method":"get"},{"path":"/panel/api/awg-outbounds/add","method":"post"},{"path":"/panel/api/awg-outbounds/update/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/del/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/enable/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/status/{id}","method":"get"},{"path":"/panel/api/awg-outbounds/test/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/parseConf","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/awg-outbounds/list","method":"get"},{"path":"/panel/api/awg-outbounds/add","method":"post"},{"path":"/panel/api/awg-outbounds/update/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/del/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/enable/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/status/{id}","method":"get"},{"path":"/panel/api/awg-outbounds/test/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/test-spray/{id}","method":"post"},{"path":"/panel/api/awg-outbounds/parseConf","method":"post"}]} showTitle />
     </>
   );
 }

@@ -68,6 +68,17 @@ _openapi:
         connection (RoutingService.TestRoute). No traffic is sent.
       url: '#ask-the-running-core-which-outbound-its-router-would-pick-for-a-synthetic-connection-routingservicetestroute-no-traffic-is-sent'
     - depth: 2
+      title: 'Health check of the MASQUE outbounds (Cloudflare WARP): the settings
+        and, per outbound of the running core, the last probe time, both probe
+        results with latency, the failure streak and the number of reconnects
+        since the panel started.'
+      url: '#health-check-of-the-masque-outbounds-cloudflare-warp-the-settings-and-per-outbound-of-the-running-core-the-last-probe-time-both-probe-results-with-latency-the-failure-streak-and-the-number-of-reconnects-since-the-panel-started'
+    - depth: 2
+      title: Save the MASQUE health-check settings. The probe inbounds are added to or
+        removed from the running core without a restart. Zero or empty values
+        mean the defaults; out-of-range values are rejected.
+      url: '#save-the-masque-health-check-settings-the-probe-inbounds-are-added-to-or-removed-from-the-running-core-without-a-restart-zero-or-empty-values-mean-the-defaults-out-of-range-values-are-rejected'
+    - depth: 2
       title: List the geo databases (.dat files) in the Xray asset folder, with the
         layout detected from their contents, size, modification time and
         category count. A database that fails to parse is still listed, with the
@@ -167,6 +178,15 @@ _openapi:
       - content: Ask the running core which outbound its router would pick for a
           synthetic connection (RoutingService.TestRoute). No traffic is sent.
         id: ask-the-running-core-which-outbound-its-router-would-pick-for-a-synthetic-connection-routingservicetestroute-no-traffic-is-sent
+      - content: 'Health check of the MASQUE outbounds (Cloudflare WARP): the settings
+          and, per outbound of the running core, the last probe time, both probe
+          results with latency, the failure streak and the number of reconnects
+          since the panel started.'
+        id: health-check-of-the-masque-outbounds-cloudflare-warp-the-settings-and-per-outbound-of-the-running-core-the-last-probe-time-both-probe-results-with-latency-the-failure-streak-and-the-number-of-reconnects-since-the-panel-started
+      - content: Save the MASQUE health-check settings. The probe inbounds are added to
+          or removed from the running core without a restart. Zero or empty
+          values mean the defaults; out-of-range values are rejected.
+        id: save-the-masque-health-check-settings-the-probe-inbounds-are-added-to-or-removed-from-the-running-core-without-a-restart-zero-or-empty-values-mean-the-defaults-out-of-range-values-are-rejected
       - content: List the geo databases (.dat files) in the Xray asset folder, with the
           layout detected from their contents, size, modification time and
           category count. A database that fails to parse is still listed, with
@@ -217,7 +237,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/xray/","method":"post"},{"path":"/panel/api/xray/getDefaultJsonConfig","method":"get"},{"path":"/panel/api/xray/getOutboundsTraffic","method":"get"},{"path":"/panel/api/xray/getXrayResult","method":"get"},{"path":"/panel/api/xray/update","method":"post"},{"path":"/panel/api/xray/warp/{action}","method":"post"},{"path":"/panel/api/xray/nord/{action}","method":"post"},{"path":"/panel/api/xray/pia/{action}","method":"post"},{"path":"/panel/api/xray/resetOutboundsTraffic","method":"post"},{"path":"/panel/api/xray/testOutbound","method":"post"},{"path":"/panel/api/xray/testOutbounds","method":"post"},{"path":"/panel/api/xray/balancerStatus","method":"post"},{"path":"/panel/api/xray/balancerOverride","method":"post"},{"path":"/panel/api/xray/routeTest","method":"post"},{"path":"/panel/api/xray/geodata/files","method":"get"},{"path":"/panel/api/xray/geodata/categories","method":"get"},{"path":"/panel/api/xray/geodata/entries","method":"get"},{"path":"/panel/api/xray/geodata/validate","method":"post"},{"path":"/panel/api/xray/outbound-subs","method":"get"},{"path":"/panel/api/xray/outbound-subs","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}","method":"delete"},{"path":"/panel/api/xray/outbound-subs/{id}/del","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}/refresh","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}/move","method":"post"},{"path":"/panel/api/xray/outbound-subs/parse","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/xray/","method":"post"},{"path":"/panel/api/xray/getDefaultJsonConfig","method":"get"},{"path":"/panel/api/xray/getOutboundsTraffic","method":"get"},{"path":"/panel/api/xray/getXrayResult","method":"get"},{"path":"/panel/api/xray/update","method":"post"},{"path":"/panel/api/xray/warp/{action}","method":"post"},{"path":"/panel/api/xray/nord/{action}","method":"post"},{"path":"/panel/api/xray/pia/{action}","method":"post"},{"path":"/panel/api/xray/resetOutboundsTraffic","method":"post"},{"path":"/panel/api/xray/testOutbound","method":"post"},{"path":"/panel/api/xray/testOutbounds","method":"post"},{"path":"/panel/api/xray/balancerStatus","method":"post"},{"path":"/panel/api/xray/balancerOverride","method":"post"},{"path":"/panel/api/xray/routeTest","method":"post"},{"path":"/panel/api/xray/masqueHealth","method":"get"},{"path":"/panel/api/xray/masqueHealth/settings","method":"post"},{"path":"/panel/api/xray/geodata/files","method":"get"},{"path":"/panel/api/xray/geodata/categories","method":"get"},{"path":"/panel/api/xray/geodata/entries","method":"get"},{"path":"/panel/api/xray/geodata/validate","method":"post"},{"path":"/panel/api/xray/outbound-subs","method":"get"},{"path":"/panel/api/xray/outbound-subs","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}","method":"delete"},{"path":"/panel/api/xray/outbound-subs/{id}/del","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}/refresh","method":"post"},{"path":"/panel/api/xray/outbound-subs/{id}/move","method":"post"},{"path":"/panel/api/xray/outbound-subs/parse","method":"post"}]} showTitle />
     </>
   );
 }
