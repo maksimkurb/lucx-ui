@@ -1,65 +1,80 @@
 ---
 title: Pools, lanes and profiles
-description: Reference for the fields of address pools, inbound lanes and spray profiles.
+description: Reference for the fields of address pools, inbound lanes and profiles.
 icon: ListTree
 ---
 
 ## Pools
 
+Fields of the **Pools** tab, in form order:
+
 | Field | Meaning |
 | --- | --- |
+| Name | A short unique name of the pool. |
 | Prefixes | One per line: a prefix such as `2001:db8:1::/48` or `198.51.100.0/28`, or `tunnel:<id>` for all prefixes of a tunnel. |
-| IPv6 / IPv4 ban unit | The block a censor may ban, as a prefix length: any `/1`-`/128` for IPv6 (usual `/64`, `/56`, `/48`), any `/1`-`/32` for IPv4 (usual `/32`, `/24`). A pool prefix longer than this value counts as one block. |
-| Canonical IPv6 / IPv4 | The address clients put in their config. Required for static prefixes; a pool made of a tunnel defaults to the first address of the tunnel prefix. It must not be a next hop of this host. An address already assigned to an interface is allowed (it is not copied to `lo`). A tunnel of type `none` always needs an explicit address. Addresses handed out never include the network, the broadcast, the canonical one or the first host of an IPv4 prefix (the usual gateway). |
+| Blocked subnet size, IPv6 | The subnet size a censor may block whole, as a prefix length: any `/1`-`/128` (usual `/64`, `/56`, `/48`). A pool prefix longer than this value counts as one block. Empty: `64`. |
+| Blocked block size, IPv4 | The same for IPv4: any `/1`-`/32` (usual `/32`, `/24`). Empty: `32`. |
+| Main server address, IPv6 | The address the service listens on and clients put in their config; all pool addresses lead to it (`canonical`). Required for static prefixes; a pool made of a tunnel defaults to the first address of the tunnel prefix. It must not be a next hop of this host. An address already assigned to an interface is allowed (it is not copied to `lo`). A tunnel of type `none` always needs an explicit address. Addresses handed out never include the network, the broadcast, the main address or the first host of an IPv4 prefix (the usual gateway). |
+| Main server address, IPv4 | The same for IPv4. Required for your own IPv4 prefixes. |
 
-The canonical address is also assigned to the local interface, so the panel host
+The main server address is also assigned to the local interface, so the panel host
 accepts traffic to it.
 
 ## Inbound lanes
 
-A lane is what is open on the server: it binds a **local** inbound (chosen from the list of this panel's inbounds) to a pool. To use a lane on another node,
+A lane is what is open on the server: it binds a **local** inbound (chosen from the list of this panel's inbounds; inbounds of nodes are not shown) to a pool. To use a lane on another node,
 configure it on that node: the node publishes its pools and lanes, and the
 master builds subscriptions from them.
 
+Fields of the **Inbound lanes** tab, in form order:
+
 | Field | Meaning |
 | --- | --- |
-| Lane | `hop`, `mirror`, `canonical` or `spray` ([what they are](/docs/pools)). |
+| Inbound | The inbound of this panel that answers on the pool. Chosen from a list. |
+| Lane | **Hop (apps, phones)**, **Mirror (routers)**, **Canonical (routers)** or **Spray (routers)** ([what they are](/docs/pools)). |
+| Pool | The pool of addresses this lane uses. |
+| Enabled | Turn it off to keep the settings without using the lane. |
 | First / last server port | The server ports of this lane. Lanes of one inbound must not overlap. |
 | First / last client port | Mirror and spray only: client source ports. Each epoch uses one half of the range, even epochs one half and odd epochs the other. |
-| Addresses, ports, client ports, clients | Sizing overrides; `0` derives them. |
-| Epoch period | Seconds; `0` keeps the tables until something changes. |
+| Addresses in use, Server ports in use, Client ports in use, Expected clients | Sizing overrides; `0` derives them. |
+| Rotation period (seconds) | `0` keeps the tables until something changes (an edit of the pool or lane, or the **New epoch** button). |
 
 Lanes that rewrite the source address of replies (mirror, canonical, spray) refuse a pool
 that spans several egresses (several tunnels, or a tunnel and a native prefix of one family):
-a reply could leave through the wrong one. Use one tunnel per pool, or lane canonical.
+a reply could leave through the wrong one. Use one tunnel per pool, or the canonical lane.
 
-The **Inbound lanes** table shows per lane: the state (up, error with the nft message, off),
-the packets and bytes matched by its rules, the epoch in force now and, for `hop`, an estimate
-of the conntrack entries the lane may hold (4 per client) next to the limit of this host.
+The table on the **Inbound lanes** tab shows per lane: the **Status** (**Up**, **Error** with the nft message, **Off**),
+the **Packets** and **Traffic** matched by its rules, the **Epoch now** and, for `hop`, an estimate
+of the **Conntrack** entries the lane may hold (4 per client) next to the limit of this host.
 
 The server side is a dedicated nftables table per inbound (`lucx_pool_<id>`).
 The panel only ever replaces or removes tables it created, and it checks the
-rules with `nft -c` before loading them. **New epoch** rotates immediately.
+rules with `nft -c` before loading them. The **New epoch** button rotates immediately.
 
 ## Profiles
 
-A profile is what the client gets: the lane type, how it picks a path and how many
+A profile is what the client gets: the lane, how it chooses an address and how many
 addresses it gets per host. It is the client policy, not a binding to one inbound:
 one profile serves the hosts of every inbound, because a host finds its lane from
 its own inbound. Adding the first `hop` lane creates a profile named `hop`
-(`hop-default` if the name is taken) with pick `interval`, `20-40` seconds and 8
+(`hop-default` if the name is taken) with **By interval**, `20-40` seconds and 8
 addresses per host, so a host can use it right away.
+
+Fields of the **Profiles** tab, in form order:
 
 | Field | Meaning |
 | --- | --- |
-| Lane, path choice | The pair is validated: `packet` is refused for `hop`, `mirror` goes with the mirror lane. On nftables and OpenWrt, `hop` rules use `session` only: conntrack keeps the first path of a connection while it lives, so rotating would not move it. |
-| Interval | Seconds, at least 5. `hop` accepts a range such as `20-40`. |
-| Addresses per host | How many addresses of the main family a host entry expands to (the other family gets up to two as a fallback). |
-| Lane for an AWG outbound | Optional. Needed only when an AWG outbound uses the profile: pick the server lane it connects to, local or on a node (the list comes from the lanes of this panel and the hello of each node). The choice fixes the lane type, so the lane field is hidden. Leave it empty for hosts. |
+| Name | A short unique name of the profile. |
+| Lane | Hidden when a **Lane for an AWG outbound** is chosen: that lane fixes the type itself. |
+| How the address is chosen | **Per packet** (`packet`), **By interval** (`interval`), **Per session** (`session`) or **By source port** (`mirror`). The pair with the lane is validated: **Per packet** is refused for `hop`, **By source port** goes with the mirror lane. On nftables and OpenWrt, `hop` rules use `session` only: conntrack keeps the first path of a connection while it lives, so rotating would not move it. If unsure, choose **Per session**. |
+| Switch interval (seconds) | Only for **By interval**. At least 5. `hop` accepts a range such as `20-40`. |
+| Addresses per host | How many addresses of the main family a host entry expands to (the other family gets up to two as a fallback). Allowed 0-64. |
+| Lane for an AWG outbound (optional) | Needed only when an AWG outbound uses the profile: pick the server lane it connects to, local or on a node (the list comes from the lanes of this panel and the hello of each node). The choice fixes the lane, so the **Lane** field is hidden. Leave it empty for hosts: the lane is found from the host's inbound. |
+| Addresses in use, Server ports in use, Client ports in use | Sizing overrides; `0` derives them. |
 
 ### On a host
 
-In the host form, pick an **Address pool profile** (hop profiles only). The
+In the host form (page **Hosts**), pick an **Address pool profile** (hop profiles only). The
 subscription then lists several pool addresses for that host, IPv6 first or
 IPv4 first depending on the requester, each on a lane port. UDP transports also
 get a `udphop` final mask over the picked blocks. This is done by the subscription server.
@@ -70,8 +85,8 @@ Hosts whose lane is on a node are expanded by the subscription only; the panel s
 ### On an AWG outbound
 
 An AWG outbound with a profile applies the client rules on the panel machine
-itself, and rotates the interval pick with a timer. The outbound endpoint must
-be the pool's canonical address. The outbound gets a fixed local `ListenPort`
+itself, and rotates the **By interval** choice with a timer. The outbound endpoint must
+be the pool's main server address. The outbound gets a fixed local `ListenPort`
 when the profile is attached (mirror and spray need it to restore replies).
 
 ### Several variants of one inbound
@@ -81,4 +96,4 @@ named after the host remark: a host called `X mirror` with a mirror-capable prof
 called `X spray` give two clearly named groups of entries. Create one host per variant
 and give each its own remark and profile; clients pick the entry they want. Hosts only accept
 hop profiles (class A clients); mirror and spray variants for routers are the rules from the
-**Router rules** button, one per profile, and a router fetches the rules of the variant it needs.
+**Router rules** tab (or button), one per profile, and a router fetches the rules of the variant it needs.

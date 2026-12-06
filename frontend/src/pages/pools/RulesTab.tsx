@@ -25,7 +25,7 @@ import { keys } from '@/api/queryKeys';
 import { poolsApi, type SprayRulesBundle, type SprayRulesRequest } from '@/api/pools';
 
 import { PoolsIntro, renderOption } from './CrudTab';
-import { usePickOptions, usePoolsText } from './tabs';
+import { useLocalInboundOptions, usePickOptions, usePoolsText } from './tabs';
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -49,6 +49,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
     queryFn: () => poolsApi.lanes.list(),
   });
   const lanes = (data?.success ? (data.obj ?? []) : []).filter((l) => l.lane !== 'hop');
+  const inbounds = useLocalInboundOptions();
   // With a subscription the server picks the lane of its inbounds and builds the fetch URL itself.
   const bySub = Boolean(subId);
 
@@ -100,7 +101,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
       >
         <Form.Item
           name="laneId"
-          label={p('f.lane')}
+          label={p('f.laneRef')}
           tooltip={p('tip.laneRules')}
           rules={[{ required: !bySub, message: p('req.laneRules') }]}
         >
@@ -108,7 +109,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
             allowClear={bySub}
             options={lanes.map((l) => ({
               value: l.id,
-              label: `#${l.inboundId} ${l.lane}`,
+              label: `${inbounds.find((o) => o.value === l.inboundId)?.label ?? `#${l.inboundId}`} - ${l.lane}`,
             }))}
           />
         </Form.Item>
