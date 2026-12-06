@@ -2869,6 +2869,7 @@
         "previewEmpty": "このURLにはアウトバウンドが見つかりませんでした。",
         "refreshAll": "すべて更新",
         "statusOk": "OK",
+        "sprayLaneIgnored": "spray ルールを適用するのは AWG アウトバウンド（Xray → AWG アウトバウンド → .conf を貼り付け）のみで、アウトバウンド購読では適用されません",
         "toastUpdated": "サブスクリプションを更新しました",
         "addButton": "追加",
         "active": "有効なサブスクリプション",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "サーバーパネルのクライアントのリッスンポートから取得されます。変更するには、そこでクライアントを編集してください。",
         "laneStatus": "レーン",
         "laneFetched": "取得: {{time}}",
-        "laneWaiting": "最初の取得を待機中"
+        "laneWaiting": "最初の取得を待機中",
+        "laneEndpointReplaced": "エンドポイントをプールのメインアドレス {{addr}} に置き換えました"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

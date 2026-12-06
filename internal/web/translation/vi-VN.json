@@ -2869,6 +2869,7 @@
         "previewEmpty": "Không tìm thấy outbound nào tại URL này.",
         "refreshAll": "Cập nhật tất cả",
         "statusOk": "OK",
+        "sprayLaneIgnored": "Quy tắc spray chỉ do outbound AWG áp dụng (Xray → Outbound AWG → Dán .conf), không phải do đăng ký outbound",
         "toastUpdated": "Đã cập nhật đăng ký",
         "addButton": "Thêm",
         "active": "Đăng ký đang hoạt động",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Lấy từ cổng lắng nghe của client trong bảng điều khiển máy chủ. Để đổi, hãy sửa client ở đó.",
         "laneStatus": "Làn",
         "laneFetched": "Đã lấy: {{time}}",
-        "laneWaiting": "Đang chờ lần lấy đầu tiên"
+        "laneWaiting": "Đang chờ lần lấy đầu tiên",
+        "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

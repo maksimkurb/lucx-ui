@@ -2869,6 +2869,7 @@
         "previewEmpty": "Nenhuma saída encontrada nesta URL.",
         "refreshAll": "Atualizar todas",
         "statusOk": "OK",
+        "sprayLaneIgnored": "As regras spray só são aplicadas por uma saída AWG (Xray → Saídas AWG → Colar .conf), não por uma assinatura de saídas",
         "toastUpdated": "Assinatura atualizada",
         "addButton": "Adicionar",
         "active": "Assinaturas ativas",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Vem da porta de escuta do cliente no painel servidor. Para mudá-la, edite o cliente lá.",
         "laneStatus": "Faixa",
         "laneFetched": "Obtido: {{time}}",
-        "laneWaiting": "Aguardando a primeira obtenção"
+        "laneWaiting": "Aguardando a primeira obtenção",
+        "laneEndpointReplaced": "Endpoint substituído pelo endereço principal do pool {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

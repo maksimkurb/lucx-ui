@@ -2869,6 +2869,7 @@
         "previewEmpty": "No se encontraron salidas en esta URL.",
         "refreshAll": "Actualizar todo",
         "statusOk": "Correcto",
+        "sprayLaneIgnored": "Las reglas spray solo las aplica una salida AWG (Xray → Salidas AWG → Pegar .conf), no una suscripción de salidas",
         "toastUpdated": "Suscripción actualizada",
         "addButton": "Añadir",
         "active": "Suscripciones activas",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Se toma del puerto de escucha del cliente en el panel servidor. Para cambiarlo, edita allí al cliente.",
         "laneStatus": "Carril",
         "laneFetched": "Obtenido: {{time}}",
-        "laneWaiting": "Esperando la primera obtención"
+        "laneWaiting": "Esperando la primera obtención",
+        "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

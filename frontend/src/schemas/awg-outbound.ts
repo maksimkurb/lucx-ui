@@ -91,6 +91,7 @@ export const SprayLaneStatusSchema = z.object({
   lane: z.string().optional(),
   epoch: z.number().optional(),
   listenPort: z.number().optional(),
+  endpointReplacedBy: z.string().optional(),
 });
 
 export const AwgOutboundRowSchema = AwgOutboundSchema.extend({

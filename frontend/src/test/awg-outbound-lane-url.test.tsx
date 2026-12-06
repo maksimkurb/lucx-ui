@@ -99,6 +99,7 @@ describe('AWG outbound lane URL', () => {
                 lane: 'spray',
                 epoch: 4,
                 listenPort: 51821,
+                endpointReplacedBy: '[2001:db8::1]:51820',
                 error: 'listen port 51821 is already used',
               },
             },
@@ -110,5 +111,6 @@ describe('AWG outbound lane URL', () => {
     renderWithProviders(<AwgOutboundsTab />);
     expect(await screen.findByText('listen port 51821 is already used')).toBeTruthy();
     expect(screen.getByText(/Spray/)).toBeTruthy();
+    expect(screen.getByText(/Endpoint replaced by the pool main address/)).toBeTruthy();
   });
 });

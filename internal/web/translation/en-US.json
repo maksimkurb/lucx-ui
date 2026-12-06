@@ -2992,6 +2992,7 @@
         "previewEmpty": "No outbounds found at this URL.",
         "refreshAll": "Refresh all",
         "statusOk": "OK",
+        "sprayLaneIgnored": "Spray rules are applied only by an AWG outbound (Xray → AWG outbounds → Paste .conf), not by an outbound subscription",
         "toastUpdated": "Subscription updated",
         "addButton": "Add",
         "active": "Active subscriptions",
@@ -3331,7 +3332,8 @@
         "listenPortTip": "Taken from the client's listen port in the server panel. To change it, edit the client there.",
         "laneStatus": "Lane",
         "laneFetched": "Fetched: {{time}}",
-        "laneWaiting": "Waiting for the first fetch"
+        "laneWaiting": "Waiting for the first fetch",
+        "laneEndpointReplaced": "Endpoint replaced by the pool main address {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

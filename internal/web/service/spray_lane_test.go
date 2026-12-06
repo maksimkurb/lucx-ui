@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/awg"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraydoc"
@@ -305,5 +306,81 @@ func TestSprayLaneURLOfAnInbound(t *testing.T) {
 	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "hop")
 	if SprayLaneURL("p.example.com", "sub1", 1) != "" {
 		t.Fatal("a hop lane needs no outbound lane")
+	}
+}
+
+func laneEndpointOutbound(t *testing.T, f *laneFixture, endpoint string) *model.AwgOutbound {
+	t.Helper()
+	o := f.outbound(t, "")
+	st := fmt.Sprintf(`{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":%q,"s4":0}`, endpoint)
+	database.GetDB().Model(o).Update("settings", st)
+	return o
+}
+
+// The tunnel must dial the pool main address, or the client rules never match its packets.
+func TestFetchSprayLaneReplacesAForeignEndpointWithThePoolMainAddress(t *testing.T) {
+	for name, endpoint := range map[string]string{
+		"domain":     "awg.example.com:51820",
+		"other IPv4": "203.0.113.9:51820",
+		"other IPv6": "[2001:db8:ffff::9]:51820",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newLaneFixture(t)
+			o := laneEndpointOutbound(t, f, endpoint)
+			if err := FetchSprayLane(o.Id, time.Unix(1000, 0)); err != nil {
+				t.Fatal(err)
+			}
+			var row model.AwgOutbound
+			database.GetDB().First(&row, o.Id)
+			ci, ok := awg.ClientInstanceFromOutbound(&row)
+			if !ok || ci.Settings.Endpoint != "[2001:db8::1]:51820" {
+				t.Fatalf("the interface must use the main address, got %+v", ci.Settings.Endpoint)
+			}
+			if !strings.Contains(row.Settings, endpoint) {
+				t.Fatalf("the typed endpoint must stay in the settings: %s", row.Settings)
+			}
+			st := SprayLaneStatuses([]*model.AwgOutbound{&row}, 1000)[o.Id]
+			if st.EndpointReplacedBy != "[2001:db8::1]:51820" || st.Error != "" {
+				t.Fatalf("status %+v", st)
+			}
+			if got := SprayClientEntries(1000); len(got) != 1 || got[0].Params.ServerPort != 51820 || !got[0].Params.V6 {
+				t.Fatalf("entries %+v", got)
+			}
+		})
+	}
+}
+
+func TestFetchSprayLaneKeepsTheMainAddressEndpointAsItIs(t *testing.T) {
+	f := newLaneFixture(t)
+	o := f.outbound(t, "")
+	if err := FetchSprayLane(o.Id, time.Unix(1000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	var row model.AwgOutbound
+	database.GetDB().First(&row, o.Id)
+	if strings.Contains(row.Settings, "laneEndpoint") {
+		t.Fatalf("nothing to replace: %s", row.Settings)
+	}
+	if st := SprayLaneStatuses([]*model.AwgOutbound{&row}, 1000)[o.Id]; st.EndpointReplacedBy != "" {
+		t.Fatalf("status %+v", st)
+	}
+}
+
+func TestLaneEndpointIsDroppedWithTheLaneURL(t *testing.T) {
+	row := &model.AwgOutbound{Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"awg.example.com:51820","laneEndpoint":"[2001:db8::1]:51820"}`}
+	if ci, _ := awg.ClientInstanceFromOutbound(row); ci.Settings.Endpoint != "awg.example.com:51820" {
+		t.Fatalf("without a lane URL the typed endpoint applies, got %s", ci.Settings.Endpoint)
+	}
+}
+
+func TestPickDocLaneMatchesADomainByPort(t *testing.T) {
+	f := newLaneFixture(t)
+	for _, ep := range []string{"awg.example.com:51820", "203.0.113.9:51820", "[2001:db8::1]:51820"} {
+		if l, err := pickDocLane(*f.doc, ep); err != nil || l.Port != 51820 {
+			t.Fatalf("%s: %v", ep, err)
+		}
+	}
+	if _, err := pickDocLane(*f.doc, "awg.example.com:1"); err == nil {
+		t.Fatal("another port must not match")
 	}
 }

@@ -9765,7 +9765,7 @@
         "tags": [
           "AWG Outbounds"
         ],
-        "summary": "List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: \"up; handshake <duration> ago; rx=N tx=N\" when the interface is up, \"down (fallback to default route active — WARNING)\" when it is enabled but has no handshake (traffic is bypassing the VPN), or \"disabled\" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch and the listen port taken from the server. LucX-UI only.",
+        "summary": "List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: \"up; handshake <duration> ago; rx=N tx=N\" when the interface is up, \"down (fallback to default route active — WARNING)\" when it is enabled but has no handshake (traffic is bypassing the VPN), or \"disabled\" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch, the listen port taken from the server and, when the typed endpoint is not the pool main address, endpointReplacedBy: the main address the tunnel dials instead. LucX-UI only.",
         "operationId": "get_panel_api_awg_outbounds_list",
         "responses": {
           "200": {

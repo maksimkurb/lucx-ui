@@ -2869,6 +2869,7 @@
         "previewEmpty": "在此 URL 找不到任何出站。",
         "refreshAll": "全部重新整理",
         "statusOk": "正常",
+        "sprayLaneIgnored": "spray 規則只由 AWG 出站套用（Xray → AWG 出站 → 貼上 .conf），出站訂閱不會套用",
         "toastUpdated": "訂閱已更新",
         "addButton": "新增",
         "active": "啟用中的訂閱",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "取自伺服器面板中該客戶端的監聽連接埠。若要變更，請在該處編輯客戶端。",
         "laneStatus": "通道",
         "laneFetched": "取得時間：{{time}}",
-        "laneWaiting": "等待首次取得"
+        "laneWaiting": "等待首次取得",
+        "laneEndpointReplaced": "端點已替換為位址池主位址 {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

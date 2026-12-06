@@ -126,7 +126,8 @@ func fetchLaneBody(rawURL string) ([]byte, error) {
 	return body, nil
 }
 
-// pickDocLane finds the lane of the document that the endpoint of the outbound points at.
+// pickDocLane finds the lane of the document that the endpoint of the outbound points at: by the pool main
+// address and port, else by port alone (a domain or another address, which laneEndpoint replaces).
 func pickDocLane(doc spraydoc.Doc, endpoint string) (*spraydoc.Lane, error) {
 	host, portStr, err := net.SplitHostPort(strings.TrimSpace(endpoint))
 	if err != nil {
@@ -134,19 +135,22 @@ func pickDocLane(doc spraydoc.Doc, endpoint string) (*spraydoc.Lane, error) {
 	}
 	port, _ := strconv.Atoi(portStr)
 	addr, _ := netip.ParseAddr(host)
-	var hit []*spraydoc.Lane
+	var exact, byPort []*spraydoc.Lane
 	for i := range doc.Lanes {
 		l := &doc.Lanes[i]
 		if l.Port != port {
 			continue
 		}
+		byPort = append(byPort, l)
 		if addr.IsValid() {
-			spec, err := l.Spec()
-			if err != nil || (addr != spec.Canonical6 && addr != spec.Canonical4) {
-				continue
+			if spec, err := l.Spec(); err == nil && (addr == spec.Canonical6 || addr == spec.Canonical4) {
+				exact = append(exact, l)
 			}
 		}
-		hit = append(hit, l)
+	}
+	hit := byPort
+	if len(exact) > 0 {
+		hit = exact
 	}
 	switch len(hit) {
 	case 0:
@@ -155,6 +159,32 @@ func pickDocLane(doc spraydoc.Doc, endpoint string) (*spraydoc.Lane, error) {
 		return hit[0], nil
 	}
 	return nil, fmt.Errorf("several lanes of the subscription are served on port %d: add ?inbound=<id> to the lane URL", port)
+}
+
+// laneEndpoint is the address the tunnel must dial for lane l: the client rules match the pool main
+// address, so a domain or another address is replaced by it (same family as an IP endpoint, else IPv6 first).
+// replaced is false when the endpoint already is the main address.
+func laneEndpoint(l *spraydoc.Lane, endpoint string) (eff string, replaced bool, err error) {
+	host, portStr, err := net.SplitHostPort(strings.TrimSpace(endpoint))
+	if err != nil {
+		return "", false, fmt.Errorf("endpoint %q: %w", endpoint, err)
+	}
+	spec, err := l.Spec()
+	if err != nil {
+		return "", false, err
+	}
+	addr, _ := netip.ParseAddr(host)
+	if addr.IsValid() && (addr == spec.Canonical6 || addr == spec.Canonical4) {
+		return endpoint, false, nil
+	}
+	main := spec.Canonical6
+	if !main.IsValid() || (addr.IsValid() && addr.Is4() && spec.Canonical4.IsValid()) {
+		main = spec.Canonical4
+	}
+	if !main.IsValid() {
+		return "", false, errors.New("the pool of the lane has no main address: set one in the server panel")
+	}
+	return net.JoinHostPort(main.String(), portStr), true, nil
 }
 
 func laneMode(o *model.AwgOutbound, lane addrpool.Lane) addrpool.Mode {
@@ -172,35 +202,44 @@ func laneInterval(o *model.AwgOutbound) int {
 }
 
 // laneURLTarget turns a spray.json document into the rules of the outbound; every refusal is a clear error.
-func laneURLTarget(o *model.AwgOutbound, doc spraydoc.Doc, now int64) (sprayclient.Entry, int, error) {
+// It also returns the endpoint the tunnel must dial, which is not always the typed one.
+func laneURLTarget(o *model.AwgOutbound, doc spraydoc.Doc, now int64) (sprayclient.Entry, int, string, error) {
 	var st struct {
 		Endpoint string `json:"endpoint"`
 	}
 	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
-		return sprayclient.Entry{}, 0, err
+		return sprayclient.Entry{}, 0, "", err
 	}
 	l, err := pickDocLane(doc, st.Endpoint)
 	if err != nil {
-		return sprayclient.Entry{}, 0, err
+		return sprayclient.Entry{}, 0, "", err
+	}
+	eff, _, err := laneEndpoint(l, st.Endpoint)
+	if err != nil {
+		return sprayclient.Entry{}, 0, "", err
+	}
+	o, err = withEndpoint(o, eff)
+	if err != nil {
+		return sprayclient.Entry{}, 0, "", err
 	}
 	lane := addrpool.Lane(l.Lane)
 	mode := laneMode(o, lane)
 	if err := addrpool.ValidatePickLane(lane, mode); err != nil {
-		return sprayclient.Entry{}, 0, err
+		return sprayclient.Entry{}, 0, "", err
 	}
 	if (lane == addrpool.LaneSpray || lane == addrpool.LaneMirror) && l.ListenPort < 1 {
-		return sprayclient.Entry{}, 0, errors.New("the server gave this client no listen port: open the client in the server panel and set one")
+		return sprayclient.Entry{}, 0, "", errors.New("the server gave this client no listen port: open the client in the server panel and set one")
 	}
 	if l.ListenPort > 0 && takenPorts(o.Id)(l.ListenPort) {
-		return sprayclient.Entry{}, 0, fmt.Errorf("listen port %d of this client (set in the server panel) is already used on this panel by an inbound, a lane range or another outbound: change the port of the client in the server panel", l.ListenPort)
+		return sprayclient.Entry{}, 0, "", fmt.Errorf("listen port %d of this client (set in the server panel) is already used on this panel by an inbound, a lane range or another outbound: change the port of the client in the server panel", l.ListenPort)
 	}
 	spec, err := l.Spec()
 	if err != nil {
-		return sprayclient.Entry{}, 0, err
+		return sprayclient.Entry{}, 0, "", err
 	}
 	rl := remoteLane(spec, l.HelloLane)
 	e, err := outboundEntry(o, rl, lane, mode, laneInterval(o), l.S4, l.ListenPort, now)
-	return e, l.ListenPort, err
+	return e, l.ListenPort, eff, err
 }
 
 var errLaneNotFetched = errors.New("the lane of the subscription is not fetched yet")
@@ -215,7 +254,7 @@ func laneURLEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 	if err != nil {
 		return sprayclient.Entry{}, err
 	}
-	e, _, err := laneURLTarget(o, doc, now)
+	e, _, _, err := laneURLTarget(o, doc, now)
 	return e, err
 }
 
@@ -263,6 +302,48 @@ func setOutboundListenPort(o *model.AwgOutbound, port int) error {
 	return database.GetDB().Model(&model.AwgOutbound{}).Where("id = ?", o.Id).Update("settings", o.Settings).Error
 }
 
+// withEndpoint is a copy of o whose settings dial endpoint.
+func withEndpoint(o *model.AwgOutbound, endpoint string) (*model.AwgOutbound, error) {
+	var st map[string]any
+	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
+		return nil, err
+	}
+	st["endpoint"] = endpoint
+	b, err := json.Marshal(st)
+	if err != nil {
+		return nil, err
+	}
+	cp := *o
+	cp.Settings = string(b)
+	return &cp, nil
+}
+
+// setOutboundLaneEndpoint stores the endpoint the tunnel dials next to the typed one; "" or the typed
+// endpoint itself clears it. The kernel interface reads it through awg.ClientInstanceFromOutbound.
+func setOutboundLaneEndpoint(o *model.AwgOutbound, eff string) error {
+	var st map[string]any
+	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
+		return err
+	}
+	if typed, _ := st["endpoint"].(string); strings.TrimSpace(typed) == eff {
+		eff = ""
+	}
+	if cur, _ := st["laneEndpoint"].(string); cur == eff {
+		return nil
+	}
+	if eff == "" {
+		delete(st, "laneEndpoint")
+	} else {
+		st["laneEndpoint"] = eff
+	}
+	b, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	o.Settings = string(b)
+	return database.GetDB().Model(&model.AwgOutbound{}).Where("id = ?", o.Id).Update("settings", o.Settings).Error
+}
+
 // FetchSprayLane fetches the spray.json of outbound id, checks it against this panel and stores it.
 // A failure keeps the last good copy and records the error.
 func FetchSprayLane(id int, now time.Time) error {
@@ -285,8 +366,11 @@ func FetchSprayLane(id int, now time.Time) error {
 		if err != nil {
 			return err
 		}
-		_, listen, err := laneURLTarget(&o, doc, now.Unix())
+		_, listen, eff, err := laneURLTarget(&o, doc, now.Unix())
 		if err != nil {
+			return err
+		}
+		if err := setOutboundLaneEndpoint(&o, eff); err != nil {
 			return err
 		}
 		if listen > 0 {
@@ -369,6 +453,8 @@ type SprayLaneStatus struct {
 	Lane       string `json:"lane,omitempty"`
 	Epoch      int    `json:"epoch,omitempty"`
 	ListenPort int    `json:"listenPort,omitempty"`
+	// EndpointReplacedBy is the pool main address the tunnel dials instead of the typed endpoint.
+	EndpointReplacedBy string `json:"endpointReplacedBy,omitempty"`
 }
 
 // SprayLaneStatuses reports the fetch state of every outbound that has a lane URL, keyed by outbound id.
@@ -389,6 +475,9 @@ func SprayLaneStatuses(outs []*model.AwgOutbound, now int64) map[int]SprayLaneSt
 				_ = json.Unmarshal([]byte(o.Settings), &ep)
 				if l, err := pickDocLane(doc, ep.Endpoint); err == nil {
 					st.Lane, st.ListenPort = l.Lane, l.ListenPort
+					if eff, replaced, err := laneEndpoint(l, ep.Endpoint); err == nil && replaced {
+						st.EndpointReplacedBy = eff
+					}
 					st.Epoch = addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)
 				}
 			}

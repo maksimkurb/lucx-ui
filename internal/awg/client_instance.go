@@ -39,6 +39,9 @@ type ClientSettings struct {
 	// SprayLaneUrl is not part of the tunnel: ParseConf fills it from the "# lucx-lane:" comment of a
 	// subscription config, so the outbound form can prefill its lane URL.
 	SprayLaneUrl string `json:"sprayLaneUrl,omitempty"`
+	// LaneEndpoint is what the panel dials instead of Endpoint when the outbound takes a lane from a
+	// subscription: the pool main address, which the lane rules match. Ignored without a lane URL.
+	LaneEndpoint string `json:"laneEndpoint,omitempty"`
 	// Keepalive is PersistentKeepalive (peer-level). AWG3 accepts single or
 	// range ("25" / "15-25") via u16_range_t. Empty/"0" = off. AwgTimer so a
 	// provider .conf range survives ParseConf (mirrors device timers, lucx.74).
@@ -107,6 +110,9 @@ func ClientInstanceFromOutbound(o *model.AwgOutbound) (ClientInstance, bool) {
 	s.PublicKey = strings.TrimSpace(s.PublicKey)
 	s.Endpoint = strings.TrimSpace(s.Endpoint)
 	s.SourceIP = strings.TrimSpace(s.SourceIP)
+	if le := strings.TrimSpace(s.LaneEndpoint); le != "" && o.SprayLaneUrl != "" {
+		s.Endpoint = le
+	}
 	if s.Address == "" || s.PublicKey == "" || s.Endpoint == "" {
 		return ClientInstance{}, false
 	}
