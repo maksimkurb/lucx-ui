@@ -36,6 +36,11 @@ mapfile -t PKG_FILES < <(find internal/awg internal/lucx -name '*.go' 2>/dev/nul
 # LucX-файлы вне изолированных пакетов и без LUCX-HOOK маркеров (новые файлы
 # веб-слоя туннельных сайдкаров — SPDX-заголовок есть, маркера нет).
 EXTRA_FILES=(
+    internal/sub/spray_nft.go
+    internal/web/service/spray_hello.go
+    internal/web/service/spray_hello_test.go
+    internal/web/service/spray_rules.go
+    internal/web/service/spray_rules_test.go
     internal/web/service/awg_import.go
     internal/web/service/awg_host.go
     internal/web/service/awg_host_tail_test.go
@@ -55,6 +60,13 @@ EXTRA_FILES=(
     internal/web/service/backup_site_files.go
     internal/web/service/backup_site_files_test.go
     internal/web/controller/sidecar_outbound.go
+    internal/web/controller/address_pool.go
+    internal/web/service/address_pool.go
+    internal/web/service/address_pool_test.go
+    internal/web/service/ip6tunnel.go
+    internal/web/job/pool_job.go
+    internal/database/migrate_address_pool_test.go
+    internal/database/model/address_pool.go
 )
 
 FILES=$(printf '%s\n' "${HOOK_FILES[@]}" "${PKG_FILES[@]}" "${EXTRA_FILES[@]}" | sort -u | grep -v '^$')

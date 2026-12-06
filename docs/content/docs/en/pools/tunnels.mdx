@@ -1,0 +1,49 @@
+---
+title: IPv6 tunnels from any broker
+description: Bring a routed IPv6 prefix to the panel host with a 6in4, GRE or WireGuard tunnel, and keep it healthy.
+icon: Cable
+---
+
+A tunnel gives the machine a routed prefix. The panel does not care which
+broker it comes from: you describe the tunnel, the panel brings it up, routes
+the prefix and watches its health. Nothing is hardcoded to one provider.
+
+## Types
+
+| Type | Use it for |
+| --- | --- |
+| `sit` | 6in4 (IP protocol 41). Hurricane Electric and many VPS providers. |
+| `gre` | GRE over IPv4. |
+| `ip6gre` | GRE over IPv6. |
+| `wireguard` | Brokers that hand out a WireGuard config. Needs a private key and the peer public key. |
+| `none` | The interface already exists (for example native IPv6 from the host); the panel only routes the prefix. |
+
+## Add a tunnel
+
+1. Open **Address pools**, tab **Tunnels**, press **Add**.
+2. Fill in the type, the **broker endpoint** (its IPv4 for `sit`/`gre`, `host:port` for WireGuard),
+   the inner addresses the broker gave you, and the **routed prefixes** (one per line).
+3. If the broker needs to know your changing IPv4 (a dynamic address), put its
+   update URL in **Endpoint update URL**. `{ip}` is replaced with the current
+   IPv4 and `{secret}` with the secret; the secret is never written to the log.
+4. Save. The interface is named `lx6t<id>`, it gets its own routing table and
+   rules tagged so the panel can remove only what it created.
+
+Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` as a member.
+
+## Status
+
+| State | Meaning |
+| --- | --- |
+| Waiting | Never came up yet. Brokers activate with a delay, so the panel waits up to 15 minutes before calling it an error. |
+| Up | The broker's inner address answers and a probe from a pool address reaches the outside. |
+| Error | It was up and three probes in a row failed. A down event is published to the notification bus. |
+
+## Notes
+
+- The pool's canonical IPv6 is added to the local interface so the host
+  accepts traffic sent to it.
+- A broker that routes you a `/48` or `/64` is enough; you do not need to
+  configure each address.
+- If IPv6 does not work from the host at all, check that protocol 41 is not
+  blocked by your hosting provider ([troubleshooting](/docs/pools/troubleshooting)).

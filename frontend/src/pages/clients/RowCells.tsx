@@ -11,11 +11,15 @@ import {
 
 import { formatInboundLabel } from '@/lib/inbounds/label';
 import type { InboundOption } from '@/hooks/useClients';
+// LUCX-HOOK: router rules of a client's subscription
+import RouterRulesButton from '@/pages/pools/RouterRulesButton';
+// END LUCX-HOOK
 
 const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
 
 interface ClientRowActionsProps {
   email: string;
+  subId?: string;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
@@ -30,6 +34,7 @@ interface ClientRowActionsProps {
 // object of every client whose counters moved; the page resolves the live row.
 export const ClientRowActions = memo(function ClientRowActions({
   email,
+  subId,
   onShowQr,
   onShowInfo,
   onResetTraffic,
@@ -39,6 +44,9 @@ export const ClientRowActions = memo(function ClientRowActions({
   const { t } = useTranslation();
   return (
     <Space size={4}>
+      {/* LUCX-HOOK: router rules of a client's subscription */}
+      {subId && <RouterRulesButton subId={subId} name={email} compact />}
+      {/* END LUCX-HOOK */}
       <Tooltip title={t('pages.clients.qrCode')}>
         <Button
           size="small"

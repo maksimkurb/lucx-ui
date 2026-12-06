@@ -97,6 +97,7 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
   ],
   '/masking': ['masking', 'tproxy', 'cover', 'webproxy', 'sni'],
   // LUCX-HOOK: scanner guard palette entry
+  '/pools': ['pool', 'address', 'ipv6', 'tunnel', 'spray', 'lane', 'hop', 'mirror', 'router'],
   '/scanguard': ['scanner', 'guard', 'scanguard', 'ipset', 'rkn', 'blocklist'],
   // LUCX-HOOK: clean-ip palette entry
   '/cleanip': ['clean ip', 'cleanip', 'cloudflare', 'edge', 'cf', 'latency'],

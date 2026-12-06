@@ -22,6 +22,8 @@ export const AwgOutboundSettingsSchema = z.object({
   publicKey: z.string().default(''),
   psk: z.string().default(''),
   endpoint: z.string().default(''),
+  // Set by the server when a spray profile is attached; kept so a save does not change it.
+  listenPort: z.number().int().default(0),
   keepalive: z.preprocess(normalizeAwgTimer, z.string()).default('0'),
   allowedIPs: z.string().default('0.0.0.0/0, ::/0'),
   dns: z.string().default(''),
@@ -70,6 +72,7 @@ export const AwgOutboundSchema = z.object({
   remark: z.string().default(''),
   enable: z.boolean().default(true),
   settings: z.string().default(''),
+  sprayProfileId: z.number().int().default(0),
   created_at: z.number(),
   updated_at: z.number(),
 });

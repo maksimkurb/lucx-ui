@@ -154,3 +154,26 @@ func TestIsLucXOnlyProtocol(t *testing.T) {
 		t.Fatal("vless/mtproto are not lucx-only")
 	}
 }
+
+func TestPoolsAndLanesSurviveTheFeaturesBlob(t *testing.T) {
+	orig := &NodeInfo{
+		NodeType: TypeLucX, Features: []string{"awg"},
+		Pools: []HelloPool{{Id: 1, Name: "p", Prefixes: []string{"2001:db8::/48"}, Ban6: 64, Canonical6: "2001:db8::1"}},
+		Lanes: []HelloLane{{InboundId: 3, Port: 51820, Lane: "mirror", PoolId: 1, PortStart: 40000, PortEnd: 40999, PlanAddrs: 16, Epoch: 2}},
+	}
+	got := FromJSON(orig.ToJSON())
+	if len(got.Pools) != 1 || got.Pools[0].Canonical6 != "2001:db8::1" || len(got.Lanes) != 1 || got.Lanes[0].PlanAddrs != 16 || got.Lanes[0].Epoch != 2 {
+		t.Fatalf("pools and lanes lost: %+v", got)
+	}
+	if plain := FromJSON((&NodeInfo{NodeType: TypeLucX, Features: []string{"awg"}}).ToJSON()); plain.Pools != nil {
+		t.Fatal("a node without pools must not invent them")
+	}
+}
+
+func TestLocalHelloUsesExtras(t *testing.T) {
+	HelloExtras = func() ([]HelloPool, []HelloLane) { return []HelloPool{{Id: 7}}, []HelloLane{{InboundId: 1}} }
+	defer func() { HelloExtras = nil }()
+	if h := LocalHello(); len(h.Pools) != 1 || h.Pools[0].Id != 7 || len(h.Lanes) != 1 {
+		t.Fatalf("%+v", h)
+	}
+}

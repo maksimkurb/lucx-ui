@@ -261,6 +261,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	a.tunnelController = NewTunnelController(api.Group("/tunnel"))
 	RegisterPluginRoutes(api.Group("/plugins"))
 	// END LUCX-HOOK
+	// LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes, spray profiles.
+	NewPoolController(api)
+	// END LUCX-HOOK
 	// LUCX-HOOK: LucX capability probe for multi-node deploy gating.
 	// Masters call GET /panel/api/lucx/hello on remotes to learn nodeType/features.
 	_ = NewLucxController(api.Group("/lucx"))

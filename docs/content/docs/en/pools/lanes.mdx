@@ -1,0 +1,80 @@
+---
+title: Pools, lanes and profiles
+description: Reference for the fields of address pools, inbound lanes and spray profiles.
+icon: ListTree
+---
+
+## Pools
+
+| Field | Meaning |
+| --- | --- |
+| Prefixes | One per line: a prefix such as `2001:db8:1::/48` or `198.51.100.0/28`, or `tunnel:<id>` for all prefixes of a tunnel. |
+| IPv6 / IPv4 ban unit | The block a censor may ban (`/64`, `/56`, `/48`; `/32`, `/24`). |
+| Canonical IPv6 / IPv4 | The address clients put in their config. Required for static prefixes; a pool made of a tunnel defaults to the first address of the tunnel prefix. It must not be a next hop of this host. An address already assigned to an interface is allowed (it is not copied to `lo`). A tunnel of type `none` always needs an explicit address. Addresses handed out never include the network, the broadcast, the canonical one or the first host of an IPv4 prefix (the usual gateway). |
+
+The canonical address is also assigned to the local interface, so the panel host
+accepts traffic to it.
+
+## Inbound lanes
+
+A lane binds a **local** inbound to a pool. To use a lane on another node,
+configure it on that node: the node publishes its pools and lanes, and the
+master builds subscriptions from them.
+
+| Field | Meaning |
+| --- | --- |
+| Lane | `hop`, `mirror`, `canonical` or `spray` ([what they are](/docs/pools)). |
+| First / last server port | The server ports of this lane. Lanes of one inbound must not overlap. |
+| First / last client port | Mirror and spray only: client source ports. Each epoch uses one half of the range, even epochs one half and odd epochs the other. |
+| Addresses, ports, client ports, clients | Sizing overrides; `0` derives them. |
+| Epoch period | Seconds; `0` keeps the tables until something changes. |
+
+Lanes that rewrite the source address of replies (mirror, canonical, spray) refuse a pool
+that spans several egresses (several tunnels, or a tunnel and a native prefix of one family):
+a reply could leave through the wrong one. Use one tunnel per pool, or lane canonical.
+
+The **Inbound lanes** table shows per lane: the state (up, error with the nft message, off),
+the packets and bytes matched by its rules, the epoch in force now and, for `hop`, an estimate
+of the conntrack entries the lane may hold (4 per client) next to the limit of this host.
+
+The server side is a dedicated nftables table per inbound (`lucx_pool_<id>`).
+The panel only ever replaces or removes tables it created, and it checks the
+rules with `nft -c` before loading them. **New epoch** rotates immediately.
+
+## Profiles
+
+A profile is the client policy, attached to a host (class A) or an AWG
+outbound.
+
+| Field | Meaning |
+| --- | --- |
+| Lane, path choice | The pair is validated: `packet` is refused for `hop`, `mirror` goes with the mirror lane. On nftables and OpenWrt, `hop` rules use `session` only: conntrack keeps the first path of a connection while it lives, so rotating would not move it. |
+| Interval | Seconds, at least 5. `hop` accepts a range such as `20-40`. |
+| Addresses per host | How many addresses of the main family a host entry expands to (the other family gets up to two as a fallback). |
+| Pool, inbound, node | Which lane the profile points at. Set **node** when the lane lives on another node. |
+
+### On a host
+
+In the host form, pick an **Address pool profile** (hop profiles only). The
+subscription then lists several pool addresses for that host, IPv6 first or
+IPv4 first depending on the requester, each on a lane port. UDP transports also
+get a `udphop` final mask over the picked blocks. This is done by the subscription server.
+The panel builds host links only for WireGuard, AmneziaWG and MTProto inbounds; for those it
+expands the same way (addresses, lane ports, SNI), without a final mask because those protocols have none.
+Hosts whose lane is on a node are expanded by the subscription only; the panel shows the host address.
+
+### On an AWG outbound
+
+An AWG outbound with a profile applies the client rules on the panel machine
+itself, and rotates the interval pick with a timer. The outbound endpoint must
+be the pool's canonical address. The outbound gets a fixed local `ListenPort`
+when the profile is attached (mirror and spray need it to restore replies).
+
+### Several variants of one inbound
+
+Each host (or profile) on an inbound produces its own entries in the subscription,
+named after the host remark: a host called `X mirror` with a mirror-capable profile and a host
+called `X spray` give two clearly named groups of entries. Create one host per variant
+and give each its own remark and profile; clients pick the entry they want. Hosts only accept
+hop profiles (class A clients); mirror and spray variants for routers are the rules from the
+**Router rules** button, one per profile, and a router fetches the rules of the variant it needs.

@@ -1,3 +1,11 @@
 {
-  "pages": ["index", "guide", "config", "operations", "reference", "help"]
+  "pages": [
+    "index",
+    "guide",
+    "config",
+    "pools",
+    "operations",
+    "reference",
+    "help"
+  ]
 }

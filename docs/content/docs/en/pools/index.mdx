@@ -1,0 +1,84 @@
+---
+title: Address pools and path spraying
+description: Give clients many addresses and paths instead of one, so blocking one address or one path does not cut the service.
+icon: Shuffle
+---
+
+An **address pool** is a block of addresses (usually a routed IPv6 `/48` or `/64`
+from a tunnel broker, optionally with a few IPv4 addresses) that one inbound
+answers on. Instead of one IP and one port, a client reaches the server over
+many of them. A censor that bans one address, one port or one path only cuts
+a fraction of the traffic.
+
+Open **Address pools** in the sidebar. The page has five tabs:
+
+| Tab | What it holds |
+| --- | --- |
+| **Tunnels** | IPv6 tunnels that bring a routed prefix to this machine ([details](/docs/pools/tunnels)). |
+| **Pools** | Sets of prefixes with one canonical address. |
+| **Inbound lanes** | Bind an inbound to a pool and a port range, with a lane type. |
+| **Profiles** | The client policy: lane, how to pick the path, how many addresses. |
+| **Router rules** | The firewall rules a router or server needs for a lane. |
+
+## When to use it
+
+- The service address or port gets blocked and you want a fallback that does not
+  depend on a single IP.
+- You rent an IPv6 block from a broker (Hurricane Electric, a VPS provider, any
+  `/48` or `/64`) and want to use all of it, not one address.
+- A site-to-site link (router to router) should survive a block of one path.
+
+You do **not** need it when a single address is enough and nothing blocks it.
+
+## Class A and class B clients
+
+The lanes split clients in two classes. Pick the class first, then the lane.
+
+| | Class A | Class B |
+| --- | --- | --- |
+| Who | Phones, desktop apps, any client that only imports a subscription link | Routers, servers, anything with its own firewall (nftables) you control |
+| What the client does | Nothing special: it hops between the addresses it was given | Rewrites packets itself with generated rules |
+| Lanes | **hop** | **mirror**, **canonical**, **spray** |
+| How addresses reach the client | The subscription expands a host into several pool addresses (IPv6 first) | You apply the generated **Router rules** |
+| Typical transport | Hysteria, KCP, XHTTP/HTTP3 with a `udphop` mask; TCP transports get several addresses | WireGuard / AmneziaWG between sites |
+
+Class A is the default: attach a **profile** with lane `hop` to a host. Class B
+needs a rule set on the client side, see [OpenWrt setup](/docs/pools/openwrt).
+
+## How the lanes differ
+
+- **hop**: connection NAT on the server. Each new connection lands on a random
+  pool address and port. Works with ordinary clients because the server keeps
+  state.
+- **mirror**: stateless. The client source port tells the server which path the
+  packet took, and the server answers from the same pool address. No conntrack
+  load, so it suits a router that carries a lot of traffic.
+- **canonical**: stateless fold to one address. The client sends to many pool
+  addresses, replies come back from the canonical address.
+- **spray**: stateless. Both directions use random pool addresses and ports.
+  It cannot share an inbound with other lanes.
+
+The pick mode decides how the client chooses a path: `packet` (every packet),
+`interval` (on a timer), `session` (once per WireGuard session) or `mirror`
+(the source port). `packet` is refused for `hop` because every packet would
+open a conntrack entry, and `mirror` goes only with the mirror lane.
+
+## Sizing and epochs
+
+Sizes derive from the pool by default: the number of addresses follows the
+number of ban units (see below), server ports follow the lane's port range,
+client ports follow the client count. Override them per lane or per profile
+when you need to. Keep the conntrack budget in mind for `hop`.
+
+The tables are **deterministic**: the same pool, lane and epoch give the same
+addresses and ports on every machine, so servers and clients never exchange
+them. When the pool or lane changes, the **epoch** advances and everybody
+derives new tables; set an epoch period to rotate on a timer. The previous
+epoch stays valid for a while so established flows survive the switch.
+
+### Ban units
+
+Censors ban blocks, not single addresses. The pool picks addresses from
+different **ban units** first (an IPv6 `/64`, `/56` or `/48`; an IPv4 `/32` or
+`/24`): every unit once, then the rest proportionally. Choose the unit that
+matches how aggressively your censor bans.

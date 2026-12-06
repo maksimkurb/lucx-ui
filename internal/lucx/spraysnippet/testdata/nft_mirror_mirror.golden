@@ -1,0 +1,118 @@
+# lucx-ui address pool rules: lane mirror, pick mirror, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map s2a {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20021 : 2001:db8:1:471c:8509:73ff:308d:7476,
+            20024 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20028 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20031 : 2001:db8:1:d275:346e:4811:28af:1fa5,
+        }
+    }
+    map s2p {
+        typeof udp sport : udp dport
+        elements = {
+            20021 : 40648,
+            20024 : 40796,
+            20028 : 40796,
+            20031 : 40648,
+        }
+    }
+    map pick {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20021,
+            1 : 20024,
+            2 : 20028,
+            3 : 20031,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+    }
+}
+### /etc/lucx/spray.nft
+# lucx-ui address pool rules: lane mirror, pick mirror, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map s2a {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20021 : 2001:db8:1:471c:8509:73ff:308d:7476,
+            20024 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20028 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20031 : 2001:db8:1:d275:346e:4811:28af:1fa5,
+        }
+    }
+    map s2p {
+        typeof udp sport : udp dport
+        elements = {
+            20021 : 40648,
+            20024 : 40796,
+            20028 : 40796,
+            20031 : 40648,
+        }
+    }
+    map pick {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20021,
+            1 : 20024,
+            2 : 20028,
+            3 : 20031,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+    }
+}
+### /etc/lucx/refresh.sh
+#!/bin/sh
+tmp=/etc/lucx/.spray.nft.new
+curl -fsSo "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
+nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
+### /etc/systemd/system/lucx-spray.service
+[Unit]
+Description=Refresh lucx spray rules
+
+[Service]
+Type=oneshot
+ExecStart=/etc/lucx/refresh.sh
+### /etc/systemd/system/lucx-spray.timer
+[Unit]
+Description=Refresh lucx spray rules
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+### notes
+The rules live in their own nft table and never touch the router's firewall chains.
+Replies are untracked. A host firewall that drops everything but established traffic (ufw, firewalld) needs an accept rule for UDP from 2001:db8:1::1 port 51820.
+Replies arrive from pool addresses with no conntrack entry, so the rules fold them back without tracking.

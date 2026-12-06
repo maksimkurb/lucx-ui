@@ -1358,6 +1358,10 @@ type Host struct {
 
 	NodeGuids []string `json:"nodeGuids,omitempty" form:"nodeGuids" gorm:"serializer:jsonlenient;column:node_guids"`
 
+	// LUCX-HOOK: address-pool spray profile (0 = none).
+	SprayProfileId int `json:"sprayProfileId" form:"sprayProfileId" gorm:"column:spray_profile_id;default:0" example:"0"`
+	// END LUCX-HOOK
+
 	CreatedAt int64 `json:"createdAt" gorm:"autoCreateTime:milli"`
 	UpdatedAt int64 `json:"updatedAt" gorm:"autoUpdateTime:milli"`
 }

@@ -79,5 +79,6 @@ export const keys = {
   // LUCX-HOOK: scanner guard (ipset banning of RKN scanner subnets) + clean-ip tool
   scanguard: () => ['scanguard'] as const,
   cleanIp: () => ['cleanip'] as const,
+  pools: (kind: string) => ['pools', kind] as const,
   // END LUCX-HOOK
 } as const;

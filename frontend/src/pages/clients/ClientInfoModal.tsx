@@ -901,6 +901,7 @@ export default function ClientInfoModal({
                 state={wireguardDevices}
                 subLink={subLink}
                 clientEmail={client.email}
+                subId={client.subId}
                 configs={wgConfigs}
               />
             )}

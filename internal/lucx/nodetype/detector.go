@@ -52,20 +52,24 @@ var LucXOnlyProtocols = map[string]bool{
 }
 
 type NodeInfo struct {
-	NodeType       string   `json:"nodeType"`
-	Features       []string `json:"features"`
-	AWGVersion     string   `json:"awgVersion"`
-	MTProtoVersion string   `json:"mtprotoVersion"`
-	Version        string   `json:"version,omitempty"`
+	NodeType       string      `json:"nodeType"`
+	Features       []string    `json:"features"`
+	AWGVersion     string      `json:"awgVersion"`
+	MTProtoVersion string      `json:"mtprotoVersion"`
+	Version        string      `json:"version,omitempty"`
+	Pools          []HelloPool `json:"pools,omitempty"`
+	Lanes          []HelloLane `json:"lanes,omitempty"`
 }
 
 type lucxHelloResponse struct {
 	Success bool `json:"success"`
 	Obj     struct {
-		Version        string   `json:"version"`
-		Features       []string `json:"features"`
-		AWGVersion     string   `json:"awgVersion"`
-		MTProtoVersion string   `json:"mtprotoVersion"`
+		Version        string      `json:"version"`
+		Features       []string    `json:"features"`
+		AWGVersion     string      `json:"awgVersion"`
+		MTProtoVersion string      `json:"mtprotoVersion"`
+		Pools          []HelloPool `json:"pools"`
+		Lanes          []HelloLane `json:"lanes"`
 	} `json:"obj"`
 }
 
@@ -155,6 +159,8 @@ func DetectNodeTypeWithClient(ctx context.Context, client *http.Client, baseURL 
 		AWGVersion:     hello.Obj.AWGVersion,
 		MTProtoVersion: hello.Obj.MTProtoVersion,
 		Version:        hello.Obj.Version,
+		Pools:          hello.Obj.Pools,
+		Lanes:          hello.Obj.Lanes,
 	}, nil
 }
 
@@ -174,11 +180,13 @@ func (n *NodeInfo) ToJSON() string {
 		return ""
 	}
 	type featuresJSON struct {
-		NodeType       string   `json:"nodeType"`
-		Features       []string `json:"features"`
-		AWGVersion     string   `json:"awgVersion,omitempty"`
-		MTProtoVersion string   `json:"mtprotoVersion,omitempty"`
-		Version        string   `json:"version,omitempty"`
+		NodeType       string      `json:"nodeType"`
+		Features       []string    `json:"features"`
+		AWGVersion     string      `json:"awgVersion,omitempty"`
+		MTProtoVersion string      `json:"mtprotoVersion,omitempty"`
+		Version        string      `json:"version,omitempty"`
+		Pools          []HelloPool `json:"pools,omitempty"`
+		Lanes          []HelloLane `json:"lanes,omitempty"`
 	}
 	f := featuresJSON{
 		NodeType:       n.NodeType,
@@ -186,6 +194,8 @@ func (n *NodeInfo) ToJSON() string {
 		AWGVersion:     n.AWGVersion,
 		MTProtoVersion: n.MTProtoVersion,
 		Version:        n.Version,
+		Pools:          n.Pools,
+		Lanes:          n.Lanes,
 	}
 	if f.NodeType == "" {
 		f.NodeType = TypeVanilla
@@ -204,11 +214,13 @@ func FromJSON(s string) *NodeInfo {
 		return info
 	}
 	type featuresJSON struct {
-		NodeType       string   `json:"nodeType"`
-		Features       []string `json:"features"`
-		AWGVersion     string   `json:"awgVersion"`
-		MTProtoVersion string   `json:"mtprotoVersion"`
-		Version        string   `json:"version"`
+		NodeType       string      `json:"nodeType"`
+		Features       []string    `json:"features"`
+		AWGVersion     string      `json:"awgVersion"`
+		MTProtoVersion string      `json:"mtprotoVersion"`
+		Version        string      `json:"version"`
+		Pools          []HelloPool `json:"pools"`
+		Lanes          []HelloLane `json:"lanes"`
 	}
 	var f featuresJSON
 	if err := json.Unmarshal([]byte(s), &f); err != nil {
@@ -218,6 +230,7 @@ func FromJSON(s string) *NodeInfo {
 	info.AWGVersion = f.AWGVersion
 	info.MTProtoVersion = f.MTProtoVersion
 	info.Version = f.Version
+	info.Pools, info.Lanes = f.Pools, f.Lanes
 	switch strings.ToLower(strings.TrimSpace(f.NodeType)) {
 	case TypeLucX:
 		info.NodeType = TypeLucX

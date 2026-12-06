@@ -12,6 +12,7 @@ import {
   ApiOutlined,
   SettingOutlined,
   SafetyOutlined,
+  ShareAltOutlined,
   SwapOutlined,
   CompassOutlined,
   TagsOutlined,
@@ -35,6 +36,7 @@ const PluginManagerPage = lazy(() => import('@/pages/plugins/PluginManagerPage')
 const MaskingPage = lazy(() => import('@/pages/masking/MaskingPage'));
 const ScanguardPage = lazy(() => import('@/pages/scanguard/ScanguardPage'));
 const CleanIpPage = lazy(() => import('@/pages/cleanip/CleanIpPage'));
+const PoolsPage = lazy(() => import('@/pages/pools/PoolsPage'));
 // END LUCX-HOOK
 
 export interface PanelRoute {
@@ -70,6 +72,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
     component: ScanguardPage,
   },
   { path: '/cleanip', titleKey: 'menu.cleanip', icon: CompassOutlined, component: CleanIpPage },
+  { path: '/pools', titleKey: 'menu.pools', icon: ShareAltOutlined, component: PoolsPage },
   // END LUCX-HOOK
 ];
 

@@ -1,0 +1,235 @@
+// Copyright (c) 2026 LucX-UI Project.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// LucX-UI Component. Free for personal and educational use.
+// Commercial use (including VPN resale) requires explicit written permission from the author.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+// Package sprayclient applies client-side spray rules on this machine, for outbounds that
+// run here (AWG outbounds), and rotates the interval pick on a timer.
+package sprayclient
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraysnippet"
+)
+
+// TablePrefix names every table this package owns; nothing else is ever touched.
+const TablePrefix = "lucx_spray_"
+
+// Entry is one outbound's rule set. Key must be unique and stable, such as "awgo-3".
+type Entry struct {
+	Key    string
+	Params spraysnippet.Params
+}
+
+type runner func(stdin string, args ...string) (string, error)
+
+func execNft(stdin string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "nft", args...)
+	cmd.Stdin = strings.NewReader(stdin)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// Manager keeps the rule tables of the given entries loaded.
+type Manager struct {
+	mu      sync.Mutex
+	run     runner
+	now     func() time.Time
+	entries map[string]Entry
+	applied map[string]string
+	// fallback marks keys loaded from the interval variant, which Tick keeps rotating.
+	fallback map[string]bool
+	errs     map[string]string
+	stop     chan struct{}
+}
+
+var (
+	defaultMgr  *Manager
+	defaultOnce sync.Once
+)
+
+// GetManager returns the process-wide manager.
+func GetManager() *Manager {
+	defaultOnce.Do(func() { defaultMgr = newManager(execNft, time.Now) })
+	return defaultMgr
+}
+
+func newManager(r runner, now func() time.Time) *Manager {
+	return &Manager{run: r, now: now, entries: map[string]Entry{}, applied: map[string]string{}, fallback: map[string]bool{}, errs: map[string]string{}}
+}
+
+func tableName(key string) string {
+	var b strings.Builder
+	for _, r := range key {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return TablePrefix + b.String()
+}
+
+func (m *Manager) render(e Entry, now time.Time) (string, string, error) {
+	p := e.Params
+	p.Format = spraysnippet.FormatNft
+	p.Table = tableName(e.Key)
+	if p.IntervalSec > 0 {
+		p.Slot = int(now.Unix() / int64(p.IntervalSec))
+	}
+	b, err := spraysnippet.Render(p)
+	if err != nil {
+		return "", "", err
+	}
+	return b.Nft, b.Fallback, nil
+}
+
+// Reconcile makes the loaded tables match entries: changed ones are replaced atomically, removed ones deleted.
+func (m *Manager) Reconcile(entries []Entry) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	next := make(map[string]Entry, len(entries))
+	for _, e := range entries {
+		next[e.Key] = e
+	}
+	for k := range m.applied {
+		if _, ok := next[k]; !ok {
+			m.drop(k)
+		}
+	}
+	m.sweep(next)
+	m.entries = next
+	now := m.now()
+	for _, e := range entries {
+		m.apply(e, now)
+	}
+}
+
+// sweep removes tables of this package that no entry wants, such as the ones a crashed panel left behind.
+func (m *Manager) sweep(want map[string]Entry) {
+	out, err := m.run("", "list", "tables")
+	if err != nil {
+		return
+	}
+	keep := map[string]bool{}
+	for k := range want {
+		keep[tableName(k)] = true
+	}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 3 && f[0] == "table" && f[1] == "inet" && strings.HasPrefix(f[2], TablePrefix) && !keep[f[2]] {
+			if o, err := m.run("", "delete", "table", "inet", f[2]); err != nil {
+				logger.Warningf("spray client: delete %s: %v %s", f[2], err, strings.TrimSpace(o))
+			}
+		}
+	}
+}
+
+func (m *Manager) drop(key string) {
+	if out, err := m.run("", "delete", "table", "inet", tableName(key)); err != nil {
+		logger.Warningf("spray client: delete %s: %v %s", tableName(key), err, strings.TrimSpace(out))
+	}
+	delete(m.applied, key)
+	delete(m.fallback, key)
+	delete(m.errs, key)
+}
+
+func (m *Manager) apply(e Entry, now time.Time) {
+	text, fallback, err := m.render(e, now)
+	if err != nil {
+		m.errs[e.Key] = err.Error()
+		return
+	}
+	if m.applied[e.Key] == text && !m.fallback[e.Key] || (m.fallback[e.Key] && m.applied[e.Key] == fallback) {
+		return
+	}
+	if out, err := m.run(text, "-f", "-"); err != nil {
+		if fallback == "" || !strings.Contains(out, "jhash") {
+			m.errs[e.Key] = fmt.Sprintf("%v: %s", err, strings.TrimSpace(out))
+			logger.Warningf("spray client: apply %s: %s", e.Key, m.errs[e.Key])
+			return
+		}
+		// The kernel has no jhash on the transport header: load the variant that picks by address only.
+		if out, err := m.run(fallback, "-f", "-"); err != nil {
+			m.errs[e.Key] = fmt.Sprintf("%v: %s", err, strings.TrimSpace(out))
+			return
+		}
+		delete(m.errs, e.Key)
+		m.applied[e.Key], m.fallback[e.Key] = fallback, true
+		return
+	}
+	delete(m.errs, e.Key)
+	m.applied[e.Key], m.fallback[e.Key] = text, false
+}
+
+// Tick reloads the entries whose interval slot has moved on at time now.
+func (m *Manager) Tick(now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range m.entries {
+		if e.Params.Pick == addrpool.PickInterval || m.fallback[e.Key] {
+			m.apply(e, now)
+		}
+	}
+}
+
+// Errors reports the last apply error per key.
+func (m *Manager) Errors() map[string]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]string, len(m.errs))
+	for k, v := range m.errs {
+		out[k] = v
+	}
+	return out
+}
+
+// Start runs the interval goroutine; it is safe to call twice.
+func (m *Manager) Start() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stop != nil {
+		return
+	}
+	m.stop = make(chan struct{})
+	go func(stop chan struct{}) {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				m.Tick(m.now())
+			}
+		}
+	}(m.stop)
+}
+
+// StopAll stops the goroutine and removes every table it loaded.
+func (m *Manager) StopAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stop != nil {
+		close(m.stop)
+		m.stop = nil
+	}
+	for k := range m.applied {
+		m.drop(k)
+	}
+	m.entries = map[string]Entry{}
+}

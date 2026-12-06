@@ -12,11 +12,13 @@ package model
 // freedom outbound (bound to that interface) into the Xray config so routing
 // rules can send traffic through the upstream VPN.
 type AwgOutbound struct {
-	Id        int    `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
-	Tag       string `json:"tag" form:"tag" gorm:"uniqueIndex;not null"`
-	Remark    string `json:"remark" form:"remark"`
-	Enable    bool   `json:"enable" form:"enable" gorm:"default:true"`
-	Settings  string `json:"settings" form:"settings"`
-	CreatedAt int64  `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt int64  `json:"updated_at" gorm:"autoUpdateTime"`
+	Id       int    `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
+	Tag      string `json:"tag" form:"tag" gorm:"uniqueIndex;not null"`
+	Remark   string `json:"remark" form:"remark"`
+	Enable   bool   `json:"enable" form:"enable" gorm:"default:true"`
+	Settings string `json:"settings" form:"settings"`
+	// SprayProfileId selects the client path rules applied on this outbound (0 = none).
+	SprayProfileId int   `json:"sprayProfileId" form:"sprayProfileId" gorm:"column:spray_profile_id;default:0"`
+	CreatedAt      int64 `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt      int64 `json:"updated_at" gorm:"autoUpdateTime"`
 }

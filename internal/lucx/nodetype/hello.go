@@ -16,15 +16,22 @@ type HelloObj struct {
 	Features       []string `json:"features" example:"[\"awg\",\"mtproto\",\"naive\",\"olcrtc\",\"qwdtt\",\"mieru\",\"trusttunnel\",\"anytls\",\"cluster\"]"`
 	AWGVersion     string   `json:"awgVersion" example:"v3.0.20260730"`
 	MTProtoVersion string   `json:"mtprotoVersion" example:""`
+	// Pools and Lanes publish the node's address pools and inbound lanes (empty when unused).
+	Pools []HelloPool `json:"pools,omitempty"`
+	Lanes []HelloLane `json:"lanes,omitempty"`
 }
 
 func LocalHello() HelloObj {
 	hs := awg.CollectHostStatus()
 	features := make([]string, len(DefaultLucXFeatures))
 	copy(features, DefaultLucXFeatures)
-	return HelloObj{
+	h := HelloObj{
 		Version:    config.GetPanelVersion(),
 		Features:   features,
 		AWGVersion: hs.Version,
 	}
+	if HelloExtras != nil {
+		h.Pools, h.Lanes = HelloExtras()
+	}
+	return h
 }

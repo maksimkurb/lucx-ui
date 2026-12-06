@@ -138,7 +138,8 @@
     "themeLight": "Svetlá",
     "themeDark": "Tmavá",
     "themeUltraDark": "Ultra tmavá",
-    "themeSystem": "Systém"
+    "themeSystem": "Systém",
+    "pools": "Adresné pooly"
   },
   "pages": {
     "plugins": {
@@ -1775,7 +1776,8 @@
         "tags": "Značky",
         "nodeGuids": "Servery",
         "excludeFromSubTypes": "Vynechať z formátov",
-        "inheritAddress": "Preberá sa"
+        "inheritAddress": "Preberá sa",
+        "sprayProfile": "Profil adresného poolu"
       },
       "hints": {
         "address": "Prázdne pole preberie adresu samotného vstupu.",
@@ -1786,7 +1788,8 @@
         "allowInsecure": "Vynechať overenie certifikátu TLS (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Jedna hodnota trasy VLESS (0-65535) vložená do UUID, napr. 443. Prázdne pole znamená žiadnu trasu.",
         "mihomoX25519": "Len pre Mihomo: použiť obyčajný REALITY hello s X25519 bez ML-KEM (support-x25519mlkem768: false). Pre servery s Xray-core starším ako 26.9.8, ktoré ML-KEM nevyžadujú.",
-        "remark": "Bežný názov tejto adresy servera. Vložte {{HOST}} do šablóny poznámky, aby sa zahrnul do názvov konfigurácií."
+        "remark": "Bežný názov tejto adresy servera. Vložte {{HOST}} do šablóny poznámky, aby sa zahrnul do názvov konfigurácií.",
+        "sprayProfile": "Rozvinie tohto hostiteľa do adries poolu s pruhom hop. Nechajte prázdne, ak má zostať jedna adresa."
       },
       "remarkVars": {
         "title": "Premenné šablóny",
@@ -3315,7 +3318,8 @@
         "test": "Test",
         "testOk": "Tunnel OK",
         "deleteConfirm": "Delete this AWG outbound?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Použije pravidlá ciest profilu na tomto stroji pre outbound; koncový bod musí byť kanonická adresa poolu."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3795,6 +3799,116 @@
           "downloaded": "Binárka AIVPN stiahnutá",
           "deleted": "Binárka AIVPN odstránená"
         }
+      }
+    },
+    "pools": {
+      "title": "Adresné pooly a rozptyl ciest",
+      "subtitle": "Dajte klientom veľa adries namiesto jednej, aby blokovanie jednej adresy alebo cesty službu neprerušilo.",
+      "guide": "Klienti triedy A (telefóny, aplikácie) len stiahnu odber: dostanú viac adries z poolu a prepínajú medzi nimi (lane hop). Klienti triedy B (routery, servery s nftables) prepisujú pakety sami: používajú mirror, canonical alebo spray a potrebujú pravidlá pre router.",
+      "tabs": {
+        "tunnels": "Tunely",
+        "pools": "Pooly",
+        "lanes": "Pruhy príchodzích",
+        "profiles": "Profily",
+        "rules": "Pravidlá pre router"
+      },
+      "intro": {
+        "tunnels": "IPv6 tunel privedie na tento stroj smerovaný prefix od ľubovoľného poskytovateľa (6in4, GRE alebo WireGuard). Pooly môžu používať jeho prefixy.",
+        "pools": "Pool je množina prefixov, na ktoré tento server odpovedá, s jednou kanonickou adresou, ktorú klienti zapíšu do konfigurácie.",
+        "lanes": "Pruh spôsobí, že príchodzie pripojenie odpovedá na celý pool v rozsahu portov. Hop je pre klientov odberu; mirror, canonical a spray sú pre klientov s vlastnými pravidlami.",
+        "profiles": "Profil je politika klienta: ktorý pruh, ako vyberať cestu a koľko adries vydať. Priraďte ho hostiteľovi alebo AWG outboundu.",
+        "rules": "Vygenerujte pravidlá firewallu, ktoré router alebo server potrebuje pre pruh. Router si ich môže sťahovať cez cron zo servera odberu na <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Názov",
+        "type": "Typ",
+        "remote": "Koncový bod poskytovateľa",
+        "local": "Lokálna adresa",
+        "innerLocal": "Vnútorná lokálna adresa",
+        "innerRemote": "Vnútorná vzdialená adresa",
+        "prefixes": "Smerované prefixy",
+        "wgPrivateKey": "Súkromný kľúč WireGuard (prázdne ponechá)",
+        "wgPeerPublicKey": "Verejný kľúč protistrany WireGuard",
+        "updateUrl": "URL aktualizácie koncového bodu",
+        "updateSecret": "Tajomstvo aktualizácie (prázdne ponechá)",
+        "items": "Prefixy",
+        "ban6": "Jednotka banu IPv6",
+        "ban4": "Jednotka banu IPv4",
+        "canonical6": "Kanonická IPv6",
+        "canonical4": "Kanonická IPv4",
+        "inbound": "ID príchodzieho",
+        "pool": "Pool",
+        "lane": "Pruh",
+        "portStart": "Prvý port servera",
+        "portEnd": "Posledný port servera",
+        "clientPortStart": "Prvý port klienta",
+        "clientPortEnd": "Posledný port klienta",
+        "addrs": "Adresy",
+        "ports": "Porty servera",
+        "clientPorts": "Porty klienta",
+        "clients": "Klienti",
+        "epochPeriod": "Perióda epochy (s)",
+        "pick": "Výber cesty",
+        "interval": "Interval (s)",
+        "n": "Adries na hostiteľa",
+        "node": "ID uzla",
+        "format": "Firewall",
+        "v6": "IPv6",
+        "wan": "Rozhranie WAN",
+        "clientListen": "Port klienta",
+        "s4": "Doplnok S4 v AWG",
+        "fetchUrl": "URL pravidiel na serveri odberu (voliteľné, pre cron)"
+      },
+      "tip": {
+        "type": "sit je 6in4 (protokol 41), gre a ip6gre sú GRE, wireguard vyžaduje kľúče, none len smeruje už existujúce rozhranie.",
+        "remote": "IPv4 poskytovateľa (sit, gre), jeho IPv6 (ip6gre) alebo host:port (wireguard).",
+        "prefixes": "Jeden prefix na riadok, tak ako ho smeruje poskytovateľ, napríklad 2001:db8:1::/48.",
+        "updateUrl": "Žiada sa pri zmene IPv4 tohto stroja. {ip} a {secret} sa nahradia. Pre statickú IPv4 nechajte prázdne.",
+        "items": "Po jednom na riadok: prefix ako 2001:db8:1::/48 alebo 198.51.100.0/28, alebo tunnel:ID pre všetky prefixy tunela.",
+        "ban": "Veľkosť bloku, ktorý môže cenzor zablokovať. Adresy sa najprv vyberajú z rôznych blokov.",
+        "canonical": "Adresa, ktorú klienti zapíšu do konfigurácie. Povinná pre statické prefixy; pool z tunela predvolene použije prvú adresu prefixu. Nesmie byť next hop ani používaná adresa.",
+        "lane": "hop: NAT spojení, pre klientov odberu. mirror: bez stavu, cestu určuje port. canonical: odpovede idú z kanonickej adresy. spray: odpovede idú z náhodných adries poolu; nemožno zdieľať príchodzie s inými pruhmi.",
+        "portRange": "Porty servera tohto pruhu. Pruhy jedného príchodzieho sa nesmú prekrývať.",
+        "clientPortRange": "Zdrojové porty klienta. Každá epocha používa jednu polovicu rozsahu.",
+        "sizing": "0 znamená odvodené z poolu, rozsahu portov a počtu klientov.",
+        "epochPeriod": "0 ponechá tabuľky, kým sa nezmení pool alebo pruh. Hodnota otáča tabuľky podľa časovača; klienti a servery odvodia rovnaké.",
+        "pick": "packet: každý paket. interval: podľa časovača. session: na reláciu WireGuard. mirror: cestu vyberá zdrojový port.",
+        "interval": "Sekundy, aspoň 5. Pre hop je povolený rozsah ako 20-40.",
+        "n": "Na koľko adries hlavnej rodiny sa rozvinie jeden záznam hostiteľa.",
+        "node": "Nastavuje sa, keď pruh žije na inom uzle; ID príchodzieho je potom vlastné ID uzla.",
+        "wan": "Rozhranie, na ktoré prichádzajú odpovede. Prázdne vyhovuje každému.",
+        "clientListen": "Pevný lokálny port klienta WireGuard. Povinný pre mirror a spray, ktoré prepisujú zdrojový port.",
+        "s4": "Hodnota S4 z konfigurácie AWG 2.0; posúva miesto, odkiaľ sa číta hash relácie.",
+        "conntrack": "Najviac {{n}} záznamov conntrack.",
+        "conntrackMax": "Najviac {{n}} záznamov conntrack; tento hostiteľ povoľuje {{max}}."
+      },
+      "state": {
+        "up": "Beží",
+        "waiting": "Čaká",
+        "error": "Chyba",
+        "off": "Vypnuté"
+      },
+      "lane": {
+        "hop": "Hop (trieda A)",
+        "mirror": "Mirror (trieda B)",
+        "canonical": "Canonical (trieda B)",
+        "spray": "Spray (trieda B)"
+      },
+      "pick": {
+        "packet": "Na paket",
+        "interval": "Podľa intervalu",
+        "session": "Na reláciu",
+        "mirror": "Podľa zdrojového portu"
+      },
+      "rotate": "Nová epocha",
+      "generate": "Generovať pravidlá",
+      "routerRules": "Pravidlá pre router",
+      "routerRulesFor": "Pravidlá routera pre {{name}}",
+      "col": {
+        "packets": "Pakety",
+        "bytes": "Prenos",
+        "epochNow": "Aktuálna epocha",
+        "conntrack": "Conntrack"
       }
     }
   },

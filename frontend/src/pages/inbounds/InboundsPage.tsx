@@ -40,6 +40,9 @@ import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
+// LUCX-HOOK: pool plans for hosts with a spray profile
+import { usePoolHostContext } from '@/hooks/usePoolHostContext';
+// END LUCX-HOOK
 import { useHostsQuery } from '@/api/queries/useHostsQuery';
 // LUCX-HOOK: status query (lucx status panel) + upstream hostLinksClosed
 import { hostLinksClosed, withHostEndpoints } from '@/lib/hosts/host-link';
@@ -128,6 +131,9 @@ export default function InboundsPage() {
     fetchError: hostsFetchError,
     refetch: refetchHosts,
   } = useHostsQuery();
+  // LUCX-HOOK: pool plans for hosts with a spray profile
+  usePoolHostContext();
+  // END LUCX-HOOK
   // A background refetch that fails while rows are still cached is not fatal.
   const hostsError = hosts.length > 0 ? '' : hostsFetchError;
   const { status, fetched: statusFetched } = useStatusQuery();

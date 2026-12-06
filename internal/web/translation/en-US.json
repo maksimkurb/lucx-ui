@@ -138,7 +138,8 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeUltraDark": "Ultra Dark",
-    "themeSystem": "System"
+    "themeSystem": "System",
+    "pools": "Address pools"
   },
   "pages": {
     "plugins": {
@@ -1775,7 +1776,8 @@
         "tags": "Tags",
         "nodeGuids": "Nodes",
         "excludeFromSubTypes": "Exclude from formats",
-        "inheritAddress": "Inherits"
+        "inheritAddress": "Inherits",
+        "sprayProfile": "Address pool profile"
       },
       "hints": {
         "address": "Leave blank to inherit the inbound's own address.",
@@ -1786,7 +1788,8 @@
         "allowInsecure": "Skip TLS certificate verification (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Single VLESS route value (0-65535) baked into the UUID, e.g. 443. Leave blank for none.",
         "mihomoX25519": "Mihomo only: use a plain X25519 REALITY hello without ML-KEM (support-x25519mlkem768: false). For servers on Xray-core older than 26.9.8, which do not require ML-KEM.",
-        "remark": "A plain label for this host. Insert {{HOST}} in the Remark Template to include it in configuration names."
+        "remark": "A plain label for this host. Insert {{HOST}} in the Remark Template to include it in configuration names.",
+        "sprayProfile": "Expands this host over the pool addresses with a hop lane. Leave empty to keep a single address."
       },
       "remarkVars": {
         "title": "Template Variables",
@@ -3312,7 +3315,8 @@
         "test": "Test",
         "testOk": "Tunnel OK",
         "deleteConfirm": "Delete this AWG outbound?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Applies the profile's path rules on this machine for the outbound; the endpoint must be the pool's canonical address."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3796,6 +3800,116 @@
       },
       "inboundMovedTitle": "Configuration is in Inbounds",
       "inboundMovedDesc": "Add and edit NaiveProxy, olcRTC and qWDTT as Inbounds. This page is only for binaries, process logs and rare advanced ops."
+    },
+    "pools": {
+      "title": "Address pools and path spraying",
+      "subtitle": "Give clients many addresses instead of one, so blocking one address or one path does not cut the service.",
+      "guide": "Class A clients (phones, apps) only fetch a subscription: they get several pool addresses and hop between them (lane hop). Class B clients (routers, servers with nftables) rewrite packets themselves: they use mirror, canonical or spray and need the router rules.",
+      "tabs": {
+        "tunnels": "Tunnels",
+        "pools": "Pools",
+        "lanes": "Inbound lanes",
+        "profiles": "Profiles",
+        "rules": "Router rules"
+      },
+      "intro": {
+        "tunnels": "An IPv6 tunnel brings a routed prefix from any broker (6in4, GRE or WireGuard) to this machine. Pools can use its prefixes.",
+        "pools": "A pool is a set of prefixes this server answers on, with one canonical address that clients put in their config.",
+        "lanes": "A lane makes an inbound answer on the whole pool over a port range. Hop is for subscription clients; mirror, canonical and spray are for clients with their own rules.",
+        "profiles": "A profile is the client policy: which lane, how to pick the path and how many addresses to hand out. Attach it to a host or an AWG outbound.",
+        "rules": "Generate the firewall rules a router or server needs for a lane. A router can also fetch them by cron from the subscription server at <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Name",
+        "type": "Type",
+        "remote": "Broker endpoint",
+        "local": "Local address",
+        "innerLocal": "Inner local address",
+        "innerRemote": "Inner remote address",
+        "prefixes": "Routed prefixes",
+        "wgPrivateKey": "WireGuard private key (empty keeps it)",
+        "wgPeerPublicKey": "WireGuard peer public key",
+        "updateUrl": "Endpoint update URL",
+        "updateSecret": "Update secret (empty keeps it)",
+        "items": "Prefixes",
+        "ban6": "IPv6 ban unit",
+        "ban4": "IPv4 ban unit",
+        "canonical6": "Canonical IPv6",
+        "canonical4": "Canonical IPv4",
+        "inbound": "Inbound ID",
+        "pool": "Pool",
+        "lane": "Lane",
+        "portStart": "First server port",
+        "portEnd": "Last server port",
+        "clientPortStart": "First client port",
+        "clientPortEnd": "Last client port",
+        "addrs": "Addresses",
+        "ports": "Server ports",
+        "clientPorts": "Client ports",
+        "clients": "Clients",
+        "epochPeriod": "Epoch period (s)",
+        "pick": "Path choice",
+        "interval": "Interval (s)",
+        "n": "Addresses per host",
+        "node": "Node ID",
+        "format": "Firewall",
+        "v6": "IPv6",
+        "wan": "WAN interface",
+        "clientListen": "Client listen port",
+        "s4": "AWG S4 pad",
+        "fetchUrl": "Rules URL on the subscription server (optional, for cron)"
+      },
+      "tip": {
+        "type": "sit is 6in4 (protocol 41), gre and ip6gre are GRE, wireguard needs keys, none only routes an interface that already exists.",
+        "remote": "IPv4 of the broker (sit, gre), its IPv6 (ip6gre) or host:port (wireguard).",
+        "prefixes": "One prefix per line, as routed to you by the broker, for example 2001:db8:1::/48.",
+        "updateUrl": "Requested when this machine's IPv4 changes. {ip} and {secret} are substituted. Leave empty for a static IPv4.",
+        "items": "One per line: a prefix such as 2001:db8:1::/48 or 198.51.100.0/28, or tunnel:ID for all prefixes of a tunnel.",
+        "ban": "The size of one block a censor may ban. Addresses are picked from different blocks first.",
+        "canonical": "The address clients put in their config. Required for static prefixes; a tunnel pool defaults to the first address of its prefix. It must not be a next hop or an address already in use.",
+        "lane": "hop: connection NAT, for subscription clients. mirror: stateless, the port tells the path. canonical: replies come from the canonical address. spray: replies come from random pool addresses; it cannot share an inbound.",
+        "portRange": "Server ports of this lane. Lanes of one inbound must not overlap.",
+        "clientPortRange": "Client source ports. Each epoch uses one half of the range.",
+        "sizing": "0 means derived from the pool, the port range and the client count.",
+        "epochPeriod": "0 keeps the tables until the pool or lane changes. A value rotates the tables on a timer; clients and servers derive the same ones.",
+        "pick": "packet: every packet. interval: on a timer. session: per WireGuard session. mirror: the source port picks the path.",
+        "interval": "Seconds, at least 5. A range such as 20-40 is allowed for hop.",
+        "n": "How many addresses of the main family a host entry expands to.",
+        "node": "Set when the lane lives on another node; the inbound ID is then the node's own.",
+        "wan": "The interface replies arrive on. Empty matches any interface.",
+        "clientListen": "The fixed local port of the WireGuard client. Required for mirror and spray, which rewrite the source port.",
+        "s4": "The S4 value of the AWG 2.0 config; it shifts where the session hash is read.",
+        "conntrack": "About {{n}} conntrack entries at most.",
+        "conntrackMax": "About {{n}} conntrack entries at most; this host allows {{max}}."
+      },
+      "state": {
+        "up": "Up",
+        "waiting": "Waiting",
+        "error": "Error",
+        "off": "Off"
+      },
+      "lane": {
+        "hop": "Hop (class A)",
+        "mirror": "Mirror (class B)",
+        "canonical": "Canonical (class B)",
+        "spray": "Spray (class B)"
+      },
+      "pick": {
+        "packet": "Per packet",
+        "interval": "By interval",
+        "session": "Per session",
+        "mirror": "By source port"
+      },
+      "rotate": "New epoch",
+      "generate": "Generate rules",
+      "routerRules": "Router rules",
+      "routerRulesFor": "Router rules for {{name}}",
+      "col": {
+        "packets": "Packets",
+        "bytes": "Traffic",
+        "epochNow": "Epoch now",
+        "conntrack": "Conntrack"
+      }
     }
   },
   "tgbot": {

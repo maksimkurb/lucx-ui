@@ -1,4 +1,5 @@
 import { isCIDR, MAX_RANDOM_CIDR_COUNT, randomIPsFromCIDR } from '@/lib/hosts/host-cidr';
+import { type PoolSpec, pickPoolAddresses } from '@/lib/hosts/pool-pick';
 import type { ExternalProxyEntry } from '@/schemas/protocols/stream/external-proxy';
 import type { HostFormValues, HostRecord } from '@/schemas/api/host';
 import type { Inbound } from '@/schemas/api/inbound';
@@ -109,6 +110,55 @@ export interface HostEndpoint {
   allowInsecure?: boolean;
 }
 
+// What a host's spray profile resolves to: its hop lane and the pool behind it.
+export interface PoolHostPlan {
+  spec: PoolSpec;
+  portStart: number;
+  portEnd: number;
+  n: number;
+}
+
+export interface PoolHostContext {
+  plan(record: HostRecord, inboundId: number): PoolHostPlan | undefined;
+  v4First?: boolean;
+}
+
+// The context the pools hook fills in, so every link and QR builder expands pool hosts without each
+// caller passing it along.
+let activePools: PoolHostContext | undefined;
+
+export function setActivePoolHostContext(ctx: PoolHostContext | undefined): void {
+  activePools = ctx;
+}
+
+const POOL_FALLBACK_N = 2;
+
+// Mirrors the backend poolHostEndpoints: the requester's family first, the other as a fallback.
+function poolEndpoints(record: HostRecord, plan: PoolHostPlan, v4First: boolean): HostEndpoint[] {
+  const snis = (record.snis ?? []).filter((s) => s.trim() !== '');
+  const shared = record.sniSharedRandom && snis.length > 1 ? randomSni(snis) : undefined;
+  const families = v4First ? [false, true] : [true, false];
+  const out: HostEndpoint[] = [];
+  families.forEach((v6, i) => {
+    const prefixes = plan.spec.prefixes.filter((p) => p.includes(':') === v6);
+    if (prefixes.length === 0) return;
+    const count = i === 0 ? plan.n : Math.min(plan.n, POOL_FALLBACK_N);
+    for (const dest of pickPoolAddresses({ ...plan.spec, prefixes }, count)) {
+      const port = plan.portStart + Math.floor(Math.random() * (plan.portEnd - plan.portStart + 1));
+      const ep: HostEndpoint = { dest, port, remark: '' };
+      const sni = record.overrideSniFromAddress ? dest : poolSni(record, shared);
+      if (!record.keepSniBlank && sni) ep.sni = sni;
+      if (record.alpn && record.alpn.length > 0) ep.alpn = record.alpn;
+      if (record.allowInsecure) ep.allowInsecure = true;
+      out.push(ep);
+    }
+  });
+  return out.map((ep, idx) => ({
+    ...ep,
+    remark: out.length > 1 ? `${record.remark ?? ''} - ${idx + 1}` : (record.remark ?? ''),
+  }));
+}
+
 // hostEndpointsFor mirrors the backend hostEndpoints + hostToExternalProxyMap:
 // enabled Hosts of that sub type only; a blank address or port inherits the inbound's.
 export function hostEndpointsFor(
@@ -117,7 +167,9 @@ export function hostEndpointsFor(
   inboundPort: number,
   defaultDest: string,
   subType: 'raw' | 'clash' = 'raw',
+  poolsArg?: PoolHostContext,
 ): HostEndpoint[] {
+  const pools = poolsArg ?? activePools;
   const endpoints: HostEndpoint[] = [];
   for (const record of records) {
     if (
@@ -125,6 +177,11 @@ export function hostEndpointsFor(
       !record.inboundIds.includes(inboundId) ||
       record.excludeFromSubTypes?.includes(subType)
     ) {
+      continue;
+    }
+    const plan = record.sprayProfileId && pools ? pools.plan(record, inboundId) : undefined;
+    if (plan) {
+      endpoints.push(...poolEndpoints(record, plan, pools?.v4First ?? false));
       continue;
     }
     const snis = (record.snis ?? []).filter((s) => s.trim() !== '');
@@ -193,10 +250,11 @@ export function withHostEndpoints(
   records: HostRecord[],
   hostOverride: string,
   fallbackHostname: string,
+  pools?: PoolHostContext,
 ): Inbound {
   if (!HOST_LINK_PROTOCOLS.has(inbound.protocol)) return inbound;
   const defaultDest = resolveAddr(inbound, hostOverride, fallbackHostname);
-  const endpoints = hostEndpointsFor(records, inboundId, inbound.port, defaultDest);
+  const endpoints = hostEndpointsFor(records, inboundId, inbound.port, defaultDest, 'raw', pools);
   if (endpoints.length === 0) return inbound;
   const externalProxy: ExternalProxyEntry[] = endpoints.map(({ dest, port, remark }) => ({
     forceTls: 'same',

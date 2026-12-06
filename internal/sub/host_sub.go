@@ -137,6 +137,11 @@ func (s *SubService) hostEndpoints(inbound *model.Inbound, format string) (eps [
 // hostEndpointMaps is one host's externalProxy entries: a CIDR address expands into RandomCount
 // random addresses from the range, any other address is a single entry.
 func (s *SubService) hostEndpointMaps(h *model.Host, defaultDest string, defaultPort int) []map[string]any {
+	// LUCX-HOOK: a host with a spray profile expands over its address pool.
+	if eps, ok := s.poolHostEndpoints(h, defaultDest, defaultPort); ok {
+		return eps
+	}
+	// END LUCX-HOOK
 	shared := s.sharedHostSni(h)
 	if IsCIDR(h.Address) {
 		count := max(h.RandomCount, 1)

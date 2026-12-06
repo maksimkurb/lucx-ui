@@ -138,7 +138,8 @@
     "themeLight": "Claro",
     "themeDark": "Oscuro",
     "themeUltraDark": "Ultra oscuro",
-    "themeSystem": "Sistema"
+    "themeSystem": "Sistema",
+    "pools": "Pools de direcciones"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "Probar",
         "testOk": "Túnel correcto",
         "deleteConfirm": "¿Eliminar este outbound AWG?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Aplica las reglas de ruta del perfil en esta máquina para el outbound; el extremo debe ser la dirección canónica del pool."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "tags": "Etiquetas",
         "nodeGuids": "Nodos",
         "excludeFromSubTypes": "Excluir de formatos",
-        "inheritAddress": "Hereda dirección"
+        "inheritAddress": "Hereda dirección",
+        "sprayProfile": "Perfil de pool de direcciones"
       },
       "hints": {
         "address": "Déjalo en blanco para heredar la dirección propia del inbound.",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "Omitir la verificación del certificado TLS (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Un único valor de ruta VLESS (0-65535) incrustado en el UUID, p. ej. 443. Déjalo en blanco para ninguno.",
         "mihomoX25519": "Solo Mihomo: usa un saludo REALITY con X25519 simple, sin ML-KEM (support-x25519mlkem768: false). Para servidores con Xray-core anterior a 26.9.8, que no exigen ML-KEM.",
-        "remark": "Una etiqueta simple para este host. Inserte {{HOST}} en la plantilla de remark para incluirlo en los nombres de configuración."
+        "remark": "Una etiqueta simple para este host. Inserte {{HOST}} en la plantilla de remark para incluirlo en los nombres de configuración.",
+        "sprayProfile": "Expande este host en las direcciones del pool con un carril hop. Déjelo vacío para mantener una sola dirección."
       },
       "remarkVars": {
         "title": "Variables de plantilla",
@@ -3795,6 +3799,116 @@
           "downloaded": "Binario AIVPN descargado",
           "deleted": "Binario AIVPN eliminado"
         }
+      }
+    },
+    "pools": {
+      "title": "Pools de direcciones y dispersión de rutas",
+      "subtitle": "Dé a los clientes muchas direcciones en lugar de una, para que bloquear una dirección o una ruta no corte el servicio.",
+      "guide": "Los clientes de clase A (móviles, apps) solo descargan una suscripción: reciben varias direcciones del pool y saltan entre ellas (lane hop). Los de clase B (routers, servidores con nftables) reescriben los paquetes ellos mismos: usan mirror, canonical o spray y necesitan las reglas del router.",
+      "tabs": {
+        "tunnels": "Túneles",
+        "pools": "Pools",
+        "lanes": "Carriles de entrada",
+        "profiles": "Perfiles",
+        "rules": "Reglas del router"
+      },
+      "intro": {
+        "tunnels": "Un túnel IPv6 trae a esta máquina un prefijo enrutado de cualquier proveedor (6in4, GRE o WireGuard). Los pools pueden usar sus prefijos.",
+        "pools": "Un pool es un conjunto de prefijos en los que responde este servidor, con una dirección canónica que los clientes ponen en su configuración.",
+        "lanes": "Un carril hace que una entrada responda en todo el pool dentro de un rango de puertos. Hop es para clientes de suscripción; mirror, canonical y spray son para clientes con reglas propias.",
+        "profiles": "Un perfil es la política del cliente: qué carril, cómo elegir la ruta y cuántas direcciones entregar. Asócielo a un host o a un outbound AWG.",
+        "rules": "Genere las reglas de cortafuegos que un router o servidor necesita para un carril. El router también puede descargarlas por cron del servidor de suscripción en <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Nombre",
+        "type": "Tipo",
+        "remote": "Extremo del proveedor",
+        "local": "Dirección local",
+        "innerLocal": "Dirección local interna",
+        "innerRemote": "Dirección remota interna",
+        "prefixes": "Prefijos enrutados",
+        "wgPrivateKey": "Clave privada de WireGuard (vacío la conserva)",
+        "wgPeerPublicKey": "Clave pública del par WireGuard",
+        "updateUrl": "URL de actualización del extremo",
+        "updateSecret": "Secreto de actualización (vacío lo conserva)",
+        "items": "Prefijos",
+        "ban6": "Unidad de bloqueo IPv6",
+        "ban4": "Unidad de bloqueo IPv4",
+        "canonical6": "IPv6 canónica",
+        "canonical4": "IPv4 canónica",
+        "inbound": "ID de entrada",
+        "pool": "Pool",
+        "lane": "Carril",
+        "portStart": "Primer puerto del servidor",
+        "portEnd": "Último puerto del servidor",
+        "clientPortStart": "Primer puerto del cliente",
+        "clientPortEnd": "Último puerto del cliente",
+        "addrs": "Direcciones",
+        "ports": "Puertos del servidor",
+        "clientPorts": "Puertos del cliente",
+        "clients": "Clientes",
+        "epochPeriod": "Periodo de época (s)",
+        "pick": "Elección de ruta",
+        "interval": "Intervalo (s)",
+        "n": "Direcciones por host",
+        "node": "ID de nodo",
+        "format": "Cortafuegos",
+        "v6": "IPv6",
+        "wan": "Interfaz WAN",
+        "clientListen": "Puerto de escucha del cliente",
+        "s4": "Relleno S4 de AWG",
+        "fetchUrl": "URL de las reglas en el servidor de suscripción (opcional, para cron)"
+      },
+      "tip": {
+        "type": "sit es 6in4 (protocolo 41), gre e ip6gre son GRE, wireguard necesita claves, none solo enruta una interfaz que ya existe.",
+        "remote": "IPv4 del proveedor (sit, gre), su IPv6 (ip6gre) o host:puerto (wireguard).",
+        "prefixes": "Un prefijo por línea, tal como lo enruta el proveedor, por ejemplo 2001:db8:1::/48.",
+        "updateUrl": "Se solicita cuando cambia la IPv4 de esta máquina. {ip} y {secret} se sustituyen. Déjelo vacío con IPv4 estática.",
+        "items": "Uno por línea: un prefijo como 2001:db8:1::/48 o 198.51.100.0/28, o tunnel:ID para todos los prefijos de un túnel.",
+        "ban": "El tamaño de un bloque que un censor puede bloquear. Las direcciones se eligen primero de bloques distintos.",
+        "canonical": "La dirección que los clientes ponen en su configuración. Obligatoria para prefijos estáticos; un pool de túnel usa por defecto la primera dirección del prefijo. No puede ser un next hop ni una dirección en uso.",
+        "lane": "hop: NAT de conexión, para clientes de suscripción. mirror: sin estado, el puerto indica la ruta. canonical: las respuestas salen de la dirección canónica. spray: las respuestas salen de direcciones aleatorias del pool; no puede compartir entrada.",
+        "portRange": "Puertos del servidor de este carril. Los carriles de una entrada no deben solaparse.",
+        "clientPortRange": "Puertos de origen del cliente. Cada época usa una mitad del rango.",
+        "sizing": "0 significa derivado del pool, el rango de puertos y el número de clientes.",
+        "epochPeriod": "0 mantiene las tablas hasta que cambie el pool o el carril. Un valor rota las tablas con un temporizador; clientes y servidores derivan las mismas.",
+        "pick": "packet: cada paquete. interval: con temporizador. session: por sesión WireGuard. mirror: el puerto de origen elige la ruta.",
+        "interval": "Segundos, mínimo 5. Para hop se admite un rango como 20-40.",
+        "n": "En cuántas direcciones de la familia principal se expande una entrada de host.",
+        "node": "Se indica cuando el carril está en otro nodo; el ID de entrada es entonces el del propio nodo.",
+        "wan": "La interfaz por la que llegan las respuestas. Vacío admite cualquiera.",
+        "clientListen": "El puerto local fijo del cliente WireGuard. Obligatorio para mirror y spray, que reescriben el puerto de origen.",
+        "s4": "El valor S4 de la configuración AWG 2.0; desplaza donde se lee el hash de sesión.",
+        "conntrack": "Como máximo {{n}} entradas de conntrack.",
+        "conntrackMax": "Como máximo {{n}} entradas de conntrack; este host permite {{max}}."
+      },
+      "state": {
+        "up": "Activo",
+        "waiting": "En espera",
+        "error": "Error",
+        "off": "Apagado"
+      },
+      "lane": {
+        "hop": "Hop (clase A)",
+        "mirror": "Mirror (clase B)",
+        "canonical": "Canonical (clase B)",
+        "spray": "Spray (clase B)"
+      },
+      "pick": {
+        "packet": "Por paquete",
+        "interval": "Por intervalo",
+        "session": "Por sesión",
+        "mirror": "Por puerto de origen"
+      },
+      "rotate": "Nueva época",
+      "generate": "Generar reglas",
+      "routerRules": "Reglas del router",
+      "routerRulesFor": "Reglas del router para {{name}}",
+      "col": {
+        "packets": "Paquetes",
+        "bytes": "Tráfico",
+        "epochNow": "Época actual",
+        "conntrack": "Conntrack"
       }
     }
   },

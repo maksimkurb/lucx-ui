@@ -1,0 +1,46 @@
+---
+title: Verification and troubleshooting
+description: Check that tunnels, lanes and client rules work, and fix the usual problems.
+icon: Wrench
+---
+
+## Check each layer
+
+| Layer | How to check |
+| --- | --- |
+| Tunnel | Tab **Tunnels**: state **Up**. Hover the badge for the probe detail. |
+| Pool | The canonical address answers `ping` from outside the machine. |
+| Server lane | `nft list table inet lucx_pool_<inbound id>` on the panel host. Counters grow when clients connect. A load error shows as an error badge on the lane. |
+| Client rules | `nft list table inet lucx_spray` on the router, counters grow, `wg show` has a recent handshake. |
+| Subscription | A host with a profile lists several addresses; open the link list and check IPv6 comes first for an IPv6 requester. |
+
+## Problems
+
+**The tunnel stays Waiting.** Brokers activate with a delay; the panel waits 15
+minutes. After that it becomes Error with the reason. Check that the broker has
+your current IPv4 (configure the update URL) and that your host does not block
+IP protocol 41.
+
+**IONOS and some clouds drop protocol 41.** `sit` cannot work there. Use a
+`wireguard` or `gre` tunnel if the broker offers it, or a host that passes
+protocol 41.
+
+**Only a part of the traffic works.** The server and the client derive tables
+from the same pool and lane. If one of them still uses an old epoch, only some
+paths match. Press **New epoch** on the lane, refetch the rules on the router
+and reload them.
+
+**The router gets no replies.** Replies arrive from pool addresses with no
+conntrack entry. The generated uci rule must accept UDP from the lane's server
+port on the WAN zone; check `firewall.lucx_spray` and run `fw4 reload`.
+
+**The session pick does not load.** Some `nft` versions cannot hash a raw
+payload offset. Use the generated fallback file (interval pick).
+
+**Conntrack table is full with hop.** Every new connection costs an entry. Lower
+the number of addresses and ports, or use `mirror`/`canonical` on a router that
+carries many flows.
+
+**Lane refused to save.** Lanes of one inbound cannot overlap in ports, a
+`spray` lane cannot share an inbound, and `mirror` needs a client port range.
+The panel names the conflicting lane in the error.

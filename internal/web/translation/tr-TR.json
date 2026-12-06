@@ -138,7 +138,8 @@
     "themeLight": "Açık",
     "themeDark": "Koyu",
     "themeUltraDark": "Ultra koyu",
-    "themeSystem": "Sistem"
+    "themeSystem": "Sistem",
+    "pools": "Adres havuzları"
   },
   "pages": {
     "plugins": {
@@ -3191,7 +3192,8 @@
         "test": "Test",
         "testOk": "Tünel sağlam",
         "deleteConfirm": "Bu AWG outbound silinsin mi?",
-        "sectionTitle": "AmneziaWG (LucX)"
+        "sectionTitle": "AmneziaWG (LucX)",
+        "sprayProfileTip": "Profilin yol kurallarını bu makinede outbound için uygular; uç nokta havuzun kanonik adresi olmalıdır."
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3275,7 +3277,8 @@
         "nodeGuids": "Düğümler",
         "excludeFromSubTypes": "Formatlardan hariç tut",
         "verifyPeerCertByName": "Peer sertifikasını ada göre doğrula",
-        "inheritAddress": "Adresi devralır"
+        "inheritAddress": "Adresi devralır",
+        "sprayProfile": "Adres havuzu profili"
       },
       "hints": {
         "address": "Gelen bağlantının kendi adresini devralmak için boş bırakın.",
@@ -3286,7 +3289,8 @@
         "allowInsecure": "TLS sertifika doğrulamasını atla (allowInsecure / skip-cert-verify).",
         "vlessRoute": "UUID'ye gömülen tek bir VLESS rota değeri (0-65535), örn. 443. Hiçbiri için boş bırakın.",
         "mihomoX25519": "Yalnızca Mihomo: ML-KEM olmadan düz X25519 ile REALITY el sıkışması kullanır (support-x25519mlkem768: false). ML-KEM gerektirmeyen, 26.9.8'den eski Xray-core sunucuları için.",
-        "remark": "Bu ana bilgisayar için düz bir etiket. Yapılandırma adlarına eklemek için Açıklama Şablonuna {{HOST}} ekleyin."
+        "remark": "Bu ana bilgisayar için düz bir etiket. Yapılandırma adlarına eklemek için Açıklama Şablonuna {{HOST}} ekleyin.",
+        "sprayProfile": "Bu ana bilgisayarı hop şeridiyle havuz adreslerine genişletir. Tek adres kalsın istiyorsanız boş bırakın."
       },
       "remarkVars": {
         "title": "Şablon Değişkenleri",
@@ -3795,6 +3799,116 @@
           "downloaded": "AIVPN ikilisi indirildi",
           "deleted": "AIVPN ikilisi silindi"
         }
+      }
+    },
+    "pools": {
+      "title": "Adres havuzları ve yol dağıtımı",
+      "subtitle": "İstemcilere tek adres yerine çok adres verin; böylece bir adresin veya yolun engellenmesi hizmeti kesmez.",
+      "guide": "A sınıfı istemciler (telefonlar, uygulamalar) yalnızca abonelik alır: havuzdan birkaç adres alıp aralarında geçiş yaparlar (lane hop). B sınıfı istemciler (yönlendiriciler, nftables kullanan sunucular) paketleri kendileri yeniden yazar: mirror, canonical veya spray kullanır ve yönlendirici kurallarına ihtiyaç duyar.",
+      "tabs": {
+        "tunnels": "Tüneller",
+        "pools": "Havuzlar",
+        "lanes": "Gelen şeritleri",
+        "profiles": "Profiller",
+        "rules": "Yönlendirici kuralları"
+      },
+      "intro": {
+        "tunnels": "IPv6 tüneli, herhangi bir sağlayıcıdan (6in4, GRE veya WireGuard) yönlendirilmiş bir öneki bu makineye getirir. Havuzlar bu önekleri kullanabilir.",
+        "pools": "Havuz, bu sunucunun yanıt verdiği önekler kümesidir; istemcilerin yapılandırmaya yazdığı tek bir kanonik adresi vardır.",
+        "lanes": "Şerit, bir gelen bağlantının bir port aralığında tüm havuz için yanıt vermesini sağlar. Hop abonelik istemcileri içindir; mirror, canonical ve spray kendi kuralları olan istemciler içindir.",
+        "profiles": "Profil istemci politikasıdır: hangi şerit, yolun nasıl seçileceği ve kaç adres verileceği. Bir ana bilgisayara veya AWG outbound'a bağlayın.",
+        "rules": "Bir yönlendiricinin veya sunucunun şerit için ihtiyaç duyduğu güvenlik duvarı kurallarını üretin. Yönlendirici bunları abonelik sunucusundan cron ile de alabilir: <subscription path>/<subId>/spray.nft"
+      },
+      "f": {
+        "name": "Ad",
+        "type": "Tür",
+        "remote": "Sağlayıcı uç noktası",
+        "local": "Yerel adres",
+        "innerLocal": "İç yerel adres",
+        "innerRemote": "İç uzak adres",
+        "prefixes": "Yönlendirilen önekler",
+        "wgPrivateKey": "WireGuard özel anahtarı (boş bırakılırsa korunur)",
+        "wgPeerPublicKey": "WireGuard eş genel anahtarı",
+        "updateUrl": "Uç nokta güncelleme URL'si",
+        "updateSecret": "Güncelleme sırrı (boş bırakılırsa korunur)",
+        "items": "Önekler",
+        "ban6": "IPv6 yasaklama birimi",
+        "ban4": "IPv4 yasaklama birimi",
+        "canonical6": "Kanonik IPv6",
+        "canonical4": "Kanonik IPv4",
+        "inbound": "Gelen ID",
+        "pool": "Havuz",
+        "lane": "Şerit",
+        "portStart": "İlk sunucu portu",
+        "portEnd": "Son sunucu portu",
+        "clientPortStart": "İlk istemci portu",
+        "clientPortEnd": "Son istemci portu",
+        "addrs": "Adresler",
+        "ports": "Sunucu portları",
+        "clientPorts": "İstemci portları",
+        "clients": "İstemciler",
+        "epochPeriod": "Dönem süresi (sn)",
+        "pick": "Yol seçimi",
+        "interval": "Aralık (sn)",
+        "n": "Ana bilgisayar başına adres",
+        "node": "Düğüm ID",
+        "format": "Güvenlik duvarı",
+        "v6": "IPv6",
+        "wan": "WAN arayüzü",
+        "clientListen": "İstemci dinleme portu",
+        "s4": "AWG S4 dolgusu",
+        "fetchUrl": "Abonelik sunucusundaki kural URL'si (isteğe bağlı, cron için)"
+      },
+      "tip": {
+        "type": "sit 6in4'tür (protokol 41), gre ve ip6gre GRE'dir, wireguard anahtar gerektirir, none yalnızca var olan bir arayüzü yönlendirir.",
+        "remote": "Sağlayıcının IPv4'ü (sit, gre), IPv6'sı (ip6gre) veya host:port (wireguard).",
+        "prefixes": "Satır başına bir önek, sağlayıcının size yönlendirdiği gibi, örneğin 2001:db8:1::/48.",
+        "updateUrl": "Bu makinenin IPv4'ü değiştiğinde istenir. {ip} ve {secret} yerine konur. Sabit IPv4 için boş bırakın.",
+        "items": "Satır başına bir tane: 2001:db8:1::/48 veya 198.51.100.0/28 gibi bir önek ya da bir tünelin tüm önekleri için tunnel:ID.",
+        "ban": "Bir sansürcünün yasaklayabileceği bir bloğun boyutu. Adresler önce farklı bloklardan seçilir.",
+        "canonical": "İstemcilerin yapılandırmalarına yazdığı adres. Statik önekler için zorunludur; tünel havuzu varsayılan olarak önekin ilk adresini kullanır. Bir next hop ya da kullanımdaki bir adres olamaz.",
+        "lane": "hop: bağlantı NAT'ı, abonelik istemcileri için. mirror: durumsuz, yolu port belirler. canonical: yanıtlar kanonik adresten gelir. spray: yanıtlar rastgele havuz adreslerinden gelir; gelen bağlantıyı paylaşamaz.",
+        "portRange": "Bu şeridin sunucu portları. Aynı gelen bağlantının şeritleri çakışmamalıdır.",
+        "clientPortRange": "İstemci kaynak portları. Her dönem aralığın bir yarısını kullanır.",
+        "sizing": "0, havuzdan, port aralığından ve istemci sayısından türetilir.",
+        "epochPeriod": "0, havuz veya şerit değişene kadar tabloları korur. Bir değer tabloları zamanlayıcıyla döndürür; istemciler ve sunucular aynısını türetir.",
+        "pick": "packet: her paket. interval: zamanlayıcıyla. session: WireGuard oturumu başına. mirror: kaynak port yolu seçer.",
+        "interval": "Saniye, en az 5. Hop için 20-40 gibi bir aralık kullanılabilir.",
+        "n": "Bir ana bilgisayar girdisinin ana ailenin kaç adresine genişlediği.",
+        "node": "Şerit başka bir düğümdeyse ayarlanır; gelen ID o zaman düğümün kendi ID'sidir.",
+        "wan": "Yanıtların geldiği arayüz. Boşsa herhangi bir arayüz.",
+        "clientListen": "WireGuard istemcisinin sabit yerel portu. Kaynak portunu yeniden yazan mirror ve spray için zorunludur.",
+        "s4": "AWG 2.0 yapılandırmasındaki S4 değeri; oturum özetinin okunduğu yeri kaydırır.",
+        "conntrack": "En fazla {{n}} conntrack girdisi.",
+        "conntrackMax": "En fazla {{n}} conntrack girdisi; bu ana makine {{max}} girdiye izin veriyor."
+      },
+      "state": {
+        "up": "Çalışıyor",
+        "waiting": "Bekliyor",
+        "error": "Hata",
+        "off": "Kapalı"
+      },
+      "lane": {
+        "hop": "Hop (A sınıfı)",
+        "mirror": "Mirror (B sınıfı)",
+        "canonical": "Canonical (B sınıfı)",
+        "spray": "Spray (B sınıfı)"
+      },
+      "pick": {
+        "packet": "Paket başına",
+        "interval": "Aralığa göre",
+        "session": "Oturum başına",
+        "mirror": "Kaynak porta göre"
+      },
+      "rotate": "Yeni dönem",
+      "generate": "Kuralları üret",
+      "routerRules": "Yönlendirici kuralları",
+      "routerRulesFor": "{{name}} için yönlendirici kuralları",
+      "col": {
+        "packets": "Paketler",
+        "bytes": "Trafik",
+        "epochNow": "Geçerli dönem",
+        "conntrack": "Conntrack"
       }
     }
   },

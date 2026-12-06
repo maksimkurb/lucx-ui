@@ -1,0 +1,54 @@
+add table inet lucx_pool_7
+delete table inet lucx_pool_7
+table inet lucx_pool_7 {
+    set pool6 {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    set peers6 {
+        type ipv6_addr . inet_service
+        flags dynamic,timeout
+        timeout 3m
+        size 65536
+    }
+    map s2a6 {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20005 : 2001:db8:1:ad7:becf:b04e:8993:ffe2,
+            20007 : 2001:db8:1:8b2a:30fb:2c87:c0e4:18b0,
+            20009 : 2001:db8:1:8b2a:30fb:2c87:c0e4:18b0,
+            20011 : 2001:db8:1:be2f:8aa8:5be6:a09e:3c68,
+            20017 : 2001:db8:1:4d3d:f72e:a56e:3d3f:a0e9,
+            20021 : 2001:db8:1:3bc6:13c4:4c44:582d:104a,
+            20023 : 2001:db8:1:3bc6:13c4:4c44:582d:104a,
+            20028 : 2001:db8:1:28:870:fb64:e366:95a7,
+        }
+    }
+    map s2p6 {
+        typeof udp sport : udp dport
+        elements = {
+            20005 : 41958,
+            20007 : 41990,
+            20009 : 41958,
+            20011 : 41958,
+            20017 : 41257,
+            20021 : 41257,
+            20023 : 41257,
+            20028 : 41257,
+        }
+    }
+    chain prerouting_raw {
+        type filter hook prerouting priority raw; policy accept;
+        ip6 daddr @pool6 udp dport 41000-41999 udp sport @s2a6 update @peers6 { ip6 saddr . udp sport } notrack ip6 daddr set 2001:db8:1::1 udp dport set 51820 counter comment "lucx mirror lucx-ui:address-pool"
+    }
+    chain prerouting_nat {
+        type nat hook prerouting priority dstnat; policy accept;
+        ip6 daddr @pool6 udp dport 41000-41999 counter dnat ip6 to [2001:db8:1::1]:51820 comment "lucx mirror lucx-ui:address-pool"
+    }
+    chain output_raw {
+        type filter hook output priority raw; policy accept;
+        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 daddr . udp dport @peers6 udp dport @s2a6 notrack ip6 flowlabel set 0 ip6 saddr set udp dport map @s2a6 udp sport set udp dport map @s2p6 counter comment "lucx mirror lucx-ui:address-pool"
+        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 flowlabel set 0 counter comment "lucx flowlabel lucx-ui:address-pool"
+    }
+}

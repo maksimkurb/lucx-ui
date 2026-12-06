@@ -207,6 +207,11 @@ func initModels() error {
 		return err
 	}
 	// END LUCX-HOOK
+	// LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes and spray profiles (new tables only).
+	if err := db.AutoMigrate(&model.Ipv6Tunnel{}, &model.AddressPool{}, &model.InboundLane{}, &model.SprayProfile{}); err != nil {
+		return err
+	}
+	// END LUCX-HOOK
 	if err := dropLegacyInboundPortUnique(); err != nil {
 		return err
 	}

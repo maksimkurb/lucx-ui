@@ -1,0 +1,5 @@
+{
+  "title": "Address pools",
+  "icon": "Shuffle",
+  "pages": ["index", "tunnels", "lanes", "openwrt", "troubleshooting"]
+}
