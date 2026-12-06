@@ -111,9 +111,11 @@ Instead of a profile, the outbound can fetch its lane from the server's subscrip
    main address with the endpoint's port (the family of an IP endpoint, IPv6 first for a domain). The **Lane** column
    shows it as "Endpoint replaced by the pool main address". The endpoint you typed is not changed in the settings.
 
-Only an AWG outbound (**Xray** → **AWG outbounds** → **Paste .conf**) applies spray rules, not an outbound
-subscription (**Outbound Subscriptions**): a config with a lane in such a subscription stays an
-outbound, but the panel notes in the subscription status that the rules are not applied.
+An outbound subscription (**Outbound Subscriptions**) does the same by itself: an AWG entry with a lane becomes
+an AWG outbound with the same tag instead of a userspace Xray outbound (details in
+[Outbound subscriptions](/docs/operations/outbounds-routing)).
+Without the AmneziaWG kernel module the entry stays a userspace Xray outbound, and the panel notes in the
+subscription status that spray does not work this way.
 
 The outbound's listen port comes from the server: it is the client's **Listen port** (40000-60000 by a hash of the email, outside the inbound's lane ranges; you can change it). If another outbound on this panel already uses the port, saving is refused with a clear error and the port is never changed silently. A profile and a lane URL are mutually exclusive.
 
