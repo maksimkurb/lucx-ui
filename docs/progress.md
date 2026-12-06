@@ -19,6 +19,14 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.410 - IPv6 through a dual-stack AWG outbound (2026-12-07)
+
+- An AWG outbound with an IPv6 tunnel address and `::/0` in AllowedIPs gets an IPv6 default route through its `awgo-N` interface in table `47000+id`, chosen by `oif`. With `Table = off` IPv6 had no route through the tunnel, so Xray's IPv6 connections through the outbound failed at once (IPv4 works without one through the bound socket).
+
+**lucxVersion:** lucx.410
+
+---
+
 ## lucx.409 - Interval range on AWG outbounds, router refresh keeps flash untouched (2026-12-07)
 
 - The **Interval** of an AWG outbound with a lane takes a range such as `40-90`: every path switch gets its own length between the two, along a fixed daily schedule (a restart lands in the same slot). A single number stays a fixed interval. API: `sprayIntervalMaxSec`.

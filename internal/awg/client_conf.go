@@ -130,6 +130,13 @@ func renderClientConf(ci ClientInstance) string {
 			}
 		}
 	}
+	// Table = off leaves IPv6 with no route through the tunnel, and unlike IPv4 a socket bound to the
+	// interface gets no on-link fallback: give it a default route in its own table, chosen by oif.
+	if t := clientV6Table(ci); t > 0 {
+		fmt.Fprintf(&b, "PostUp = ip -6 route replace default dev %%i table %d\n", t)
+		fmt.Fprintf(&b, "PostUp = ip -6 rule del pref %d 2>/dev/null; ip -6 rule add oif %%i lookup %d pref %d\n", t, t, t)
+		fmt.Fprintf(&b, "PreDown = ip -6 rule del pref %d 2>/dev/null || true\n", t)
+	}
 	// In the .conf so the FIRST handshake carries CPS mimicry — a post-up `awg
 	// set` landed 20.4 ms late. Budgeted worst-case, like every other renderer.
 	if NormalizeAWGVersion(s.AwgVersion) != "1.5" &&
@@ -153,4 +160,25 @@ func renderClientConf(ci ClientInstance) string {
 		fmt.Fprintf(&b, "PersistentKeepalive = %s\n", confValue(string(s.Keepalive)))
 	}
 	return b.String()
+}
+
+// clientV6Table is the routing table of the IPv6 default route of outbound ci, or 0 when its tunnel carries no IPv6.
+func clientV6Table(ci ClientInstance) int {
+	if ci.Id <= 0 || !hasV6Prefix(ci.Settings.Address) || !hasV6Prefix(ci.Settings.AllowedIPs) {
+		return 0
+	}
+	return 47000 + ci.Id
+}
+
+func hasV6Prefix(list string) bool {
+	for _, f := range strings.Split(list, ",") {
+		f = strings.TrimSpace(f)
+		if p, err := netip.ParsePrefix(f); err == nil && p.Addr().Is6() {
+			return true
+		}
+		if a, err := netip.ParseAddr(f); err == nil && a.Is6() {
+			return true
+		}
+	}
+	return false
 }
