@@ -921,3 +921,58 @@ func TestOutboundSubscriptionAmneziaWGLinkReachesConfigAsBridge(t *testing.T) {
 	}
 	t.Fatalf("outbound %q missing from generated config", tag)
 }
+
+func awgSubscriptionLines(t *testing.T, lane string) (legacy, vpn string) {
+	t.Helper()
+	priv, _, _ := wgutil.GenerateWireguardKeypair()
+	_, pub, _ := wgutil.GenerateWireguardKeypair()
+	conf := "# Home\n"
+	if lane != "" {
+		conf += "# lucx-lane: " + lane + "\n"
+	}
+	conf += "[Interface]\nPrivateKey = " + priv + "\nAddress = 10.8.1.2/32\nMTU = 1320\n[Peer]\nPublicKey = " + pub +
+		"\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 8.8.8.8:51820\n"
+	legacy = "amneziawg://" + url.PathEscape(priv) + "@8.8.8.8:51820?publickey=" + url.QueryEscape(pub) + "&address=10.8.1.2%2F32&mtu=1320#Home"
+	return legacy, "vpn://" + base64.RawURLEncoding.EncodeToString([]byte(conf))
+}
+
+// One tunnel listed as amneziawg:// and vpn:// is one outbound; neither is dropped for a missing address.
+func TestOutboundSubscriptionLoadsAnAwgTunnelOnce(t *testing.T) {
+	setupSettingTestDB(t)
+	legacy, vpn := awgSubscriptionLines(t, "")
+	subID := serveOutboundSubscription(t, "p-", func(int) string { return legacy + "\n" + vpn })
+	tags, _ := refreshOutboundTags(t, subID)
+	if len(tags) != 1 {
+		t.Fatalf("tags %v", tags)
+	}
+	sub, _ := (&OutboundSubscriptionService{}).Get(subID)
+	if sub.LastError != "" {
+		t.Fatalf("lastError %q", sub.LastError)
+	}
+}
+
+func TestOutboundSubscriptionWarnsThatALaneIsNotApplied(t *testing.T) {
+	setupSettingTestDB(t)
+	legacy, vpn := awgSubscriptionLines(t, "https://d.example.com/sub/abc/spray.json?inbound=3")
+	subID := serveOutboundSubscription(t, "p-", func(int) string { return legacy + "\n" + vpn })
+	tags, _ := refreshOutboundTags(t, subID)
+	if len(tags) != 1 {
+		t.Fatalf("the outbound stays: %v", tags)
+	}
+	sub, _ := (&OutboundSubscriptionService{}).Get(subID)
+	if !strings.Contains(sub.LastError, link.LaneWarning) {
+		t.Fatalf("lastError %q lacks the lane warning", sub.LastError)
+	}
+}
+
+func TestOutboundSubscriptionNamesABadAwgEntry(t *testing.T) {
+	setupSettingTestDB(t)
+	subID := serveOutboundSubscription(t, "p-", func(int) string {
+		return "amneziawg://k@8.8.8.8:51820?address=10.8.1.2%2F32#My%20AWG"
+	})
+	_, _ = (&OutboundSubscriptionService{}).Refresh(subID)
+	sub, _ := (&OutboundSubscriptionService{}).Get(subID)
+	if !strings.Contains(sub.LastError, `"My AWG"`) {
+		t.Fatalf("lastError %q must name the entry", sub.LastError)
+	}
+}

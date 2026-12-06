@@ -58,7 +58,7 @@ import type {
 import './OutboundsTab.css';
 
 import type { OutboundRow } from './outbounds-tab-types';
-import { originalOutboundIndex } from './outbounds-tab-helpers';
+import { describeSubStatus, originalOutboundIndex } from './outbounds-tab-helpers';
 import { useOutboundColumns } from './useOutboundColumns';
 import OutboundCardList from './OutboundCardList';
 import SubscriptionOutbounds from './SubscriptionOutbounds';
@@ -965,19 +965,30 @@ export default function OutboundsTab({
                     title: t('status'),
                     key: 'status',
                     align: 'center',
-                    render: (_: unknown, r: OutboundSub) =>
-                      r.lastError ? (
-                        <Tooltip title={r.lastError}>
-                          <WarningOutlined style={{ color: '#e04141' }} aria-label={r.lastError} />
-                        </Tooltip>
-                      ) : (
-                        <Tooltip title={t('pages.xray.outboundSub.statusOk')}>
-                          <CheckCircleOutlined
-                            style={{ color: '#008771' }}
-                            aria-label={t('pages.xray.outboundSub.statusOk')}
+                    render: (_: unknown, r: OutboundSub) => {
+                      if (!r.lastError) {
+                        return (
+                          <Tooltip title={t('pages.xray.outboundSub.statusOk')}>
+                            <CheckCircleOutlined
+                              style={{ color: '#008771' }}
+                              aria-label={t('pages.xray.outboundSub.statusOk')}
+                            />
+                          </Tooltip>
+                        );
+                      }
+                      const status = describeSubStatus(
+                        r.lastError,
+                        t('pages.xray.outboundSub.sprayLaneIgnored'),
+                      );
+                      return (
+                        <Tooltip title={status.text}>
+                          <WarningOutlined
+                            style={{ color: status.warningOnly ? '#d89614' : '#e04141' }}
+                            aria-label={status.text}
                           />
                         </Tooltip>
-                      ),
+                      );
+                    },
                   },
                   {
                     title: t('pages.xray.outboundSub.colLastFetch'),

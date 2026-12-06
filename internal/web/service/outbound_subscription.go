@@ -50,18 +50,30 @@ func filterOutboundsRejectedByCore(label string, outbounds []any) ([]any, []stri
 				buildErr = nil
 			}
 			if buildErr != nil {
-				tag := ""
-				if m, ok := ob.(map[string]any); ok {
-					tag, _ = m["tag"].(string)
-				}
+				tag := outboundLabel(ob)
 				logger.Warningf("%s: dropping outbound %q rejected by xray-core: %v", label, tag, buildErr)
-				dropped = append(dropped, fmt.Sprintf("%s: %v", tag, buildErr))
+				dropped = append(dropped, fmt.Sprintf("%s: %v", outboundLabel(ob), buildErr))
 				continue
 			}
 		}
 		kept = append(kept, ob)
 	}
 	return kept, dropped
+}
+
+// outboundLabel names an outbound in a status line: its tag, else its protocol (tags are assigned after the checks).
+func outboundLabel(ob any) string {
+	m, ok := ob.(map[string]any)
+	if !ok {
+		return "outbound"
+	}
+	if tag, _ := m["tag"].(string); tag != "" {
+		return tag
+	}
+	if protocol, _ := m["protocol"].(string); protocol != "" {
+		return protocol + " outbound"
+	}
+	return "outbound"
 }
 
 // maxOutboundSubscriptionBytes caps a single outbound subscription response.
@@ -546,10 +558,8 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 		return nil, err
 	}
 
-	parsed, identities, err := link.ParseSubscriptionBody(body)
-	if err != nil {
-		return nil, err
-	}
+	subscription := link.ParseSubscription(body)
+	parsed, identities := subscription.Outbounds, subscription.Identities
 
 	// Load previous identities -> tags for stability
 	prev := map[string]string{}
@@ -575,7 +585,8 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 
 	// Drop refused and core-rejected links before tagging: prevTagByIndex indexes the
 	// persisted (filtered) list, so positions must be counted in that same list.
-	var dropped []string
+	dropped := slices.Clone(subscription.Skipped)
+	laneIgnored := false
 	ownPorts := xrayOwnPorts()
 	xmcBudget := maxSubscriptionXMCMasks
 	keptLinks, keptIdentities := parsed[:0], identities[:0]
@@ -586,7 +597,7 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 		}
 		if reason != "" {
 			logger.Warningf("outbound sub %d: dropping outbound %.64q: %s", sub.Id, ob["tag"], reason)
-			dropped = append(dropped, fmt.Sprintf("%.64s: %s", ob["tag"], reason))
+			dropped = append(dropped, fmt.Sprintf("%.64s: %s", outboundLabel(ob), reason))
 			continue
 		}
 		forceUserspaceWireguard(map[string]any(ob))
@@ -596,6 +607,9 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 		}
 		keptLinks = append(keptLinks, ob)
 		keptIdentities = append(keptIdentities, identities[i])
+		if subscription.LaneIdentities[identities[i]] {
+			laneIgnored = true
+		}
 	}
 
 	// Identity reuse, positional fallback, then a fresh allocation; tags stay unique in the
@@ -621,6 +635,9 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 	fetched := &subscriptionFetch{url: cleanURL, outbounds: kept, identities: string(identJSON)}
 	if len(dropped) > 0 {
 		fetched.lastError = fmt.Sprintf("dropped %d outbound(s): %s", len(dropped), dropped[0])
+	}
+	if laneIgnored {
+		fetched.lastError = strings.TrimPrefix(fetched.lastError+"; ", "; ") + link.LaneWarningText
 	}
 	if len(parsed) >= link.MaxSubscriptionOutbounds {
 		fetched.lastError = strings.TrimPrefix(fetched.lastError+"; ", "; ") +
