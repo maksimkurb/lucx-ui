@@ -46,7 +46,6 @@ func RenderInstaller(p Params) (string, error) {
 	fmt.Fprintf(&w, "INTERVAL='%d'\n", interval)
 	base, announce := poolURLs(p)
 	fmt.Fprintf(&w, "BASE='%s'\nPOOLURL='%s'\nPOOLMODE='%s'\nPOOLFIXED='%s'\nexport BASE POOLURL\n", base, announce, poolDefaultMode(p), poolFixedList(p))
-	w.WriteString(installerLib)
 	// embedded rules text is written to spray.nft at install time.
 	w.WriteString("nft_rules() {\n")
 	heredoc(&w, "cat", ow.Nft)
@@ -61,6 +60,7 @@ func RenderInstaller(p Params) (string, error) {
 	w.WriteString("rotate_run() {\n")
 	w.WriteString(rotateScript(p))
 	w.WriteString("}\n\n")
+	w.WriteString(installerLib)
 	w.WriteString(installerTail(p))
 	return w.String(), nil
 }
@@ -152,6 +152,10 @@ return $rc
 
 const installerHead = `#!/bin/sh
 # lucx-ui router rules: single script. install is the default action.
+if [ -z "${LUCX_ROOT:-}" ] && [ "$(id -u 2>/dev/null)" != "0" ]; then
+    printf 'lucx: run this as root\n' >&2
+    exit 1
+fi
 #   install or update:  curl -fsSL '<this URL>' | sh
 #   remove:             curl -fsSL '<this URL>' | sh -s -- uninstall
 #   refresh:            /etc/lucx/spray.sh refresh

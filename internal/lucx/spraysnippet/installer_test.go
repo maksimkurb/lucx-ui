@@ -138,7 +138,7 @@ func (sb *sandbox) run(script string, args ...string) (string, error) {
 		sb.t.Fatal(err)
 	}
 	cmd := exec.Command("/bin/sh", append([]string{f}, args...)...)
-	cmd.Env = []string{"PATH=" + sb.bin, "LUCX_ROOT=" + sb.root}
+	cmd.Env = []string{"PATH=" + sb.bin, "LUCX_ROOT=" + sb.root, "LUCX_BOOTSTRAPPED=1"}
 	ownGroup(cmd)
 	out, err := cmd.CombinedOutput()
 	settle(cmd)
@@ -169,6 +169,7 @@ const udpTaken = "UNCONN 0 0 0.0.0.0:51821 0.0.0.0:*\nUNCONN 0 0 *:68 *:*\n"
 func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) {
 	sb := newSandbox(t)
 	sb.mkdir("run/systemd/system")
+	sb.mkdir("etc/systemd/system")
 	sb.stub("ss", "echo 'State Recv-Q Send-Q Local Address:Port Peer Address:Port'; echo 'UNCONN 0 0 *:68 *:*'")
 	script := mustInstaller(t, params(addrpool.LaneCanonical, addrpool.PickInterval, FormatNft))
 	for i := 0; i < 2; i++ {
@@ -177,7 +178,7 @@ func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) 
 		}
 	}
 	for _, f := range []string{
-		"etc/lucx/spray.nft", "etc/lucx/refresh.sh", "etc/lucx/rotate.sh", "etc/lucx/spray.port",
+		"etc/lucx/spray.nft", "etc/lucx/spray.sh", "etc/lucx/spray.conf", "etc/lucx/spray.port",
 		"etc/systemd/system/lucx-spray-load.service", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-rotate.timer",
 	} {
 		if !sb.exists(f) {
@@ -196,7 +197,7 @@ func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) 
 	if out, err := sb.run(script, "--uninstall"); err != nil {
 		t.Fatalf("uninstall: %v\n%s", err, out)
 	}
-	for _, f := range []string{"etc/lucx/spray.nft", "etc/lucx/rotate.sh", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-spray-load.service"} {
+	for _, f := range []string{"etc/lucx/spray.nft", "etc/lucx/spray.sh", "etc/lucx/spray.conf", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-spray-load.service"} {
 		if sb.exists(f) {
 			t.Errorf("%s survived the uninstall", f)
 		}
@@ -252,6 +253,7 @@ func TestInstallerAcceptsAPortHeldByAKernelTunnel(t *testing.T) {
 func TestInstallerOnOpenWrtUsesUciAndCron(t *testing.T) {
 	sb := newSandbox(t)
 	sb.mkdir("etc")
+	sb.mkdir("etc/init.d")
 	if err := os.WriteFile(filepath.Join(sb.root, "etc/openwrt_release"), []byte("DISTRIB_ID='OpenWrt'\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +263,7 @@ func TestInstallerOnOpenWrtUsesUciAndCron(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, f := range []string{"etc/lucx/spray.nft", "etc/lucx/uci.sh", "etc/lucx/refresh.sh", "etc/lucx/rotate.sh", "etc/init.d/lucx-spray"} {
+	for _, f := range []string{"etc/lucx/spray.nft", "etc/lucx/spray.sh", "etc/lucx/spray.conf", "etc/init.d/lucx-spray"} {
 		if !sb.exists(f) {
 			t.Errorf("%s was not installed", f)
 		}
@@ -269,8 +271,8 @@ func TestInstallerOnOpenWrtUsesUciAndCron(t *testing.T) {
 	if sb.exists("etc/systemd/system/lucx-spray.timer") {
 		t.Error("an OpenWrt host has no systemd units")
 	}
-	if !strings.Contains(sb.calls(), "sh "+filepath.Join(sb.root, "etc/lucx/uci.sh")) {
-		t.Errorf("uci.sh was not run:\n%s", sb.calls())
+	if !strings.Contains(sb.calls(), "uci commit firewall") {
+		t.Errorf("uci was not run:\n%s", sb.calls())
 	}
 }
 
@@ -281,7 +283,7 @@ func TestInstallerWithoutSystemdFallsBackToCron(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, f := range []string{"etc/lucx/rotate-loop.sh", "etc/lucx/refresh.sh"} {
+	for _, f := range []string{"etc/lucx/spray.sh", "etc/lucx/spray.conf", "etc/lucx/spray.nft"} {
 		if !sb.exists(f) {
 			t.Errorf("%s was not installed", f)
 		}
@@ -290,10 +292,10 @@ func TestInstallerWithoutSystemdFallsBackToCron(t *testing.T) {
 		t.Errorf("no systemd here:\n%s", sb.calls())
 	}
 	// The stubbed nohup logs instead of running the loop, so no process outlives the test.
-	if !strings.Contains(sb.calls(), "nohup "+filepath.Join(sb.root, "etc/lucx/rotate-loop.sh")) {
+	if !strings.Contains(sb.calls(), "nohup /etc/lucx/spray.sh rotate-loop") {
 		t.Errorf("the rotate loop was not started:\n%s", sb.calls())
 	}
-	if !strings.Contains(sb.calls(), "pkill -f rotate-loop.sh") {
+	if !strings.Contains(sb.calls(), "pkill -f spray.sh rotate-loop") {
 		t.Errorf("an old rotate loop was not stopped:\n%s", sb.calls())
 	}
 }
@@ -353,16 +355,16 @@ func TestInstallerFallsBackToIptablesAndRestoresItAtBoot(t *testing.T) {
 		sb.stub("ip6tables", "exit 0")
 		sb.stub("crontab", "if [ \"$1\" = -l ]; then :; else cat > '"+tab+"'; fi")
 	})
-	b, _ := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.fw"))
-	if strings.TrimSpace(string(b)) != "iptables" {
-		t.Fatalf("spray.fw = %q", b)
+	b, _ := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.conf"))
+	if !strings.Contains(string(b), "FW='iptables'") {
+		t.Fatalf("spray.conf = %q", b)
 	}
-	fw, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/fw.sh"))
-	if err != nil || !strings.Contains(string(fw), "ip6tables -w 5 -C INPUT -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821") {
-		t.Fatalf("fw.sh: %v\n%s", err, fw)
+	fw, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.sh"))
+	if err != nil || !strings.Contains(string(fw), "-w 5 -C INPUT") {
+		t.Fatalf("spray.sh: %v\n%s", err, fw)
 	}
 	cron, _ := os.ReadFile(tab)
-	if !strings.Contains(string(cron), "@reboot /etc/lucx/fw.sh") {
+	if !strings.Contains(string(cron), "@reboot /etc/lucx/spray.sh fw-open") {
 		t.Fatalf("the rule is not restored at boot:\n%s", cron)
 	}
 	if out, err := sb.run(script, "--uninstall"); err != nil {
@@ -407,16 +409,8 @@ func TestRefreshScriptKeepsTheURLOutOfTheArguments(t *testing.T) {
 		_ = os.Remove(filepath.Join(sb.bin, "rm"))
 		_ = os.Symlink(p, filepath.Join(sb.bin, "rm"))
 	}
-	b, err := Render(params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var script string
-	for _, f := range b.Files {
-		if strings.HasSuffix(f.Path, "refresh.sh") {
-			script = f.Content
-		}
-	}
+	_ = params
+	script := refreshScript(params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))
 	_, _ = sb.run(script)
 	calls := sb.calls()
 	if !strings.Contains(calls, `url = "https://example.com/sub/abc/spray.nft"`) {
@@ -438,10 +432,10 @@ func TestInstallerClientPoolModes(t *testing.T) {
 		args []string
 		want string
 	}{
-		"off":     {args: []string{"--client-pool", "off"}, want: "LUCX_POOLMODE='off'"},
-		"fixed":   {args: []string{"--client-pool", "2001:db8:aa::/56"}, want: "LUCX_POOLFIXED='2001:db8:aa::/56'"},
-		"auto":    {args: []string{"--client-pool=auto"}, want: "LUCX_POOLMODE='auto'"},
-		"default": {want: "LUCX_POOLMODE='off'"},
+		"off":     {args: []string{"--client-pool", "off"}, want: "POOLMODE='off'"},
+		"fixed":   {args: []string{"--client-pool", "2001:db8:aa::/56"}, want: "POOLFIXED='2001:db8:aa::/56'"},
+		"auto":    {args: []string{"--client-pool=auto"}, want: "POOLMODE='auto'"},
+		"default": {want: "POOLMODE='off'"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -449,12 +443,12 @@ func TestInstallerClientPoolModes(t *testing.T) {
 			if out, err := sb.run(script, tc.args...); err != nil {
 				t.Fatalf("installer failed: %v\n%s", err, out)
 			}
-			b, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.pool"))
+			b, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.conf"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !strings.Contains(string(b), tc.want) {
-				t.Fatalf("spray.pool = %q, want %q", b, tc.want)
+				t.Fatalf("spray.conf = %q, want %q", b, tc.want)
 			}
 		})
 	}

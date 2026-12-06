@@ -89,117 +89,13 @@ table inet lucx_spray {
         iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror fold"
     }
 }
-### /etc/lucx/refresh.sh
-#!/bin/sh
-tmp=/tmp/lucx-spray.nft.new
-[ -r /etc/lucx/pool.sh ] && . /etc/lucx/pool.sh
-q=''
-if lucx_pool_detect; then
-    q="&clientPool=$LUCX_POOLS&clientMain=$LUCX_MAIN"
-    lucx_announce || true
-fi
-url="https://example.com/sub/abc/spray.nft$q"
-if command -v curl >/dev/null 2>&1; then
-    printf 'url = "%s"\n' "$url" | curl -fsS -K - -o "$tmp"
-else
-    wget -qO "$tmp" "$url"
-fi || { rm -f "$tmp"; exit 1; }
-nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
-if [ "$(md5sum < "$tmp")" != "$(md5sum < /etc/lucx/spray.nft 2>/dev/null)" ]; then
-    cp "$tmp" /etc/lucx/.spray.nft.new && mv /etc/lucx/.spray.nft.new /etc/lucx/spray.nft
-fi
-nft -f "$tmp"
-rc=$?
-rm -f "$tmp"
-exit $rc
-### /etc/lucx/pool.sh
-#!/bin/sh
-# lucx-ui client address pool: detect it, announce it and add it to the lane URL.
-LUCX_POOLMODE='off'
-LUCX_POOLFIXED=''
-LUCX_POOLS=''
-LUCX_MAIN=''
-[ -r /etc/lucx/spray.pool ] && . /etc/lucx/spray.pool
-
-lucx_main_addr() {
-    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
-    [ -n "$dev" ] || return 1
-    src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
-    if [ -z "$src" ]; then
-        src=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\)\/[0-9][0-9]* .*/\1/p' | head -n 1)
-    fi
-    [ -n "$src" ] || return 1
-    printf '%s' "$src"
-}
-
-# lucx_pool_ip reads the global IPv6 prefixes of the default route interface.
-lucx_pool_ip() {
-    dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
-    [ -n "$dev" ] || return 1
-    LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN=''
-    list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | grep -v '/128$' | tr '\n' ',')
-    [ -n "$list" ] || list=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\/[0-9][0-9]*\) .*/\1/p' | tr '\n' ',')
-    LUCX_POOLS=${list%,}
-    [ -n "$LUCX_POOLS" ] || return 1
-    [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
-}
-
-# lucx_pool_auto prefers the delegated prefix from ubus on OpenWrt, then the interface prefixes.
-lucx_pool_auto() {
-    if command -v ubus >/dev/null 2>&1; then
-        st=''
-        for i in wan6 wan; do
-            st=$(ubus call "network.interface.$i" status 2>/dev/null) && [ -n "$st" ] && break
-            st=''
-        done
-        if [ -n "$st" ]; then
-            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//')
-            main=$(printf '%s' "$st" | grep -o '"ipv6-address":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*"' | head -n 1 | sed 's/"address":"//; s/"//')
-            [ -n "$pfx" ] || pfx=$(printf '%s' "$st" | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | grep -v '/128$')
-            if [ -n "$pfx" ]; then
-                LUCX_POOLS=$(printf '%s\n' "$pfx" | tr '\n' ',' | sed 's/,$//')
-                LUCX_MAIN=$main
-                [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
-            fi
-        fi
-    fi
-    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] && return 0
-    lucx_pool_ip
-}
-
-lucx_pool_detect() {
-    LUCX_POOLS=''
-    LUCX_MAIN=''
-    case "$LUCX_POOLMODE" in
-        off | '') return 1 ;;
-        auto) lucx_pool_auto || return 1 ;;
-        *) LUCX_POOLS=$LUCX_POOLFIXED; LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN='' ;;
-    esac
-    [ -n "$LUCX_POOLS" ] && [ -n "$LUCX_MAIN" ] || return 1
-    return 0
-}
-
-# lucx_announce reports the detected prefixes; the server accepts only those that contain
-# the source address of the request, so a failure here is not fatal.
-lucx_announce() {
-    [ -n "$LUCX_POOLS" ] && [ -n "$POOLURL" ] || return 1
-    json=$(printf '{"prefixes":["%s"]}' "$(printf '%s' "$LUCX_POOLS" | sed 's/,/","/g')")
-    fam=''
-    case "$LUCX_POOLS" in *:*) fam=-6 ;; *) fam=-4 ;; esac
-    if command -v curl >/dev/null 2>&1; then
-        curl -fsS $fam -X POST -H 'Content-Type: application/json' --data "$json" "$POOLURL" >/dev/null 2>&1 && return 0
-    elif command -v wget >/dev/null 2>&1; then
-        wget -q -O /dev/null --header='Content-Type: application/json' --post-data="$json" "$POOLURL" 2>/dev/null && return 0
-    fi
-    return 1
-}
 ### /etc/systemd/system/lucx-spray.service
 [Unit]
 Description=Refresh lucx spray rules
 
 [Service]
 Type=oneshot
-ExecStart=/etc/lucx/refresh.sh
+ExecStart=/etc/lucx/spray.sh refresh
 ### /etc/systemd/system/lucx-spray.timer
 [Unit]
 Description=Refresh lucx spray rules

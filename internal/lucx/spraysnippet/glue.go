@@ -61,28 +61,20 @@ uci commit firewall
 /etc/init.d/firewall reload
 %s`, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6], p.canonical(), p.ServerPort, destPortLine(p), cronLines(p)), Exec: true},
 		)
-		if p.FetchURL != "" {
-			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true},
-				File{Path: "/etc/lucx/pool.sh", Content: poolScript(), Exec: true})
-		}
 		if p.Pick == addrpool.PickInterval {
-			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
-				File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
+			b.Files = append(b.Files, File{Path: "/etc/init.d/lucx-spray", Content: procd(p), Exec: true})
 		}
 	case FormatNft:
 		b.Files = append(b.Files, File{Path: "/etc/lucx/spray.nft", Content: b.Nft})
 		if p.Pick == addrpool.PickInterval {
 			b.Files = append(b.Files,
-				File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
-				File{Path: "/etc/systemd/system/lucx-rotate.service", Content: "[Unit]\nDescription=Rotate lucx spray path\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/rotate.sh\n"},
+				File{Path: "/etc/systemd/system/lucx-rotate.service", Content: "[Unit]\nDescription=Rotate lucx spray path\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/spray.sh rotate\n"},
 				File{Path: "/etc/systemd/system/lucx-rotate.timer", Content: fmt.Sprintf("[Unit]\nDescription=Rotate lucx spray path\n\n[Timer]\nOnBootSec=5\nOnUnitActiveSec=%ds\nAccuracySec=1s\n\n[Install]\nWantedBy=timers.target\n", p.IntervalSec)},
 			)
 		}
 		if p.FetchURL != "" {
 			b.Files = append(b.Files,
-				File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true},
-				File{Path: "/etc/lucx/pool.sh", Content: poolScript(), Exec: true},
-				File{Path: "/etc/systemd/system/lucx-spray.service", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/refresh.sh\n"},
+				File{Path: "/etc/systemd/system/lucx-spray.service", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/spray.sh refresh\n"},
 				File{Path: "/etc/systemd/system/lucx-spray.timer", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Timer]\nOnBootSec=30\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n"},
 			)
 		}
@@ -91,16 +83,17 @@ uci commit firewall
 }
 
 func procd(p Params) string {
-	return fmt.Sprintf(`#!/bin/sh /etc/rc.common
+	_ = p
+	return `#!/bin/sh /etc/rc.common
 START=99
 USE_PROCD=1
 start_service() {
     procd_open_instance
-    procd_set_param command /bin/sh -c '/etc/lucx/rotate.sh; while sleep %d; do /etc/lucx/rotate.sh; done'
+    procd_set_param command /etc/lucx/spray.sh rotate-loop
     procd_set_param respawn
     procd_close_instance
 }
-`, p.IntervalSec)
+`
 }
 
 // renderIptables covers lane hop only: iptables can pick a path per connection, never per packet.
@@ -160,7 +153,7 @@ func cronLines(p Params) string {
 	if p.FetchURL == "" {
 		return ""
 	}
-	return `( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/refresh.sh # lucx-spray" ) | crontab -
+	return `( crontab -l 2>/dev/null | grep -v lucx-spray; echo "*/10 * * * * /etc/lucx/spray.sh refresh # lucx-spray" ) | crontab -
 /etc/init.d/cron enable
 /etc/init.d/cron restart
 `

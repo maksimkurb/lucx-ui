@@ -194,16 +194,10 @@ func TestNftParses(t *testing.T) {
 
 func runRotate(t *testing.T, p Params, now int, sample string) string {
 	t.Helper()
-	b, err := Render(p)
-	if err != nil {
+	if err := Validate(p); err != nil {
 		t.Fatal(err)
 	}
-	var script string
-	for _, f := range b.Files {
-		if strings.HasSuffix(f.Path, "rotate.sh") {
-			script = f.Content
-		}
-	}
+	script := rotateScript(p)
 	if script == "" {
 		t.Fatal("interval pick must ship a rotate script")
 	}
