@@ -911,7 +911,7 @@
         "awgAddress": "Dirección del túnel del servidor",
         "awgAddressHint": "IP/CIDR del túnel del servidor, p. ej. 10.8.0.1/24. Los clientes reciben direcciones de esta subred.",
         "awgSubnetConflict": "Esta subred se solapa con otro inbound AWG — los clientes de este inbound no tendrán tráfico (conflicto de kernel route).",
-        "awgSubnetConflictHint": "La subred {{subnet}} ya está en uso. Cambie Address a una /24 no superpuesta (p. ej. 10.8.1.1/24).",
+        "awgSubnetConflictHint": "La subred {subnet} ya está en uso. Cambie Address a una /24 no superpuesta (p. ej. 10.8.1.1/24).",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "El contador de subida/bajada de cada cliente vuelve a cero. Las cuotas y la expiración no se modifican. Esta acción no se puede deshacer.",
       "deleteConfirmTitle": "¿Eliminar al cliente {email}?",
       "deleteConfirmContent": "Esto elimina al cliente de cada inbound asociado y descarta su registro de tráfico. No se puede deshacer.",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "Ajustar ({count})",
       "subLinksSelected": "Enlaces sub ({count})",
@@ -1761,7 +1761,7 @@
       "inboundTagsHint": "La selección se compara por la etiqueta del inbound. Una selección vacía no importa ninguno.",
       "inboundTagsPlaceholder": "Carga y selecciona inbounds",
       "loadInbounds": "Cargar inbounds desde el nodo",
-      "inboundsLoaded": "Se cargaron {{count}} inbounds",
+      "inboundsLoaded": "Se cargaron {count} inbounds",
       "inboundsLoadFailed": "No se pudieron cargar los inbounds",
       "enable": "Habilitado",
       "status": "Estado",
@@ -3208,9 +3208,9 @@
         "listenPort": "Puerto de escucha (del servidor)",
         "listenPortTip": "Se toma del puerto de escucha del cliente en el panel servidor. Para cambiarlo, edita allí al cliente.",
         "laneStatus": "Carril",
-        "laneFetched": "Obtenido: {{time}}",
+        "laneFetched": "Obtenido: {time}",
         "laneWaiting": "Esperando la primera obtención",
-        "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {{addr}}"
+        "laneEndpointReplaced": "Endpoint sustituido por la dirección principal del pool {addr}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "Anular S4"
       },
       "tip": {
-        "conntrack": "Como máximo {{n}} entradas de conntrack.",
-        "conntrackMax": "Como máximo {{n}} entradas de conntrack; este host permite {{max}}.",
+        "conntrack": "Como máximo {n} entradas de conntrack.",
+        "conntrackMax": "Como máximo {n} entradas de conntrack; este host permite {max}.",
         "name": "Un nombre corto que reconozca en las listas, por ejemplo he-tunnel. Debe ser único. Obligatorio.",
         "enable": "Desactívelo para conservar los ajustes sin usar esta entrada. Las entradas nuevas empiezan activadas.",
         "type": "Cómo entrega el proveedor el prefijo. Si su página dice «IPv6 in IPv4» o «6in4», elija sit; «GRE», gre; si ofrece una configuración WireGuard, wireguard; si el prefijo ya llega a este servidor, none.",
@@ -3969,7 +3969,7 @@
       "rotate": "Nueva época",
       "generate": "Generar reglas",
       "routerRules": "Reglas del router",
-      "routerRulesFor": "Reglas del router para {{name}}",
+      "routerRulesFor": "Reglas del router para {name}",
       "col": {
         "packets": "Paquetes",
         "bytes": "Tráfico",

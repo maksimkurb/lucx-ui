@@ -911,7 +911,7 @@
         "awgAddress": "服务器隧道地址",
         "awgAddressHint": "服务器隧道 IP/CIDR，例如 10.8.0.1/24。客户端从此子网获取地址。",
         "awgSubnetConflict": "此子网与另一个 AWG 入站重叠 — 此入站的客户端将无法获得流量（kernel route 冲突）。",
-        "awgSubnetConflictHint": "子网 {{subnet}} 已被占用。请将 Address 改为不重叠的 /24（例如 10.8.1.1/24）。",
+        "awgSubnetConflictHint": "子网 {subnet} 已被占用。请将 Address 改为不重叠的 /24（例如 10.8.1.1/24）。",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "所有客户端的上下行计数器将归零。配额与过期时间不受影响。该操作不可撤销。",
       "deleteConfirmTitle": "删除客户端 {email}？",
       "deleteConfirmContent": "将从所有关联入站中移除该客户端并删除其流量记录。该操作不可撤销。",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "调整 ({count})",
       "subLinksSelected": "订阅链接 ({count})",
@@ -1761,7 +1761,7 @@
       "inboundTagsHint": "按入站标签匹配。空选择不会导入任何入站。",
       "inboundTagsPlaceholder": "加载并选择入站",
       "loadInbounds": "从节点加载入站",
-      "inboundsLoaded": "已加载 {{count}} 个入站",
+      "inboundsLoaded": "已加载 {count} 个入站",
       "inboundsLoadFailed": "加载入站失败",
       "enable": "已启用",
       "status": "状态",
@@ -3208,9 +3208,9 @@
         "listenPort": "监听端口（来自服务器）",
         "listenPortTip": "取自服务器面板中该客户端的监听端口。要更改，请在那里编辑客户端。",
         "laneStatus": "通道",
-        "laneFetched": "获取时间：{{time}}",
+        "laneFetched": "获取时间：{time}",
         "laneWaiting": "等待首次获取",
-        "laneEndpointReplaced": "端点已替换为地址池主地址 {{addr}}"
+        "laneEndpointReplaced": "端点已替换为地址池主地址 {addr}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "覆盖 S4"
       },
       "tip": {
-        "conntrack": "最多 {{n}} 条 conntrack 记录。",
-        "conntrackMax": "最多 {{n}} 条 conntrack 记录;此主机上限为 {{max}}。",
+        "conntrack": "最多 {n} 条 conntrack 记录。",
+        "conntrackMax": "最多 {n} 条 conntrack 记录;此主机上限为 {max}。",
         "name": "便于您在列表中辨认的简短名称，例如 he-tunnel。必须唯一。必填。",
         "enable": "关闭后保留设置但不再使用此条目。新条目默认开启。",
         "type": "代理商交付前缀的方式。若其页面写着“IPv6 in IPv4”或“6in4”，选 sit；“GRE”选 gre；提供可下载的 WireGuard 配置选 wireguard；前缀已直接路由到本服务器选 none。",
@@ -3969,7 +3969,7 @@
       "rotate": "新纪元",
       "generate": "生成规则",
       "routerRules": "路由器规则",
-      "routerRulesFor": "{{name}} 的路由器规则",
+      "routerRulesFor": "{name} 的路由器规则",
       "col": {
         "packets": "数据包",
         "bytes": "流量",

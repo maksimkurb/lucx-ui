@@ -897,7 +897,7 @@
         "awgAddress": "Server tunnel address",
         "awgAddressHint": "Server tunnel IP/CIDR, e.g. 10.8.0.1/24. Clients get addresses from this subnet.",
         "awgSubnetConflict": "This subnet overlaps another AWG inbound — clients of this inbound will get no traffic (kernel route conflict).",
-        "awgSubnetConflictHint": "Subnet {{subnet}} is already in use. Change Address to a non-overlapping /24 (e.g. 10.8.1.1/24).",
+        "awgSubnetConflictHint": "Subnet {subnet} is already in use. Change Address to a non-overlapping /24 (e.g. 10.8.1.1/24).",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "Every client's up/down counter drops to zero. Quotas and expiry are not affected. This cannot be undone.",
       "deleteConfirmTitle": "Delete client {email}?",
       "deleteConfirmContent": "This removes the client from every attached inbound and drops its traffic record. This cannot be undone.",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "Adjust ({count})",
       "subLinksSelected": "Sub links ({count})",
@@ -1884,7 +1884,7 @@
       "inboundTagsHint": "Selection is matched by the inbound tag. An empty selection imports none.",
       "inboundTagsPlaceholder": "Load and select inbounds",
       "loadInbounds": "Load inbounds from node",
-      "inboundsLoaded": "Loaded {{count}} inbounds",
+      "inboundsLoaded": "Loaded {count} inbounds",
       "inboundsLoadFailed": "Failed to load inbounds",
       "enable": "Enabled",
       "status": "Status",
@@ -3331,9 +3331,9 @@
         "listenPort": "Listen port (from the server)",
         "listenPortTip": "Taken from the client's listen port in the server panel. To change it, edit the client there.",
         "laneStatus": "Lane",
-        "laneFetched": "Fetched: {{time}}",
+        "laneFetched": "Fetched: {time}",
         "laneWaiting": "Waiting for the first fetch",
-        "laneEndpointReplaced": "Endpoint replaced by the pool main address {{addr}}"
+        "laneEndpointReplaced": "Endpoint replaced by the pool main address {addr}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "Override S4"
       },
       "tip": {
-        "conntrack": "About {{n}} conntrack entries at most.",
-        "conntrackMax": "About {{n}} conntrack entries at most; this host allows {{max}}.",
+        "conntrack": "About {n} conntrack entries at most.",
+        "conntrackMax": "About {n} conntrack entries at most; this host allows {max}.",
         "name": "A short name you will recognise in lists, for example he-tunnel. It must be unique. Required.",
         "enable": "Switch off to keep the settings but stop using this entry. New entries start switched on.",
         "type": "How the broker delivers the prefix. If its page says \"IPv6 in IPv4\" or \"6in4\", choose sit; \"GRE\", choose gre; a downloadable WireGuard config, choose wireguard; a prefix already routed to this server, choose none.",
@@ -3969,7 +3969,7 @@
       "rotate": "New epoch",
       "generate": "Generate rules",
       "routerRules": "Router rules",
-      "routerRulesFor": "Router rules for {{name}}",
+      "routerRulesFor": "Router rules for {name}",
       "col": {
         "packets": "Packets",
         "bytes": "Traffic",

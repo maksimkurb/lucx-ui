@@ -911,7 +911,7 @@
         "awgAddress": "サーバートンネルアドレス",
         "awgAddressHint": "サーバートンネルのIP/CIDR(例: 10.8.0.1/24)。クライアントはこのサブネットからアドレスを取得します。",
         "awgSubnetConflict": "このサブネットは別の AWG インバウンドと重複しています — このインバウンドのクライアントはトラフィックを受信できません（kernel route 競合）。",
-        "awgSubnetConflictHint": "サブネット {{subnet}} は既に使用中です。Address を重複しない /24 に変更してください（例: 10.8.1.1/24）。",
+        "awgSubnetConflictHint": "サブネット {subnet} は既に使用中です。Address を重複しない /24 に変更してください（例: 10.8.1.1/24）。",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "すべてのクライアントの送受信カウンターがゼロにリセットされます。クォータと有効期限には影響しません。元に戻せません。",
       "deleteConfirmTitle": "クライアント {email} を削除しますか?",
       "deleteConfirmContent": "クライアントを関連付けされたすべてのインバウンドから削除し、トラフィック記録も破棄します。元に戻せません。",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "調整 ({count})",
       "subLinksSelected": "サブリンク ({count})",
@@ -1761,7 +1761,7 @@
       "inboundTagsHint": "インバウンドタグで照合します。何も選択しない場合はインポートされません。",
       "inboundTagsPlaceholder": "インバウンドを読み込んで選択",
       "loadInbounds": "ノードからインバウンドを読み込む",
-      "inboundsLoaded": "{{count}}件のインバウンドを読み込みました",
+      "inboundsLoaded": "{count}件のインバウンドを読み込みました",
       "inboundsLoadFailed": "インバウンドを読み込めませんでした",
       "enable": "有効",
       "status": "ステータス",
@@ -3208,9 +3208,9 @@
         "listenPort": "リッスンポート（サーバーから）",
         "listenPortTip": "サーバーパネルのクライアントのリッスンポートから取得されます。変更するには、そこでクライアントを編集してください。",
         "laneStatus": "レーン",
-        "laneFetched": "取得: {{time}}",
+        "laneFetched": "取得: {time}",
         "laneWaiting": "最初の取得を待機中",
-        "laneEndpointReplaced": "エンドポイントをプールのメインアドレス {{addr}} に置き換えました"
+        "laneEndpointReplaced": "エンドポイントをプールのメインアドレス {addr} に置き換えました"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "S4 を上書き"
       },
       "tip": {
-        "conntrack": "conntrack エントリは最大 {{n}} 件です。",
-        "conntrackMax": "conntrack エントリは最大 {{n}} 件です。このホストの上限は {{max}} です。",
+        "conntrack": "conntrack エントリは最大 {n} 件です。",
+        "conntrackMax": "conntrack エントリは最大 {n} 件です。このホストの上限は {max} です。",
         "name": "一覧で見分けやすい短い名前（例：he-tunnel）。重複は不可。必須。",
         "enable": "オフにすると設定は残したまま、この項目を使わなくなります。新しい項目はオンで作成されます。",
         "type": "ブローカーがプレフィックスを届ける方法。ページに「IPv6 in IPv4」や「6in4」とあれば sit、「GRE」なら gre、WireGuard の設定がダウンロードできるなら wireguard、プレフィックスがすでにこのサーバーに届いているなら none を選びます。",
@@ -3969,7 +3969,7 @@
       "rotate": "新しいエポック",
       "generate": "ルールを生成",
       "routerRules": "ルーターのルール",
-      "routerRulesFor": "{{name}} のルーターのルール",
+      "routerRulesFor": "{name} のルーターのルール",
       "col": {
         "packets": "パケット",
         "bytes": "トラフィック",

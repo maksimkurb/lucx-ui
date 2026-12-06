@@ -911,7 +911,7 @@
         "awgAddress": "Địa chỉ tunnel máy chủ",
         "awgAddressHint": "IP/CIDR tunnel máy chủ, vd. 10.8.0.1/24. Client nhận địa chỉ từ subnet này.",
         "awgSubnetConflict": "Subnet này chồng lấn với một AWG inbound khác — client của inbound này sẽ không có traffic (xung đột kernel route).",
-        "awgSubnetConflictHint": "Subnet {{subnet}} đã được sử dụng. Đổi Address thành /24 không chồng lấn (ví dụ 10.8.1.1/24).",
+        "awgSubnetConflictHint": "Subnet {subnet} đã được sử dụng. Đổi Address thành /24 không chồng lấn (ví dụ 10.8.1.1/24).",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "Bộ đếm gửi/nhận của mỗi khách hàng về 0. Hạn mức và thời hạn không bị ảnh hưởng. Không thể hoàn tác.",
       "deleteConfirmTitle": "Xóa khách hàng {email}?",
       "deleteConfirmContent": "Hành động này gỡ khách hàng khỏi mọi inbound đã gắn và xóa bản ghi lưu lượng. Không thể hoàn tác.",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "Điều chỉnh ({count})",
       "subLinksSelected": "Liên kết sub ({count})",
@@ -1761,7 +1761,7 @@
       "inboundTagsHint": "Lựa chọn được đối chiếu theo tag inbound. Lựa chọn trống sẽ không nhập gì.",
       "inboundTagsPlaceholder": "Tải và chọn inbound",
       "loadInbounds": "Tải inbound từ nút",
-      "inboundsLoaded": "Đã tải {{count}} inbound",
+      "inboundsLoaded": "Đã tải {count} inbound",
       "inboundsLoadFailed": "Không thể tải inbound",
       "enable": "Kích hoạt",
       "status": "Trạng thái",
@@ -3208,9 +3208,9 @@
         "listenPort": "Cổng lắng nghe (từ máy chủ)",
         "listenPortTip": "Lấy từ cổng lắng nghe của client trong bảng điều khiển máy chủ. Để đổi, hãy sửa client ở đó.",
         "laneStatus": "Làn",
-        "laneFetched": "Đã lấy: {{time}}",
+        "laneFetched": "Đã lấy: {time}",
         "laneWaiting": "Đang chờ lần lấy đầu tiên",
-        "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {{addr}}"
+        "laneEndpointReplaced": "Endpoint đã được thay bằng địa chỉ chính của pool {addr}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "Ghi đè S4"
       },
       "tip": {
-        "conntrack": "Tối đa {{n}} mục conntrack.",
-        "conntrackMax": "Tối đa {{n}} mục conntrack; máy chủ này cho phép {{max}}.",
+        "conntrack": "Tối đa {n} mục conntrack.",
+        "conntrackMax": "Tối đa {n} mục conntrack; máy chủ này cho phép {max}.",
         "name": "Một tên ngắn để bạn nhận ra trong danh sách, ví dụ he-tunnel. Phải là duy nhất. Bắt buộc.",
         "enable": "Tắt để giữ lại cấu hình nhưng ngừng dùng mục này. Mục mới được bật sẵn.",
         "type": "Cách nhà môi giới chuyển tiền tố cho bạn. Nếu trang của họ ghi «IPv6 in IPv4» hoặc «6in4», chọn sit; «GRE», chọn gre; có tệp cấu hình WireGuard để tải, chọn wireguard; tiền tố đã đến máy chủ này, chọn none.",
@@ -3969,7 +3969,7 @@
       "rotate": "Epoch mới",
       "generate": "Tạo quy tắc",
       "routerRules": "Quy tắc cho router",
-      "routerRulesFor": "Quy tắc router cho {{name}}",
+      "routerRulesFor": "Quy tắc router cho {name}",
       "col": {
         "packets": "Gói tin",
         "bytes": "Lưu lượng",

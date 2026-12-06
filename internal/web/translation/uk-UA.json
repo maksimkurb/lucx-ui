@@ -911,7 +911,7 @@
         "awgAddress": "Тунельна адреса сервера",
         "awgAddressHint": "IP/CIDR тунелю сервера, напр. 10.8.0.1/24. Клієнти отримують адреси з цієї підмережі.",
         "awgSubnetConflict": "Ця підмережа перетинається з іншим AWG-інбаундом — клієнти цього інбаунду не отримають трафік (конфлікт kernel route).",
-        "awgSubnetConflictHint": "Підмережу {{subnet}} вже зайнято. Змініть Address на /24 що не перетинається (напр. 10.8.1.1/24).",
+        "awgSubnetConflictHint": "Підмережу {subnet} вже зайнято. Змініть Address на /24 що не перетинається (напр. 10.8.1.1/24).",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
         "awgP2P": "Client-to-client (P2P)",
         "awgP2PHint": "Clients of this inbound can reach each other by tunnel IP. Does not change issued .conf.",
@@ -1491,7 +1491,7 @@
       "resetAllTrafficsContent": "Лічильники відправлення/отримання кожного клієнта обнулюються. Квоти й термін дії не змінюються. Цю дію неможливо скасувати.",
       "deleteConfirmTitle": "Видалити клієнта {email}?",
       "deleteConfirmContent": "Клієнт буде вилучений з усіх прив'язаних вхідних, його запис трафіку буде знищено. Цю дію неможливо скасувати.",
-      "disableConfirmTitle": "Disable {{email}}?",
+      "disableConfirmTitle": "Disable {email}?",
       "disableConfirmContent": "The client will lose access on all inbounds until you enable them again.",
       "adjustSelected": "Змінити ({count})",
       "subLinksSelected": "Sub-посилання ({count})",
@@ -1761,7 +1761,7 @@
       "inboundTagsHint": "Вибір зіставляється за тегом інбаунду. Порожній список нічого не імпортує.",
       "inboundTagsPlaceholder": "Завантажте та виберіть інбаунди",
       "loadInbounds": "Завантажити інбаунди з вузла",
-      "inboundsLoaded": "Завантажено інбаундів: {{count}}",
+      "inboundsLoaded": "Завантажено інбаундів: {count}",
       "inboundsLoadFailed": "Не вдалося завантажити інбаунди",
       "enable": "Увімкнено",
       "status": "Статус",
@@ -3208,9 +3208,9 @@
         "listenPort": "Порт прослуховування (від сервера)",
         "listenPortTip": "Береться з порту прослуховування клієнта в панелі сервера. Щоб змінити, виправте клієнта там.",
         "laneStatus": "Смуга",
-        "laneFetched": "Отримано: {{time}}",
+        "laneFetched": "Отримано: {time}",
         "laneWaiting": "Чекаємо першого отримання",
-        "laneEndpointReplaced": "Адресу підключення замінено на основну адресу пулу {{addr}}"
+        "laneEndpointReplaced": "Адресу підключення замінено на основну адресу пулу {addr}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3892,8 +3892,8 @@
         "overrideS4": "Перевизначити S4"
       },
       "tip": {
-        "conntrack": "Щонайбільше {{n}} записів conntrack.",
-        "conntrackMax": "Щонайбільше {{n}} записів conntrack; хост дозволяє {{max}}.",
+        "conntrack": "Щонайбільше {n} записів conntrack.",
+        "conntrackMax": "Щонайбільше {n} записів conntrack; хост дозволяє {max}.",
         "name": "Коротка назва, за якою ви впізнаєте запис у списках, наприклад he-tunnel. Має бути унікальною. Обов'язково.",
         "enable": "Вимкніть, щоб зберегти налаштування, але не використовувати запис. Нові записи створюються ввімкненими.",
         "type": "Як брокер доставляє префікс. Якщо на його сторінці написано «IPv6 in IPv4» або «6in4» — виберіть sit; «GRE» — gre; є конфіг WireGuard — wireguard; префікс уже надходить на цей сервер — none.",
@@ -3969,7 +3969,7 @@
       "rotate": "Нова епоха",
       "generate": "Згенерувати правила",
       "routerRules": "Правила для роутера",
-      "routerRulesFor": "Правила для роутера: {{name}}",
+      "routerRulesFor": "Правила для роутера: {name}",
       "col": {
         "packets": "Пакети",
         "bytes": "Трафік",
