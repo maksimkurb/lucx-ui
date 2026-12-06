@@ -212,7 +212,7 @@ func initModels() error {
 	// END LUCX-HOOK
 	// LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes and spray profiles (new tables only).
 	seedKeepalive := db.Migrator().HasTable(&model.Ipv6Tunnel{}) && !db.Migrator().HasColumn(&model.Ipv6Tunnel{}, "wg_keepalive")
-	if err := db.AutoMigrate(&model.Ipv6Tunnel{}, &model.AddressPool{}, &model.InboundLane{}, &model.SprayProfile{}); err != nil {
+	if err := db.AutoMigrate(&model.Ipv6Tunnel{}, &model.AddressPool{}, &model.InboundLane{}, &model.SprayProfile{}, &model.ClientPoolAnnouncement{}); err != nil {
 		return err
 	}
 	if seedKeepalive {

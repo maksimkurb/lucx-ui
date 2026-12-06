@@ -238,7 +238,7 @@ func laneURLTarget(o *model.AwgOutbound, doc spraydoc.Doc, now int64) (sprayclie
 		return sprayclient.Entry{}, 0, "", err
 	}
 	rl := remoteLane(spec, l.HelloLane)
-	e, err := outboundEntry(o, rl, lane, mode, laneInterval(o), l.S4, l.ListenPort, now)
+	e, err := outboundEntry(o, rl, lane, mode, laneInterval(o), l.S4, l.ListenPort, l.ClientPool, now)
 	return e, l.ListenPort, eff, err
 }
 
@@ -354,9 +354,8 @@ func FetchSprayLane(id int, now time.Time) error {
 	if o.SprayLaneUrl == "" {
 		return errors.New("the outbound has no lane URL")
 	}
-	var c model.AwgOutboundLane
+	c := model.AwgOutboundLane{OutboundId: id}
 	_ = database.GetDB().First(&c, id).Error
-	c.OutboundId = id
 	err := func() error {
 		body, err := fetchLaneBody(o.SprayLaneUrl)
 		if err != nil {
@@ -382,6 +381,12 @@ func FetchSprayLane(id int, now time.Time) error {
 		return nil
 	}()
 	c.CheckedAt = now.Unix()
+	if perr := announceOutboundPool(&o); perr != nil {
+		c.PoolError = perr.Error()
+		logger.Warningf("spray lane: outbound %d: client pool announcement: %v", id, perr)
+	} else {
+		c.PoolError = ""
+	}
 	if err != nil {
 		c.Fails++
 		c.Error = err.Error()
@@ -392,6 +397,60 @@ func FetchSprayLane(id int, now time.Time) error {
 		err = serr
 	}
 	return err
+}
+
+// announceURL turns the spray.json URL into the spray-pool announcement URL.
+func announceURL(laneURL string) (string, error) {
+	u, err := url.Parse(laneURL)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasSuffix(u.Path, "/spray.json") {
+		return "", errors.New("the lane URL does not point at spray.json")
+	}
+	u.Path = strings.TrimSuffix(u.Path, "/spray.json") + "/spray-pool"
+	u.RawQuery = ""
+	return u.String(), nil
+}
+
+// announceOutboundPool reports the source pool of the outbound to the server. A refusal is not
+// fatal: the client rules still work, only the reply address is then not randomized by the server.
+func announceOutboundPool(o *model.AwgOutbound) error {
+	if o.SourcePoolId <= 0 || o.SprayLaneUrl == "" {
+		return nil
+	}
+	prefixes, err := SourcePoolPrefixes(o.SourcePoolId)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{"prefixes": prefixes})
+	if err != nil {
+		return err
+	}
+	u, err := announceURL(o.SprayLaneUrl)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), laneFetchLimit)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, strings.NewReader(string(body)))
+	if err != nil {
+		return WithoutRequestURL(err)
+	}
+	if ip := net.ParseIP(req.URL.Hostname()); ip != nil {
+		req = req.WithContext(netsafe.ContextWithAllowPrivate(ctx, netsafe.IsBlockedIP(ip)))
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := laneHTTPClient.Do(req)
+	if err != nil {
+		return WithoutRequestURL(err)
+	}
+	defer resp.Body.Close()
+	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s", strings.TrimSpace(string(msg)))
+	}
+	return nil
 }
 
 var laneInFlight sync.Map
@@ -450,9 +509,13 @@ type SprayLaneStatus struct {
 	FetchedAt  int64  `json:"fetchedAt"`
 	CheckedAt  int64  `json:"checkedAt"`
 	Error      string `json:"error,omitempty"`
+	PoolError  string `json:"poolError,omitempty"`
 	Lane       string `json:"lane,omitempty"`
 	Epoch      int    `json:"epoch,omitempty"`
 	ListenPort int    `json:"listenPort,omitempty"`
+	// ClientPool is the effective client pool of the lane and where it came from.
+	ClientPoolOrigin   string   `json:"clientPoolOrigin,omitempty"`
+	ClientPoolPrefixes []string `json:"clientPoolPrefixes,omitempty"`
 	// EndpointReplacedBy is the pool main address the tunnel dials instead of the typed endpoint.
 	EndpointReplacedBy string `json:"endpointReplacedBy,omitempty"`
 }
@@ -468,6 +531,7 @@ func SprayLaneStatuses(outs []*model.AwgOutbound, now int64) map[int]SprayLaneSt
 		st := SprayLaneStatus{}
 		if database.GetDB().First(&c, o.Id).Error == nil {
 			st.FetchedAt, st.CheckedAt, st.Error = c.FetchedAt, c.CheckedAt, c.Error
+			st.PoolError = c.PoolError
 			if doc, err := spraydoc.Parse([]byte(c.Doc)); err == nil {
 				var ep struct {
 					Endpoint string `json:"endpoint"`
@@ -475,6 +539,9 @@ func SprayLaneStatuses(outs []*model.AwgOutbound, now int64) map[int]SprayLaneSt
 				_ = json.Unmarshal([]byte(o.Settings), &ep)
 				if l, err := pickDocLane(doc, ep.Endpoint); err == nil {
 					st.Lane, st.ListenPort = l.Lane, l.ListenPort
+					if l.ClientPool != nil {
+						st.ClientPoolOrigin, st.ClientPoolPrefixes = l.ClientPool.Origin, l.ClientPool.Prefixes
+					}
 					if eff, replaced, err := laneEndpoint(l, ep.Endpoint); err == nil && replaced {
 						st.EndpointReplacedBy = eff
 					}

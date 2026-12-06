@@ -416,6 +416,7 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 	gLink.GET(":subid/spray.nft", a.sprayNft)
 	gLink.GET(":subid/spray.json", a.sprayJSON)
 	gLink.GET(":subid/spray.sh", a.sprayScript)
+	gLink.POST(":subid/spray-pool", a.sprayPool)
 	// END LUCX-HOOK
 	if a.jsonEnabled {
 		gJson := g.Group(a.subJsonPath, setNoCacheHeaders)

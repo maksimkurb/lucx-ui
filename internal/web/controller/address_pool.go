@@ -197,7 +197,7 @@ func (p *PoolController) laneStatus(c *gin.Context) {
 
 func (p *PoolController) laneStats(c *gin.Context) {
 	m := spraynft.GetManager()
-	out, err := p.lanes.Stats(m.LastErrors(), m.Counters, time.Now().Unix())
+	out, err := p.lanes.Stats(m.LastErrors(), m.Counters, m.Diag, time.Now().Unix())
 	jsonObj(c, out, err)
 }
 

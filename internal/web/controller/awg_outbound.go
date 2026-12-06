@@ -18,6 +18,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/awg"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -66,6 +67,7 @@ func (a *AwgOutboundController) initRouter(g *gin.RouterGroup) {
 	g.POST("/enable/:id", a.enable)
 	g.GET("/status/:id", a.status)
 	g.POST("/test/:id", a.test)
+	g.POST("/test-spray/:id", a.testSpray)
 	g.POST("/parseConf", a.parseConf)
 }
 
@@ -338,6 +340,59 @@ func parsePingLatency(out string) int {
 		return ms
 	}
 	return 0
+}
+
+// testSpray is the diagnostics self-test: N fresh HTTP requests through the tunnel, then the
+// counters and the sizes of the dynamic sets of the client rules. It uses the same HTTP probe
+// as test, because ICMP proves nothing about a working tunnel.
+func (a *AwgOutboundController) testSpray(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, "bad id", err)
+		return
+	}
+	o, err := a.svc.GetOutbound(id)
+	if err != nil {
+		jsonMsg(c, "not found", err)
+		return
+	}
+	ifname := "awgo-" + strconv.Itoa(o.Id)
+	if _, _, _, ok := awg.GetManager().CollectClientTraffic(ifname); !ok {
+		jsonMsg(c, "interface "+ifname+" is down — traffic bypasses VPN", nil)
+		return
+	}
+	url, _ := (&service.SettingService{}).GetXrayOutboundTestUrl()
+	if strings.TrimSpace(url) == "" {
+		url = awgProbeURL
+	}
+	const n = 5
+	succeeded := 0
+	var lastErr string
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
+	defer cancel()
+	for i := 0; i < n; i++ {
+		if _, _, perr := awgHTTPProbe(ctx, ifname, url, bindToDevice); perr != nil {
+			lastErr = perr.Error()
+			continue
+		}
+		succeeded++
+	}
+	key := "awgo-" + strconv.Itoa(o.Id)
+	d, loaded := sprayclient.GetManager().Diag(key)
+	pool := sprayclient.GetManager().UsesClientPool(key)
+	out := gin.H{
+		"ok":         succeeded > 0,
+		"requests":   n,
+		"succeeded":  succeeded,
+		"clientPool": pool,
+		"stages":     d.Stages,
+		"sets":       d.Sets,
+		"rules":      loaded,
+	}
+	if lastErr != "" {
+		out["error"] = lastErr
+	}
+	jsonObj(c, out, nil)
 }
 
 // parseConf parses a pasted awg-quick .conf and returns ClientSettings so the
