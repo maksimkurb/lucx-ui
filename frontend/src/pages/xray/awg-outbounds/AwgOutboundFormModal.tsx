@@ -82,6 +82,7 @@ interface AwgOutboundFormValues {
   headerProtectionKey: string;
   awgVersion: AwgVersion;
   sourceIP: string;
+  domainStrategy: string;
   contentPaddingAddition: string;
   rekeyAfterTime: string;
   rekeyTimeout: string;
@@ -122,6 +123,7 @@ const DEFAULT_SETTINGS: AwgOutboundSettings = {
   headerProtectionKey: '',
   awgVersion: '2',
   sourceIP: '',
+  domainStrategy: 'UseIP',
   contentPaddingAddition: '0',
   rekeyAfterTime: '0',
   rekeyTimeout: '0',
@@ -195,6 +197,7 @@ function settingsToFormValues(initial: AwgOutbound): AwgOutboundFormValues {
     headerProtectionKey: parsed.headerProtectionKey ?? DEFAULT_SETTINGS.headerProtectionKey,
     awgVersion: parsed.awgVersion ?? DEFAULT_SETTINGS.awgVersion,
     sourceIP: parsed.sourceIP ?? DEFAULT_SETTINGS.sourceIP,
+    domainStrategy: parsed.domainStrategy ?? DEFAULT_SETTINGS.domainStrategy,
     contentPaddingAddition:
       parsed.contentPaddingAddition ?? DEFAULT_SETTINGS.contentPaddingAddition,
     rekeyAfterTime: parsed.rekeyAfterTime ?? DEFAULT_SETTINGS.rekeyAfterTime,
@@ -241,6 +244,7 @@ function formValuesToSettings(v: AwgOutboundFormValues): AwgOutboundSettings {
     headerProtectionKey: v.headerProtectionKey,
     awgVersion: v.awgVersion,
     sourceIP: v.sourceIP,
+    domainStrategy: v.domainStrategy,
     contentPaddingAddition: v.contentPaddingAddition,
     rekeyAfterTime: v.rekeyAfterTime,
     rekeyTimeout: v.rekeyTimeout,
@@ -525,6 +529,18 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                   tooltip={t('pages.xray.awgOutbound.sourceIPHint')}
                 >
                   <Input placeholder="198.51.100.9" />
+                </FormField>
+                {/* LUCX-HOOK: AWG outbound — freedom domainStrategy. */}
+                <FormField
+                  label={t('pages.xray.wireguard.domainStrategy')}
+                  name="domainStrategy"
+                >
+                  <Select
+                    options={[
+                      'AsIs', 'UseIP', 'UseIPv4', 'UseIPv6',
+                      'ForceIP', 'ForceIPv4', 'ForceIPv6',
+                    ].map((v) => ({ value: v, label: v }))}
+                  />
                 </FormField>
               </Col>
               <Col span={12}>
