@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.399 - Spray without manual steps: lane from the subscription, client listen port, one-command installer (2026-12-06)
+
+- Router rules take S4 from the lane's AWG inbound (the field is an optional override); the internet interface is optional and empty by default.
+- `<sub path>/<subId>/spray.json` (v1): pool, lane, plan, epoch, S4, client listen port and digest of each lane of the client. An AWG outbound with "Lane URL from the subscription" fetches it (on save, every 5 min, after an epoch boundary, with backoff; last good copy kept) and applies the rules itself; validated, SSRF-guarded, S4 mismatch refused.
+- Clients of an AWG inbound with a spray or mirror lane get a deterministic, editable listen port (40000-60000, outside the lane ranges); it goes into the exported config and subscription (`ListenPort`), the rules, `spray.json` and the refresh URL. A clash on the client panel is refused, never changed silently.
+- `<sub path>/<subId>/spray.sh`: `curl -fsSL URL | sh` installs the rules on OpenWrt (fw4, uci, cron) or plain Linux (nftables, systemd or cron) with refresh and rotation, checks the listen port (ss/netstat, kernel AWG/WireGuard via awg/wg) and stops with a clear error if it is taken; `--uninstall` removes everything. The Router rules dialog shows the command first.
+
+**lucxVersion:** lucx.399
+
+---
+
 ## lucx.398 - Tunnel as the server's IPv6 egress, lanes-only nodes, faster release build (2026-12-06)
 
 - IPv6 tunnels: option "Use for this server's outgoing IPv6" adds a main-table default route via `lx6t<id>` (proto 210, metric 2048) with the pool's main address as source, so AWG/Xray outbounds reach IPv6 endpoints on hosts without native IPv6. A native default route is never replaced (warning in the tunnel status); one tunnel at most.
