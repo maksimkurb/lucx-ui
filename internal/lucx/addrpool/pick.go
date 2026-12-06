@@ -31,12 +31,32 @@ func (s Spec) unitCount(p netip.Prefix) uint64 {
 	}
 	n := uint64(1) << shift
 	if s.skipsEnds(p) {
-		n -= 2
-		if s.canonicalSlot(p) >= 0 {
+		n -= uint64(len(s.reservedOffsets(p)))
+		if c := s.canonicalSlot(p); c >= 0 && !s.isReserved(p, uint32(c)) {
 			n--
 		}
 	}
 	return n
+}
+
+// reservedOffsets are the offsets inside an IPv4 prefix split into single addresses that are never
+// handed out: the network and broadcast addresses, and the first host, which providers use as gateway
+// (not for a prefix smaller than a /29, where it would leave too few hosts).
+func (s Spec) reservedOffsets(p netip.Prefix) []uint32 {
+	size := uint32(1) << (32 - p.Bits())
+	if size >= 8 {
+		return []uint32{0, 1, size - 1}
+	}
+	return []uint32{0, size - 1}
+}
+
+func (s Spec) isReserved(p netip.Prefix, off uint32) bool {
+	for _, r := range s.reservedOffsets(p) {
+		if r == off {
+			return true
+		}
+	}
+	return false
 }
 
 // skipsEnds is true for an IPv4 prefix split into single addresses: its network and broadcast addresses are not hosts.
@@ -242,9 +262,13 @@ func (s Spec) addrIn4(r *drng, p netip.Prefix, unitLen int, idx uint64) netip.Ad
 	base += uint32(idx << hostBits)
 	if hostBits == 0 {
 		if s.skipsEnds(p) {
-			// unit idx counts usable hosts: skip the network address and the canonical one
+			// unit idx counts usable hosts: skip the reserved offsets and the canonical one
+			res := s.reservedOffsets(p)
 			off := idx + 1
-			if c := s.canonicalSlot(p); c >= 0 && off >= uint64(c) {
+			if len(res) == 3 {
+				off++
+			}
+			if c := s.canonicalSlot(p); c >= 0 && !s.isReserved(p, uint32(c)) && off >= uint64(c) {
 				off++
 			}
 			return v4(uint32(p.Masked().Addr().As4()[0])<<24 | uint32(p.Masked().Addr().As4()[1])<<16 | uint32(p.Masked().Addr().As4()[2])<<8 | uint32(p.Masked().Addr().As4()[3]) + uint32(off))
@@ -254,7 +278,7 @@ func (s Spec) addrIn4(r *drng, p netip.Prefix, unitLen int, idx uint64) netip.Ad
 	for {
 		host := uint32(r.Uint64() & (1<<hostBits - 1))
 		cand := v4(base + host)
-		if hostBits >= 2 && (host == 0 || host == 1<<hostBits-1 || cand == s.Canonical4) {
+		if hostBits >= 2 && (host == 0 || (host == 1 && hostBits >= 3) || host == 1<<hostBits-1 || cand == s.Canonical4) {
 			continue
 		}
 		return cand

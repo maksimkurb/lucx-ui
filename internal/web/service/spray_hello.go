@@ -183,6 +183,12 @@ func SprayClientEntries(now int64) []sprayclient.Entry {
 }
 
 func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
+	var lp struct {
+		ListenPort int `json:"listenPort"`
+	}
+	if json.Unmarshal([]byte(o.Settings), &lp) == nil && lp.ListenPort > 0 && takenPorts(o.Id)(lp.ListenPort) {
+		return sprayclient.Entry{}, fmt.Errorf("listen port %d is also used by an inbound or a lane range: edit the outbound to pick another", lp.ListenPort)
+	}
 	prof, err := (&SprayProfileService{}).Get(o.SprayProfileId)
 	if err != nil {
 		return sprayclient.Entry{}, err

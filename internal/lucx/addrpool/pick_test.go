@@ -169,3 +169,37 @@ func TestSingleAddressUnitsSkipNetworkBroadcastAndCanonical(t *testing.T) {
 		t.Fatalf("Units must count usable addresses: %d", spec.Units())
 	}
 }
+
+func TestPickNeverReturnsNetworkGatewayBroadcastOrCanonical(t *testing.T) {
+	for _, c := range []struct {
+		prefix string
+		ban    int
+		canon  string
+	}{
+		{"198.51.100.0/28", 32, "198.51.100.2"},
+		{"198.51.100.0/28", 32, "198.51.100.1"},
+		{"198.51.100.0/29", 32, ""},
+		{"198.51.100.0/24", 24, "198.51.100.9"},
+	} {
+		spec := Spec{Prefixes: []netip.Prefix{netip.MustParsePrefix(c.prefix)}, Ban4: c.ban, Ban6: 64}
+		if c.canon != "" {
+			spec.Canonical4 = netip.MustParseAddr(c.canon)
+		}
+		bad := map[string]bool{"198.51.100.0": true, "198.51.100.1": true}
+		if c.prefix != "198.51.100.0/24" {
+			bad[map[string]string{"198.51.100.0/28": "198.51.100.15", "198.51.100.0/29": "198.51.100.7"}[c.prefix]] = true
+		} else {
+			bad["198.51.100.255"] = true
+		}
+		if c.canon != "" {
+			bad[c.canon] = true
+		}
+		for seed := uint64(0); seed < 300; seed++ {
+			for _, a := range Pick(spec, 6, seed) {
+				if bad[a.String()] {
+					t.Fatalf("%s canonical %q seed %d: picked %s", c.prefix, c.canon, seed, a)
+				}
+			}
+		}
+	}
+}

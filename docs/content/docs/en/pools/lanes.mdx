@@ -10,7 +10,7 @@ icon: ListTree
 | --- | --- |
 | Prefixes | One per line: a prefix such as `2001:db8:1::/48` or `198.51.100.0/28`, or `tunnel:<id>` for all prefixes of a tunnel. |
 | IPv6 / IPv4 ban unit | The block a censor may ban (`/64`, `/56`, `/48`; `/32`, `/24`). |
-| Canonical IPv6 / IPv4 | The address clients put in their config. Required for static prefixes; a pool made of a tunnel defaults to the first address of the tunnel prefix. It must not be a next hop, the gateway or an address already in use on this host. |
+| Canonical IPv6 / IPv4 | The address clients put in their config. Required for static prefixes; a pool made of a tunnel defaults to the first address of the tunnel prefix. It must not be a next hop of this host. An address already assigned to an interface is allowed (it is not copied to `lo`). A tunnel of type `none` always needs an explicit address. Addresses handed out never include the network, the broadcast, the canonical one or the first host of an IPv4 prefix (the usual gateway). |
 
 The canonical address is also assigned to the local interface, so the panel host
 accepts traffic to it.

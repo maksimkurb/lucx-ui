@@ -45,4 +45,18 @@ describe('pickPoolAddresses', () => {
       }
     }
   });
+
+  it('skips network, gateway, broadcast and canonical like the Go Pick', () => {
+    for (const c of [
+      { prefix: '198.51.100.0/28', canon: '198.51.100.2', last: '198.51.100.15' },
+      { prefix: '198.51.100.0/28', canon: '198.51.100.1', last: '198.51.100.15' },
+      { prefix: '198.51.100.0/29', canon: '', last: '198.51.100.7' },
+    ]) {
+      const s = { prefixes: [c.prefix], ban6: 64, ban4: 32, canonical4: c.canon || undefined };
+      const bad = new Set(['198.51.100.0', '198.51.100.1', c.last, c.canon]);
+      for (let i = 0; i < 100; i++) {
+        for (const a of pickPoolAddresses(s, 6)) expect(bad.has(a)).toBe(false);
+      }
+    }
+  });
 });

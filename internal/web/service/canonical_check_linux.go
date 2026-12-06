@@ -13,12 +13,14 @@ import (
 	"net/netip"
 
 	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
 )
 
-// hostAddrConflict refuses an address that is a current gateway or already belongs to a real interface.
+// hostAddrConflict refuses an address that is a next hop of any routing table. An address already
+// assigned to an interface is fine: it answers there and is not copied to lo.
 func hostAddrConflict(a netip.Addr) error {
 	for _, fam := range []int{netlink.FAMILY_V4, netlink.FAMILY_V6} {
-		routes, err := netlink.RouteList(nil, fam)
+		routes, err := netlink.RouteListFiltered(fam, &netlink.Route{Table: unix.RT_TABLE_UNSPEC}, netlink.RT_FILTER_TABLE)
 		if err != nil {
 			continue
 		}
@@ -26,19 +28,6 @@ func hostAddrConflict(a netip.Addr) error {
 			if gw, ok := netip.AddrFromSlice(r.Gw); ok && gw.Unmap() == a {
 				return fmt.Errorf("canonical address %s is a next hop of this host (the provider's gateway); choose another address of the prefix", a)
 			}
-		}
-	}
-	addrs, err := netlink.AddrList(nil, netlink.FAMILY_ALL)
-	if err != nil {
-		return nil
-	}
-	for _, ad := range addrs {
-		link, lerr := netlink.LinkByIndex(ad.LinkIndex)
-		if lerr != nil || link.Attrs().Name == "lo" || len(link.Attrs().Name) > 4 && link.Attrs().Name[:4] == "lx6t" {
-			continue
-		}
-		if ip, ok := netip.AddrFromSlice(ad.IP); ok && ip.Unmap() == a {
-			return fmt.Errorf("canonical address %s is already assigned to interface %s", a, link.Attrs().Name)
 		}
 	}
 	return nil

@@ -66,14 +66,7 @@ func validatePool(p *model.AddressPool) error {
 	if err != nil {
 		return err
 	}
-	static := map[bool]bool{}
-	for _, it := range p.Items {
-		if it.Source == addrpool.SourceStatic {
-			if pp, perr := netip.ParsePrefix(it.Prefix); perr == nil {
-				static[pp.Addr().Is6()] = true
-			}
-		}
-	}
+	static := explicitCanonicalFamilies(p)
 	for _, c := range []struct {
 		val string
 		v6  bool
@@ -102,11 +95,37 @@ func validatePool(p *model.AddressPool) error {
 	return nil
 }
 
+// explicitCanonicalFamilies are the families whose prefixes may hold the provider's gateway: static
+// ones and those of a tunnel of type none (a native prefix, possibly on-link). Only a real tunnel's
+// prefix is routed here, so its first address is safe as a default.
+func explicitCanonicalFamilies(p *model.AddressPool) map[bool]bool {
+	out := map[bool]bool{}
+	for _, it := range p.Items {
+		var raw []string
+		switch it.Source {
+		case addrpool.SourceStatic:
+			raw = []string{it.Prefix}
+		case addrpool.SourceTunnel:
+			var t model.Ipv6Tunnel
+			if database.GetDB().First(&t, it.TunnelId).Error == nil && t.Type == "none" {
+				raw = t.Prefixes
+			}
+		}
+		for _, r := range raw {
+			if pp, err := netip.ParsePrefix(r); err == nil {
+				out[pp.Addr().Is6()] = true
+			}
+		}
+	}
+	return out
+}
+
 func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 	spec := addrpool.Spec{Ban6: p.Ban6, Ban4: p.Ban4}
 	var tunnelPrefixes []netip.Prefix
 	for _, it := range p.Items {
 		var raw []string
+		noDefault := false
 		switch it.Source {
 		case addrpool.SourceTunnel:
 			var t model.Ipv6Tunnel
@@ -114,6 +133,7 @@ func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 				return spec, fmt.Errorf("tunnel %d: %w", it.TunnelId, err)
 			}
 			raw = t.Prefixes
+			noDefault = t.Type == "none"
 		default:
 			raw = []string{it.Prefix}
 		}
@@ -123,7 +143,7 @@ func resolveItems(p *model.AddressPool) (addrpool.Spec, error) {
 				return spec, err
 			}
 			spec.Prefixes = append(spec.Prefixes, pp)
-			if it.Source == addrpool.SourceTunnel {
+			if it.Source == addrpool.SourceTunnel && !noDefault {
 				tunnelPrefixes = append(tunnelPrefixes, pp)
 			}
 		}
@@ -199,6 +219,13 @@ func (s *AddressPoolService) Update(p *model.AddressPool) (*model.AddressPool, e
 		return nil, err
 	}
 	p.CreatedAt = old.CreatedAt
+	if n := egressOf(p); n > 1 {
+		var lanes []model.InboundLane
+		database.GetDB().Where("pool_id = ? AND lane <> ?", p.Id, string(addrpool.LaneCanonical)).Find(&lanes)
+		if len(lanes) > 0 {
+			return nil, fmt.Errorf("pool would span %d egresses, but lane %s of inbound %d rewrites the source of replies: a reply would leave through the wrong one. Keep one tunnel per pool", n, lanes[0].Lane, lanes[0].InboundId)
+		}
+	}
 	if err := database.GetDB().Save(p).Error; err != nil {
 		return nil, err
 	}
@@ -319,6 +346,7 @@ func (s *InboundLaneService) Add(l *model.InboundLane) (*model.InboundLane, erro
 		return nil, err
 	}
 	l.Epoch, l.EpochStart, l.ConfigHash = 1, time.Now().Unix(), laneHash(spec, l)
+	l.CurSnapshot, l.PrevSnapshot = snapshotOf(spec, l), ""
 	if err := database.GetDB().Create(l).Error; err != nil {
 		return nil, err
 	}
@@ -336,8 +364,9 @@ func (s *InboundLaneService) Update(l *model.InboundLane) (*model.InboundLane, e
 		return nil, err
 	}
 	l.CreatedAt, l.Epoch, l.EpochStart, l.ConfigHash = old.CreatedAt, old.Epoch, old.EpochStart, old.ConfigHash
+	l.CurSnapshot, l.PrevSnapshot = old.CurSnapshot, old.PrevSnapshot
 	if h := laneHash(spec, l); h != old.ConfigHash {
-		l.Epoch, l.EpochStart, l.ConfigHash = old.Epoch+1, time.Now().Unix(), h
+		bumpEpoch(l, spec, h, time.Now().Unix())
 	}
 	return l, database.GetDB().Save(l).Error
 }
@@ -348,8 +377,14 @@ func (s *InboundLaneService) Rotate(id int) (*model.InboundLane, error) {
 	if err != nil {
 		return nil, err
 	}
-	l.Epoch++
-	l.EpochStart = time.Now().Unix()
+	spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().Unix()
+	l.Epoch, l.EpochStart = addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)+1, now
+	// Nothing changed but the number: the previous epoch is this config one number back.
+	l.CurSnapshot, l.PrevSnapshot = snapshotOf(spec, l), ""
 	return l, database.GetDB().Save(l).Error
 }
 
@@ -370,7 +405,7 @@ func (s *InboundLaneService) refreshPool(poolId int) error {
 	}
 	for _, l := range lanes {
 		if h := laneHash(spec, l); h != l.ConfigHash {
-			l.Epoch, l.EpochStart, l.ConfigHash = l.Epoch+1, time.Now().Unix(), h
+			bumpEpoch(l, spec, h, time.Now().Unix())
 			if err := database.GetDB().Save(l).Error; err != nil {
 				return err
 			}
@@ -532,7 +567,8 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 			order = append(order, l.InboundId)
 		}
 		plan := lanePlan(l, spec)
-		t.Lanes = append(t.Lanes, spraynft.LaneTable{Cfg: laneConfig(l), Plan: plan, Epoch: addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)})
+		eff := addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)
+		t.Lanes = append(t.Lanes, spraynft.LaneTable{Cfg: laneConfig(l), Plan: plan, Epoch: eff, Prev: prevEpoch(l, eff)})
 	}
 	out := make([]spraynft.Table, 0, len(order))
 	for _, id := range order {
@@ -549,9 +585,52 @@ func (s *InboundLaneService) syncPlan(l *model.InboundLane, now int64) {
 		return
 	}
 	if h := laneHash(spec, l); h != l.ConfigHash {
-		l.Epoch, l.EpochStart, l.ConfigHash = l.Epoch+1, now, h
+		bumpEpoch(l, spec, h, now)
 		_ = database.GetDB().Save(l).Error
 	}
+}
+
+// epochSnap is what an epoch was derived from.
+type epochSnap struct {
+	Spec  addrpool.Spec
+	Cfg   addrpool.LaneConfig
+	Plan  addrpool.Sizing
+	Epoch int
+}
+
+func snapshotOf(spec addrpool.Spec, l *model.InboundLane) string {
+	b, _ := json.Marshal(epochSnap{Spec: spec, Cfg: laneConfig(l), Plan: lanePlan(l, spec), Epoch: l.Epoch})
+	return string(b)
+}
+
+// bumpEpoch starts a new epoch for a changed config: the config of the epoch that ends is kept as the
+// previous one, and the new number is past whatever a timed epoch had reached.
+func bumpEpoch(l *model.InboundLane, spec addrpool.Spec, hash string, now int64) {
+	ended := addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)
+	if l.CurSnapshot != "" {
+		var cur epochSnap
+		if json.Unmarshal([]byte(l.CurSnapshot), &cur) == nil {
+			cur.Epoch = ended
+			b, _ := json.Marshal(cur)
+			l.PrevSnapshot = string(b)
+		}
+	} else {
+		l.PrevSnapshot = ""
+	}
+	l.Epoch, l.EpochStart, l.ConfigHash = ended+1, now, hash
+	l.CurSnapshot = snapshotOf(spec, l)
+}
+
+// prevEpoch is the stored config of the previous epoch while the lane is still in the epoch a change started.
+func prevEpoch(l *model.InboundLane, effective int) *spraynft.PrevEpoch {
+	if l.PrevSnapshot == "" || effective != l.Epoch {
+		return nil
+	}
+	var s epochSnap
+	if json.Unmarshal([]byte(l.PrevSnapshot), &s) != nil {
+		return nil
+	}
+	return &spraynft.PrevEpoch{Spec: s.Spec, Cfg: s.Cfg, Plan: s.Plan, Epoch: s.Epoch}
 }
 
 // egressCount is the largest number of distinct egresses within one address family of a pool: each
@@ -561,6 +640,10 @@ func (s *AddressPoolService) egressCount(poolId int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return egressOf(p), nil
+}
+
+func egressOf(p *model.AddressPool) int {
 	seen := map[string]map[string]bool{"6": {}, "4": {}}
 	for _, it := range p.Items {
 		if it.Source == addrpool.SourceTunnel {
@@ -573,7 +656,7 @@ func (s *AddressPoolService) egressCount(poolId int) (int, error) {
 		}
 		seen[fam]["native"] = true
 	}
-	return max(len(seen["6"]), len(seen["4"])), nil
+	return max(len(seen["6"]), len(seen["4"]))
 }
 
 // lanePlan is the sizing every machine derives for a lane: the server and the clients must agree on it.
@@ -582,6 +665,8 @@ func lanePlan(l *model.InboundLane, spec addrpool.Spec) addrpool.Sizing {
 	database.GetDB().Model(&model.ClientInbound{}).Where("inbound_id = ?", l.InboundId).Count(&clients)
 	if l.Clients > 0 {
 		clients = int64(l.Clients)
+	} else {
+		clients = clientBucket(clients)
 	}
 	return addrpool.Plan(addrpool.SizingInput{
 		Units: spec.Units(), Clients: int(clients), ServerPorts: l.PortEnd - l.PortStart + 1,
@@ -634,22 +719,11 @@ func ensureOutboundListenPort(o *model.AwgOutbound) error {
 	if v, _ := st["listenPort"].(float64); v > 0 {
 		return nil
 	}
-	used := map[int]bool{}
-	var all []model.AwgOutbound
-	if err := database.GetDB().Find(&all).Error; err != nil {
-		return err
-	}
-	for _, a := range all {
-		var other struct {
-			ListenPort int `json:"listenPort"`
-		}
-		if json.Unmarshal([]byte(a.Settings), &other) == nil {
-			used[other.ListenPort] = true
-		}
-	}
-	port := 41000 + rand.IntN(18000)
-	for used[port] {
-		port++
+	taken := takenPorts(o.Id)
+	// Below the ephemeral range (32768 and up), so a transient socket cannot hold it.
+	port := 20000 + rand.IntN(12000)
+	for i := 0; i < 12000 && taken(port); i++ {
+		port = 20000 + (port-20000+1)%12000
 	}
 	st["listenPort"] = port
 	b, err := json.Marshal(st)
@@ -658,4 +732,50 @@ func ensureOutboundListenPort(o *model.AwgOutbound) error {
 	}
 	o.Settings = string(b)
 	return nil
+}
+
+// takenPorts reports ports already used here: inbounds (AWG ones included), the server and client ranges
+// of lanes, and the listen ports of other AWG outbounds (except self).
+func takenPorts(selfOutbound int) func(int) bool {
+	db := database.GetDB()
+	single := map[int]bool{}
+	var ports []int
+	db.Model(&model.Inbound{}).Pluck("port", &ports)
+	for _, p := range ports {
+		single[p] = true
+	}
+	var outs []model.AwgOutbound
+	db.Find(&outs)
+	for _, a := range outs {
+		var st struct {
+			ListenPort int `json:"listenPort"`
+		}
+		if a.Id != selfOutbound && json.Unmarshal([]byte(a.Settings), &st) == nil && st.ListenPort > 0 {
+			single[st.ListenPort] = true
+		}
+	}
+	var lanes []model.InboundLane
+	db.Find(&lanes)
+	return func(p int) bool {
+		if single[p] {
+			return true
+		}
+		for _, l := range lanes {
+			if (p >= l.PortStart && p <= l.PortEnd) || (p >= l.ClientPortStart && p <= l.ClientPortEnd && l.ClientPortEnd > 0) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// clientBucket rounds a client count up to a power of two (at least 16): the count includes clients of
+// class A that never touch the client-port pool, and a plan that changed with each of them would
+// start an epoch for every sign-up.
+func clientBucket(n int64) int64 {
+	b := int64(16)
+	for b < n {
+		b *= 2
+	}
+	return b
 }

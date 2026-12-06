@@ -33,13 +33,17 @@ type LaneStat struct {
 }
 
 // Stats builds the status of every lane from the manager's errors and counters.
-func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId int) map[string]spraynft.Counter, now int64) (map[int]LaneStat, error) {
+func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId int) (map[string]spraynft.Counter, bool), now int64) (map[int]LaneStat, error) {
 	lanes, err := s.List(0)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[int]LaneStat, len(lanes))
-	cache := map[int]map[string]spraynft.Counter{}
+	type loaded struct {
+		c  map[string]spraynft.Counter
+		ok bool
+	}
+	cache := map[int]loaded{}
 	for _, l := range lanes {
 		st := LaneStat{State: "off", Epoch: addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now)}
 		if l.Enable {
@@ -47,12 +51,16 @@ func (s *InboundLaneService) Stats(errs map[int]string, counters func(inboundId 
 			if e, bad := errs[l.InboundId]; bad {
 				st.State, st.Error = "error", e
 			}
-			c, ok := cache[l.InboundId]
-			if !ok {
-				c = counters(l.InboundId)
+			c, seen := cache[l.InboundId]
+			if !seen {
+				c.c, c.ok = counters(l.InboundId)
 				cache[l.InboundId] = c
 			}
-			st.Packets, st.Bytes = c[l.Lane].Packets, c[l.Lane].Bytes
+			if !c.ok && st.State == "up" {
+				// No table in the kernel: the inbound is disabled, on a node, or not applied yet.
+				st.State = "off"
+			}
+			st.Packets, st.Bytes = c.c[l.Lane].Packets, c.c[l.Lane].Bytes
 		}
 		if l.Lane == string(addrpool.LaneHop) {
 			st.ConntrackEstimate = laneClients(l) * hopFlowsPerClient

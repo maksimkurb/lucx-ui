@@ -88,6 +88,10 @@ type InboundLane struct {
 	EpochStart  int64  `json:"epochStart" form:"epochStart" gorm:"column:epoch_start" example:"0"`
 	EpochPeriod int    `json:"epochPeriod" form:"epochPeriod" gorm:"column:epoch_period" example:"0"`
 	ConfigHash  string `json:"configHash" gorm:"column:config_hash" example:""`
+	// CurSnapshot and PrevSnapshot hold the pool, lane config and sizing of this and the previous epoch,
+	// so the server can keep serving what routers built before a change.
+	CurSnapshot  string `json:"-" gorm:"column:cur_snapshot"`
+	PrevSnapshot string `json:"-" gorm:"column:prev_snapshot"`
 
 	CreatedAt int64 `json:"createdAt" gorm:"autoCreateTime:milli"`
 	UpdatedAt int64 `json:"updatedAt" gorm:"autoUpdateTime:milli"`

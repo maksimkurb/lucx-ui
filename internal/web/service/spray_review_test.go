@@ -193,8 +193,8 @@ func TestLaneStatsShowStateCountersAndConntrackEstimate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	counters := func(int) map[string]spraynft.Counter {
-		return map[string]spraynft.Counter{"hop": {Packets: 12, Bytes: 3400}}
+	counters := func(int) (map[string]spraynft.Counter, bool) {
+		return map[string]spraynft.Counter{"hop": {Packets: 12, Bytes: 3400}}, true
 	}
 	st, err := (&InboundLaneService{}).Stats(nil, counters, time.Now().Unix())
 	if err != nil {
@@ -207,5 +207,136 @@ func TestLaneStatsShowStateCountersAndConntrackEstimate(t *testing.T) {
 	st, _ = (&InboundLaneService{}).Stats(map[int]string{1: "boom"}, counters, time.Now().Unix())
 	if st[l.Id].State != "error" || st[l.Id].Error != "boom" {
 		t.Fatalf("error not shown: %+v", st[l.Id])
+	}
+	none := func(int) (map[string]spraynft.Counter, bool) { return nil, false }
+	st, _ = (&InboundLaneService{}).Stats(nil, none, time.Now().Unix())
+	if st[l.Id].State != "off" {
+		t.Fatalf("a lane with no loaded table is off, got %+v", st[l.Id])
+	}
+}
+
+func TestPrevEpochIsTheConfigBeforeTheChange(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool := staticPool(t, "pe")
+	ls := &InboundLaneService{}
+	l, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "mirror", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999, ClientPortStart: 20000, ClientPortEnd: 29999})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := (&AddressPoolService{}).Resolve(pool.Id)
+	oldPlan := lanePlan(l, spec)
+	oldCfg := laneConfig(l)
+	l.Ports = 50
+	if _, err := ls.Update(l); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	tabs, err := ls.NftTables(now)
+	if err != nil || len(tabs) != 1 {
+		t.Fatalf("tables: %v %d", err, len(tabs))
+	}
+	lt := tabs[0].Lanes[0]
+	if lt.Epoch != 2 || lt.Prev == nil || lt.Prev.Epoch != 1 {
+		t.Fatalf("want epoch 2 with a stored epoch 1, got %d %+v", lt.Epoch, lt.Prev)
+	}
+	if lt.Prev.Plan != oldPlan || lt.Prev.Cfg != oldCfg {
+		t.Fatalf("prev must carry the old plan and config: %+v vs %+v", lt.Prev, oldPlan)
+	}
+}
+
+func TestClientChurnDoesNotStartAnEpoch(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool := staticPool(t, "ch")
+	ls := &InboundLaneService{}
+	l, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		c := &model.ClientRecord{Email: fmt.Sprintf("c%d@x", i), SubID: fmt.Sprintf("s%d", i)}
+		database.GetDB().Create(c)
+		database.GetDB().Create(&model.ClientInbound{ClientId: c.Id, InboundId: 1})
+		if _, err := ls.NftTables(time.Now().Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ := ls.Get(l.Id)
+	if got.Epoch != 1 {
+		t.Fatalf("five sign-ups started epoch %d", got.Epoch)
+	}
+}
+
+func TestAutoListenPortAvoidsLanesAndInbounds(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	pool := staticPool(t, "lp")
+	// A lane covers all of 20000-31990 and the inbound listens on 31995.
+	if err := database.GetDB().Create(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, PortStart: 20000, PortEnd: 31990, Enable: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	database.GetDB().Model(&model.Inbound{}).Where("id = 1").Update("port", 31995)
+	prof, _ := (&SprayProfileService{}).Add(&model.SprayProfile{Name: "lp", Lane: "mirror", Pick: "mirror"})
+	o := &model.AwgOutbound{Tag: "awgo-p", Enable: true, SprayProfileId: prof.Id, Settings: `{}`}
+	if err := checkOutboundSprayProfile(o); err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		ListenPort int `json:"listenPort"`
+	}
+	_ = json.Unmarshal([]byte(o.Settings), &st)
+	if st.ListenPort < 31991 || st.ListenPort > 31999 || st.ListenPort == 31995 {
+		t.Fatalf("port %d collides with a lane or an inbound", st.ListenPort)
+	}
+	o2 := &model.AwgOutbound{Id: 9, Tag: "awgo-q", Enable: true, SprayProfileId: prof.Id, Settings: `{"endpoint":"[2001:db8::1]:10001","listenPort":31995}`}
+	if _, err := awgSprayEntry(o2, 0); err == nil || !strings.Contains(err.Error(), "listen port") {
+		t.Fatalf("a configured port that collides must be refused, got %v", err)
+	}
+}
+
+func TestNoneTunnelPoolNeedsAnExplicitCanonical(t *testing.T) {
+	poolTestDB(t)
+	ts := &Ipv6TunnelService{}
+	none, err := ts.Add(&model.Ipv6Tunnel{Name: "native", Type: "none", Enable: true, Prefixes: []string{"2001:db8:a::/48"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sit, err := ts.Add(&model.Ipv6Tunnel{Name: "he", Type: "sit", Remote: "203.0.113.1", Enable: true, Prefixes: []string{"2001:db8:b::/48"}, InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := &AddressPoolService{}
+	if _, err := ps.Add(&model.AddressPool{Name: "n", Items: []model.PoolItem{{Source: "tunnel", TunnelId: none.Id}}}); err == nil || !strings.Contains(err.Error(), "canonical") {
+		t.Fatalf("a native prefix may hold the gateway: want a canonical error, got %v", err)
+	}
+	if _, err := ps.Add(&model.AddressPool{Name: "s", Items: []model.PoolItem{{Source: "tunnel", TunnelId: sit.Id}}}); err != nil {
+		t.Fatalf("a routed tunnel prefix defaults safely: %v", err)
+	}
+}
+
+func TestPoolUpdateCannotAddAnEgressUnderALane(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	ts := &Ipv6TunnelService{}
+	mk := func(name, pfx, in string) *model.Ipv6Tunnel {
+		tn, err := ts.Add(&model.Ipv6Tunnel{Name: name, Type: "sit", Remote: "203.0.113.1", Enable: true, Prefixes: []string{pfx}, InnerLocal: in + "2/64", InnerRemote: in + "1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tn
+	}
+	a, b := mk("a", "2001:db8:a::/48", "2001:db8:1::"), mk("b", "2001:db8:b::/48", "2001:db8:2::")
+	ps := &AddressPoolService{}
+	pool, err := ps.Add(&model.AddressPool{Name: "one", Items: []model.PoolItem{{Source: "tunnel", TunnelId: a.Id}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "mirror", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999, ClientPortStart: 20000, ClientPortEnd: 29999}); err != nil {
+		t.Fatal(err)
+	}
+	pool.Items = append(pool.Items, model.PoolItem{Source: "tunnel", TunnelId: b.Id})
+	if _, err := ps.Update(pool); err == nil || !strings.Contains(err.Error(), "egresses") {
+		t.Fatalf("a second tunnel under a mirror lane must be refused, got %v", err)
 	}
 }

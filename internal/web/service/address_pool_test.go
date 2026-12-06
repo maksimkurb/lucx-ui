@@ -389,7 +389,7 @@ func TestCanonicalIsNeverGuessedForStaticPrefixes(t *testing.T) {
 			t.Errorf("%s without a canonical address must be refused naming the canonical address: %v", name, err)
 		}
 	}
-	tun, _ := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{Name: "t", Type: "none", Prefixes: []string{"2001:db8:a::/48"}})
+	tun, _ := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{Name: "t", Type: "sit", Remote: "203.0.113.1", InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1", Prefixes: []string{"2001:db8:a::/48"}})
 	p, err := ps.Add(&model.AddressPool{Name: "tp", Items: []model.PoolItem{{Source: "tunnel", TunnelId: tun.Id}}})
 	if err != nil {
 		t.Fatalf("a tunnel prefix is routed here, so its ::1 is a safe default: %v", err)

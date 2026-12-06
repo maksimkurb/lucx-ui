@@ -16,6 +16,9 @@ interface Net {
   bits: number;
   unitLen: number;
   units: bigint;
+  // IPv4 single-address units: offsets never handed out, and the canonical one if inside.
+  reserved: bigint[];
+  canonicalOffset?: bigint;
 }
 
 const MAX_UNIT_BITS = 62;
@@ -33,7 +36,23 @@ function parseNet(prefix: string, spec: PoolSpec): Net | null {
   const mask = ((1n << BigInt(width)) - 1n) ^ ((1n << BigInt(width - bits)) - 1n);
   const base = BigInt(raw) & mask;
   const shift = Math.min(unitLen - bits, MAX_UNIT_BITS);
-  return { v6, base, bits, unitLen, units: 1n << BigInt(shift) };
+  const net: Net = { v6, base, bits, unitLen, units: 1n << BigInt(shift), reserved: [] };
+  if (!v6 && unitLen === 32 && bits < 31) {
+    // Single addresses: never the network, the first host (the provider's gateway, unless the
+    // prefix is below a /29) or the broadcast address, nor the canonical one. Same rule as the Go Pick.
+    const size = 1n << BigInt(32 - bits);
+    net.reserved = size >= 8n ? [0n, 1n, size - 1n] : [0n, size - 1n];
+    net.units -= BigInt(net.reserved.length);
+    const canon = spec.canonical4 ? parseIPv4(spec.canonical4) : null;
+    if (canon !== null) {
+      const off = BigInt(canon) - base;
+      if (off >= 0n && off < size && !net.reserved.includes(off)) {
+        net.canonicalOffset = off;
+        net.units -= 1n;
+      }
+    }
+  }
+  return net;
 }
 
 function randomBelow(max: bigint, rand: () => number): bigint {
@@ -84,6 +103,11 @@ function addrIn(net: Net, idx: bigint, spec: PoolSpec, rand: () => number): stri
   const hostBits = width - net.unitLen;
   const base = net.base + (idx << BigInt(hostBits));
   const canonical = net.v6 ? spec.canonical6 : spec.canonical4;
+  if (hostBits === 0 && net.reserved.length > 0) {
+    let off = idx + BigInt(net.reserved.length === 3 ? 2 : 1);
+    if (net.canonicalOffset !== undefined && off >= net.canonicalOffset) off += 1n;
+    return formatIPv4(Number(net.base + off));
+  }
   for (let tries = 0; tries < 64; tries++) {
     const host = hostBits === 0 ? 0n : randomBelow(1n << BigInt(hostBits), rand);
     const value = base + host;
@@ -91,7 +115,7 @@ function addrIn(net: Net, idx: bigint, spec: PoolSpec, rand: () => number): stri
     if (hostBits < 2) return text;
     const reserved = net.v6
       ? host === 0n || host === 1n
-      : host === 0n || host === (1n << BigInt(hostBits)) - 1n;
+      : host === 0n || (host === 1n && hostBits >= 3) || host === (1n << BigInt(hostBits)) - 1n;
     if (!reserved && text !== canonical) return text;
   }
   return net.v6 ? formatIPv6(base + 2n) : formatIPv4(Number(base + 1n));
