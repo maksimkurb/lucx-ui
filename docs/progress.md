@@ -1,3 +1,13 @@
+## lucx.412 - one /etc/lucx/spray.sh on routers (2026-12-07)
+
+- The router spray install now leaves one script, `/etc/lucx/spray.sh` (0700), with subcommands `install`, `refresh`, `rotate`, `rotate-loop`, `boot`, `fw-open`/`fw-close`, `diag`, `status`, `uninstall`, `help`; init.d, cron and hotplug call it with arguments. Settings live in `/etc/lucx/spray.conf` (0600) and rules in `/etc/lucx/spray.nft`.
+- `refresh` downloads to `/tmp` and rewrites the flash copy only when the md5 changes. The installer works from a pipe and migrates the old multi-file layout; `uninstall` removes everything.
+- Tests: `script_lifecycle_test.go`, spraysnippet and web/service tests; docs EN/RU `openwrt.mdx` updated.
+
+**lucxVersion:** lucx.412
+
+---
+
 ## lucx.405 - MASQUE outbound health check (2026-12-06)
 
 - Added a health check for `masque` outbounds: a double probe (non-Cloudflare URL + cloudflare.com) through the outbound's own loopback SOCKS inbound distinguishes a WARP stall from a network outage; N consecutive failures reconnect the MASQUE outbound via Xray gRPC RemoveOutbound/AddOutbound, with a full Xray restart fallback; per-hour rate limit and back-off, logging and the notification bus.
