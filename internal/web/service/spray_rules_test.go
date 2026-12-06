@@ -70,21 +70,15 @@ func TestSprayRulesForSubId(t *testing.T) {
 
 func TestSprayRulesBuildsTheFetchURLFromTheSubscription(t *testing.T) {
 	id := sprayRulesFixture(t)
-	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{
+	b, err := (&SprayRulesService{}).BuildInstaller(SprayRulesRequest{
 		SubId: "sub1", Format: "nft", V6: true, Pick: "packet", IntervalSec: 30, WanDev: "wan", ClientListen: 51821, S4: 2, Host: "panel.example.com",
 	}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var refresh string
-	for _, f := range b.Files {
-		if strings.HasSuffix(f.Path, "refresh.sh") {
-			refresh = f.Content
-		}
-	}
 	for _, want := range []string{"/sub1/spray.nft?", "format=nft", "lane=" + strconv.Itoa(id), "listen=51821", "wan=wan", "s4=2", "pick=packet"} {
-		if !strings.Contains(refresh, want) {
-			t.Fatalf("fetch URL misses %q in\n%s", want, refresh)
+		if !strings.Contains(b, want) {
+			t.Fatalf("fetch URL misses %q in\n%s", want, b)
 		}
 	}
 	if _, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "nope", Format: "nft", V6: true}, 0); err == nil {
@@ -126,14 +120,12 @@ func TestSprayRulesTakeS4FromTheInbound(t *testing.T) {
 
 func TestSprayRulesFetchURLOmitsAutoS4(t *testing.T) {
 	sprayRulesFixture(t)
-	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Pick: "packet", Host: "p.example.com"}, 0)
+	b, err := (&SprayRulesService{}).BuildInstaller(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Pick: "packet", Host: "p.example.com"}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range b.Files {
-		if strings.HasSuffix(f.Path, "refresh.sh") && strings.Contains(f.Content, "s4=") {
-			t.Fatalf("the refresh URL must follow the inbound S4, got\n%s", f.Content)
-		}
+	if strings.Contains(b, "s4=") {
+		t.Fatalf("the refresh URL must follow the inbound S4, got\n%s", b)
 	}
 }
 
@@ -149,10 +141,12 @@ func TestSprayRulesTakeTheClientListenPortFromTheSubscription(t *testing.T) {
 	if !strings.Contains(b.Nft, "udp sport 51777") {
 		t.Fatalf("rules ignore the client listen port:\n%s", b.Nft)
 	}
-	for _, f := range b.Files {
-		if strings.HasSuffix(f.Path, "refresh.sh") && strings.Contains(f.Content, "listen=") {
-			t.Fatalf("the refresh URL must follow the panel, not pin the port:\n%s", f.Content)
-		}
+	bi, err := (&SprayRulesService{}).BuildInstaller(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Host: "p.example.com"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(bi, "listen=") {
+		t.Fatalf("the refresh URL must follow the panel, not pin the port:\n%s", bi)
 	}
 	b, err = (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, ClientListen: 51888, Host: "p.example.com"}, 0)
 	if err != nil || !strings.Contains(b.Nft, "udp sport 51888") {
