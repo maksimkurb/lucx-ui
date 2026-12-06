@@ -1,5 +1,15 @@
 # LucX-UI — Прогресс
 
+## lucx.404 - AWG cross spray with client pools and diagnostics (2026-12-06)
+
+- AWG outbound spray can now allocate per-client address pools and announce them, so a router chain (router -> charlie -> delta -> WARP) keeps a stable client identity across hops instead of a single shared address.
+- Server side: client pool allocation, announcements and diagnostics in `internal/lucx` and `internal/web/service` (spray_clientpool), with tests.
+- Frontend: UI for client pools in the pools tab, spray test and lane status indicators; i18n keys in all locales.
+- Docs: EN/RU pool documentation updated (lanes, OpenWrt).
+- Tests: `go test`, `go vet`, `golangci-lint` (0 issues), `tsc`, `oxlint`, `oxfmt`, `npm run gen`, `vitest` (unit + components) green.
+
+**lucxVersion:** lucx.404
+
 ## lucx.403 - Spray replies pass the host firewall, the AWG outbound test uses HTTP, nft 1.0–1.1 no longer crashes (2026-12-06)
 
 - The panel inserts an INPUT accept (`lucx-spray-reply:` comment, iptables and ip6tables) for the untracked replies of each AWG outbound with a spray, mirror or canonical lane, and removes it when the outbound or lane goes away. ufw and firewalld hosts with a default drop now receive the replies.
