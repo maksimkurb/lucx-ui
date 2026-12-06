@@ -10,6 +10,7 @@ import {
   Popover,
   Select,
   Space,
+  Spin,
   Tag,
   Tooltip,
   Typography,
@@ -38,14 +39,13 @@ import ConfigBlock from '@/components/clients/ConfigBlock';
 import { buildSubLinks, withAwgInboundId } from '@/lib/sub/links';
 import {
   // LUCX-HOOK: AWG .conf / multi-inbound helpers
-  buildAwgClientConfig,
   findAwgInbounds,
   // END LUCX-HOOK
   buildWireguardDeviceConfigs,
   findWireguardInbounds,
-  isAwgClient,
   isWireguardClient,
 } from './wireguardConfig';
+import { useKernelAwgConfigs } from './useKernelAwgConfigs';
 import {
   buildAmneziaWGClientConfig,
   findAmneziaWGInbounds,
@@ -271,21 +271,12 @@ export default function ClientInfoModal({
       return next;
     });
   }, [kernelAwgInbounds]);
-  const kernelAwgConfigs = useMemo(() => {
-    if (!client || !isAwgClient(client)) return [];
-    const host = window.location.hostname;
-    const pub = subSettings?.publicHost ?? '';
-    return kernelAwgInbounds.map((ib) => {
-      const ceiling = awgVersionCeiling(ib.awgVersion);
-      const version = awgExportById[ib.id] ?? ceiling;
-      return {
-        ib,
-        ceiling,
-        version,
-        text: buildAwgClientConfig(client, ib, host, pub, version),
-      };
-    });
-  }, [client, kernelAwgInbounds, subSettings?.publicHost, awgExportById]);
+  const kernelAwgConfigs = useKernelAwgConfigs(
+    client,
+    kernelAwgInbounds,
+    subSettings?.publicHost ?? '',
+    awgExportById,
+  );
   const subAwgVpnLink = useMemo(
     () => buildSubLinks(subSettings, client?.subId).amneziaVpn,
     [subSettings, client?.subId],
@@ -973,13 +964,19 @@ export default function ClientInfoModal({
                           )}
                         </Space>
                       </Space>
-                      <ConfigBlock
-                        label={t('pages.clients.config')}
-                        text={cfg.text}
-                        fileName={`${client.email}-awg${cfg.ib.id}.conf`}
-                        qrRemark={client.email || 'peer'}
-                        showQr={false}
-                      />
+                      {cfg.loading ? (
+                        <Spin size="small" />
+                      ) : cfg.error ? (
+                        <Alert type="error" showIcon title={cfg.error} />
+                      ) : (
+                        <ConfigBlock
+                          label={t('pages.clients.config')}
+                          text={cfg.text}
+                          fileName={`${client.email}-awg${cfg.ib.id}.conf`}
+                          qrRemark={client.email || 'peer'}
+                          showQr={false}
+                        />
+                      )}
                     </div>
                   );
                 })}

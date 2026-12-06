@@ -95,6 +95,8 @@ the client rules find the lane by it and by the main address. If a host (page **
 or the inbound sets its own share address, it is kept as is: it must then be the pool's main address itself, or the
 client rules will not match.
 
+The client card and its QR show the same `.conf` the subscription serves for such an inbound: with the pool main address, `ListenPort` and the `# lucx-lane` line. The export version selector works as before.
+
 Instead of a profile, the outbound can fetch its lane from the server's subscription:
 
 1. Import the subscription config into the AWG outbound: **Lane URL from the subscription** is

@@ -4466,6 +4466,10 @@
           "shareAddrStrategy": {
             "type": "string"
           },
+          "sprayMainAddress": {
+            "description": "SprayMainAddress is the pool main address an AWG client of this inbound must dial for its lane\nto apply; empty without an enabled lane or with a share address set by hand.",
+            "type": "string"
+          },
           "ssMethod": {
             "type": "string"
           },
@@ -7688,6 +7692,7 @@
                       "security": "",
                       "shareAddr": "",
                       "shareAddrStrategy": "",
+                      "sprayMainAddress": "",
                       "ssMethod": "",
                       "tag": "in-443-tcp",
                       "tlsFlowCapable": true,
@@ -22423,6 +22428,62 @@
                   "obj": {
                     "body": "vpn://BASE64…\n",
                     "format": "vpn"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/awgConf": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "LUCX-UI only. The awg-quick .conf of one client on one AWG inbound exactly as the subscription renders it: the endpoint is the pool main address (IPv6 first) when the inbound has an enabled spray, mirror or canonical lane, the client listen port is set and the lane line \"# lucx-lane:\" is present. The client card shows this text for lane inbounds. JSON envelope obj.body.",
+        "operationId": "get_panel_api_clients_awgConf",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "description": "Client email.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inboundId",
+            "in": "query",
+            "required": true,
+            "description": "The AWG inbound the client is attached to.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "body": "# AWG\n# lucx-lane: https://…/spray.json?inbound=3\n[Interface]\n…\nEndpoint = [2001:db8::10]:51820\n"
                   }
                 }
               }

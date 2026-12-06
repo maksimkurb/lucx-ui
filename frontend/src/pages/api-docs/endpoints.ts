@@ -3741,6 +3741,23 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/clients/awgConf',
+        summary:
+          'LUCX-UI only. The awg-quick .conf of one client on one AWG inbound exactly as the subscription renders it: the endpoint is the pool main address (IPv6 first) when the inbound has an enabled spray, mirror or canonical lane, the client listen port is set and the lane line "# lucx-lane:" is present. The client card shows this text for lane inbounds. JSON envelope obj.body.',
+        params: [
+          { name: 'email', in: 'query', type: 'string', desc: 'Client email.' },
+          {
+            name: 'inboundId',
+            in: 'query',
+            type: 'integer',
+            desc: 'The AWG inbound the client is attached to.',
+          },
+        ],
+        response:
+          '{\n  "success": true,\n  "obj": { "body": "# AWG\\n# lucx-lane: https://…/spray.json?inbound=3\\n[Interface]\\n…\\nEndpoint = [2001:db8::10]:51820\\n" }\n}',
+      },
+      {
+        method: 'GET',
         path: '/panel/api/clients/subBody',
         summary:
           'LUCX-UI only. Same-origin body of any public subscription URL (base64 sub, JSON, Clash YAML, Amnezia .conf / vpn://) for panel Download/Copy — the sub server has no CORS headers, so browsers cannot fetch it cross-origin. Only path+query of the submitted url are used; the request goes to the local sub server, byte-identical to what VPN apps receive. JSON envelope obj.body.',

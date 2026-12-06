@@ -152,3 +152,20 @@ func TestAwgCustomShareAddressWinsOverThePoolMainAddress(t *testing.T) {
 		t.Fatalf("err %v:\n%s", err, body)
 	}
 }
+
+// The client card shows what the server renders for one client: the main address, the listen port and the lane line.
+func TestAwgClientConfIsWhatTheServerRenders(t *testing.T) {
+	_, ib := laneAwgSub(t, "spray", []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, "2001:db8::10", "")
+	conf, err := NewSubAwgService(&SubService{}).GetAwgClientConf("route@example.com", ib.Id, "awg.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{fmt.Sprintf("Endpoint = [2001:db8::10]:%d", ib.Port), "# lucx-lane: http", "ListenPort = "} {
+		if !strings.Contains(conf, want) {
+			t.Fatalf("missing %q:\n%s", want, conf)
+		}
+	}
+	if _, err := NewSubAwgService(&SubService{}).GetAwgClientConf("nobody@example.com", ib.Id, "awg.example.com"); err == nil {
+		t.Fatal("an unknown client must be an error")
+	}
+}

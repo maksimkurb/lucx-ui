@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/awg/vpnuri"
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
@@ -29,6 +30,28 @@ func NewSubAwgService(sub *SubService) *SubAwgService {
 // format: "" or "conf" → plain .conf (multi-inbound separated by "# ---");
 // "vpn" → vpn:// lines (one per conf). inboundId > 0 keeps only that inbound.
 func (s *SubAwgService) GetAwg(subId, host, format string, inboundId int) (body, header string, err error) {
+	return s.getAwg(subId, host, format, inboundId, "")
+}
+
+// GetAwgClientConf is the .conf of one client on one inbound exactly as the subscription serves it
+// (pool main address, listen port, lane line), for the client card.
+func (s *SubAwgService) GetAwgClientConf(email string, inboundId int, host string) (string, error) {
+	var rec model.ClientRecord
+	if err := database.GetDB().Where("email = ?", email).First(&rec).Error; err != nil || rec.SubID == "" {
+		return "", fmt.Errorf("client %q has no subscription", email)
+	}
+	body, _, err := s.getAwg(rec.SubID, host, "conf", inboundId, email)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(body) == "" {
+		return "", fmt.Errorf("no AWG config for client %q on inbound %d", email, inboundId)
+	}
+	return body, nil
+}
+
+// getAwg renders the confs of a subscription; a non-empty email keeps that client only.
+func (s *SubAwgService) getAwg(subId, host, format string, inboundId int, email string) (body, header string, err error) {
 	subReq := s.SubService.ForRequest(host)
 	subReq.subscriptionBody = true
 	inbounds, err := subReq.getInboundsBySubId(subId)
@@ -58,6 +81,9 @@ func (s *SubAwgService) GetAwg(subId, host, format string, inboundId int) (body,
 		}
 		for i := range clients {
 			client := clients[i]
+			if email != "" && client.Email != email {
+				continue
+			}
 			if !client.Enable || strings.TrimSpace(client.PrivateKey) == "" {
 				continue
 			}
@@ -117,11 +143,8 @@ func awgInboundWanted(id, filter int) bool {
 	return filter <= 0 || id == filter
 }
 
-// laneEndpointHost is the address an AWG client must dial for the lane of inbound to apply: the client
-// rules match the pool main address. "" keeps the usual address, also when the share address is set by hand.
+// laneEndpointHost is the address an AWG client must dial for the lane of inbound to apply (see
+// service.SprayLaneEndpointHost); "" keeps the usual address.
 func laneEndpointHost(inbound *model.Inbound) string {
-	if inbound.ShareAddrStrategy == "custom" && strings.TrimSpace(inbound.ShareAddr) != "" {
-		return ""
-	}
-	return service.SprayLaneMainAddress(inbound)
+	return service.SprayLaneEndpointHost(inbound)
 }

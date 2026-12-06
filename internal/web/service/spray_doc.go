@@ -102,3 +102,12 @@ func mainAddress(spec addrpool.Spec) string {
 	}
 	return ""
 }
+
+// SprayLaneEndpointHost is the endpoint host an AWG client of ib must use for its lane to apply:
+// the pool main address, unless the inbound sets its own share address. "" keeps the usual address.
+func SprayLaneEndpointHost(ib *model.Inbound) string {
+	if ib.ShareAddrStrategy == "custom" && strings.TrimSpace(ib.ShareAddr) != "" {
+		return ""
+	}
+	return SprayLaneMainAddress(ib)
+}

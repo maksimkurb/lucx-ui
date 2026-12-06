@@ -382,6 +382,9 @@ type InboundOption struct {
 	AwgServerAddress string `json:"awgServerAddress,omitempty"`
 	// AwgVersion is the inbound's AWG protocol version ("1.5"/"2"/"3"); empty is "2".
 	AwgVersion string `json:"awgVersion,omitempty"`
+	// SprayMainAddress is the pool main address an AWG client of this inbound must dial for its lane
+	// to apply; empty without an enabled lane or with a share address set by hand.
+	SprayMainAddress string `json:"sprayMainAddress,omitempty"`
 	// Hosting node; nil for this panel's own inbounds. Lets the clients
 	// page map a node filter onto inbound IDs (#4997).
 	NodeId *int `json:"nodeId,omitempty"`
@@ -432,7 +435,9 @@ func (s *InboundService) GetInboundOptions(userId int) ([]InboundOption, error) 
 		// (Curve25519), so wgPublicKey/wgMtu/wgDns are also filled.
 		awgAddr, awgObf, awgVer := "", "", ""
 		var awgPeers map[string]string
+		sprayMain := ""
 		if r.Protocol == string(model.AWG) {
+			sprayMain = SprayLaneEndpointHost(&model.Inbound{Id: r.Id, Port: r.Port, NodeID: r.NodeId, ShareAddr: r.ShareAddr, ShareAddrStrategy: r.ShareAddrStrategy})
 			wgPublicKey, wgMtu, wgDns = inboundWireguardHints(r.Protocol, r.Settings)
 			awgAddr, awgObf, awgVer = inboundAwgHints(r.Settings, r.NodeId == nil)
 			awgPeers = InboundAwgPeerAddresses(r.Settings)
@@ -477,6 +482,7 @@ func (s *InboundService) GetInboundOptions(userId int) ([]InboundOption, error) 
 			AwgPeerAddresses:  awgPeers,
 			AwgServerAddress:  awgAddr,
 			AwgVersion:        awgVer,
+			SprayMainAddress:  sprayMain,
 			NodeId:            r.NodeId,
 			NodeAddress:       r.NodeAddress,
 			Listen:            r.Listen,

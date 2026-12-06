@@ -35,13 +35,12 @@ import { formatTunnelConfigMeta } from '@/lib/inbounds/label';
 import {
   buildWireguardDeviceConfigs,
   // LUCX-HOOK: AWG .conf helpers
-  buildAwgClientConfig,
   findAwgInbounds,
   // END LUCX-HOOK
   findWireguardInbounds,
-  isAwgClient,
   isWireguardClient,
 } from './wireguardConfig';
+import { useKernelAwgConfigs } from './useKernelAwgConfigs';
 import {
   buildAmneziaWGClientConfig,
   findAmneziaWGInbounds,
@@ -468,21 +467,12 @@ function ClientQrModalContent({
       return next;
     });
   }, [kernelAwgInbounds]);
-  const kernelAwgConfigs = useMemo(() => {
-    if (!client || !isAwgClient(client)) return [];
-    const host = window.location.hostname;
-    const pub = subSettings.publicHost ?? '';
-    return kernelAwgInbounds.map((ib) => {
-      const ceiling = awgVersionCeiling(ib.awgVersion);
-      const version = awgExportById[ib.id] ?? ceiling;
-      return {
-        ib,
-        ceiling,
-        version,
-        text: buildAwgClientConfig(client, ib, host, pub, version),
-      };
-    });
-  }, [client, kernelAwgInbounds, subSettings.publicHost, awgExportById]);
+  const kernelAwgConfigs = useKernelAwgConfigs(
+    client,
+    kernelAwgInbounds,
+    subSettings.publicHost ?? '',
+    awgExportById,
+  );
   // END LUCX-HOOK
 
   const tuicInbound = useMemo(() => findTuicInbound(client, inboundsById), [client, inboundsById]);
@@ -744,11 +734,17 @@ function ClientQrModalContent({
                 ]}
               />
             </Space>
-            <QrPanel
-              value={cfg.text}
-              remark={client?.email || 'peer'}
-              downloadName={`${client?.email || 'peer'}-awg${cfg.ib.id}.conf`}
-            />
+            {cfg.loading ? (
+              <Spin size="small" />
+            ) : cfg.error ? (
+              <Alert type="error" showIcon title={cfg.error} />
+            ) : (
+              <QrPanel
+                value={cfg.text}
+                remark={client?.email || 'peer'}
+                downloadName={`${client?.email || 'peer'}-awg${cfg.ib.id}.conf`}
+              />
+            )}
           </Space>
         ),
       });

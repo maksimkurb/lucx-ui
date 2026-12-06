@@ -164,6 +164,14 @@ export function filterAwgObfuscation(block: string, version: AwgVersion): string
     .trim();
 }
 
+// applyAwgVersion trims a server-rendered .conf (always the inbound ceiling) to an older export version.
+export function applyAwgVersion(conf: string, version: AwgVersion): string {
+  const trimmed = filterAwgObfuscation(conf, version);
+  if (awgVersionAtLeast(version, '3')) return trimmed;
+  // A keepalive range is an AWG3 feature: older clients keep its lower bound.
+  return trimmed.replace(/^(PersistentKeepalive = \d+)-\d+$/m, '$1');
+}
+
 // buildAwgClientConfig builds a full AmneziaWG client .conf: [Interface] with
 // the client's keypair, tunnel address, MTU, DNS, and the AWG obfuscation block
 // (Jc/S1-S4/H1-H4/I1-I5), then [Peer] with the server public key, PSK, the
@@ -176,11 +184,17 @@ export function buildAwgClientConfig(
   publicHost = '',
   awgVersionExport?: AwgVersion,
 ): string {
-  const endpointHost = resolveShareHost(
-    inbound ?? {},
-    inbound?.nodeAddress ?? '',
-    preferPublicHost(host, publicHost),
-  );
+  // A lane inbound is dialled at the pool main address: the client rules match on it.
+  const mainAddress = inbound?.sprayMainAddress?.trim() ?? '';
+  const endpointHost = mainAddress
+    ? mainAddress.includes(':') && !mainAddress.startsWith('[')
+      ? `[${mainAddress}]`
+      : mainAddress
+    : resolveShareHost(
+        inbound ?? {},
+        inbound?.nodeAddress ?? '',
+        preferPublicHost(host, publicHost),
+      );
   // Multi-attach: each AWG inbound has its own peer tunnel IP in settings.
   // Prefer that over the single clients-table allowedIPs (shared across attaches).
   const email = client.email || '';
