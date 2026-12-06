@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Button,
   Card,
+  Checkbox,
   Col,
   ConfigProvider,
   Input,
@@ -138,14 +139,29 @@ export default function NodesPage() {
 
   const onDelete = useCallback(
     (node: NodeRecord) => {
+      let keepRemoteInbounds = false;
       modal.confirm({
         title: t('pages.nodes.deleteConfirmTitle', { name: node.name }),
-        content: t('pages.nodes.deleteConfirmContent'),
+        content: (
+          <>
+            <Typography.Paragraph>{t('pages.nodes.deleteConfirmContent')}</Typography.Paragraph>
+            <Checkbox
+              onChange={(e) => {
+                keepRemoteInbounds = e.target.checked;
+              }}
+            >
+              {t('pages.nodes.deleteKeepRemoteInbounds')}
+            </Checkbox>
+            <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+              {t('pages.nodes.deleteKeepRemoteInboundsHint')}
+            </Typography.Paragraph>
+          </>
+        ),
         okText: t('delete'),
         okType: 'danger',
         cancelText: t('cancel'),
         onOk: async () => {
-          const msg = await remove(node.id);
+          const msg = await remove(node.id, keepRemoteInbounds);
           if (msg?.success) messageApi.success(t('pages.nodes.toasts.deleted'));
         },
       });

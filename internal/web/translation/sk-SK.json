@@ -1912,6 +1912,8 @@
       "subNodeTip": "Iba na čítanie: podriadený server dostupný cez {parent}. Spravujte ho z panelu servera {parent}.",
       "deleteConfirmTitle": "Odstrániť server „{name}“?",
       "deleteConfirmContent": "Prestane sa sledovať tento server. Samotný vzdialený panel sa nezmení.",
+      "deleteKeepRemoteInbounds": "Ponechať jej inboundy spustené na uzle",
+      "deleteKeepRemoteInboundsHint": "Tento panel zabudne inboundy uzla spolu s väzbami klientov a hostiteľmi, ale na samotnom uzle ich nevymaže. Bez tejto voľby nie je možné odstrániť uzol, ktorý ešte má inboundy.",
       "statusValues": {
         "online": "Online",
         "offline": "Offline",

@@ -1912,6 +1912,8 @@
       "subNodeTip": "Read-only: a downstream node reached through {parent}. Manage it from {parent}'s own panel.",
       "deleteConfirmTitle": "Delete node \"{name}\"?",
       "deleteConfirmContent": "This stops monitoring the node. The remote panel itself is unaffected.",
+      "deleteKeepRemoteInbounds": "Keep its inbounds running on the node",
+      "deleteKeepRemoteInboundsHint": "This panel forgets the node's inbounds with their client links and hosts, but does not delete them on the node. Without this option a node that still has inbounds cannot be removed.",
       "statusValues": {
         "online": "Online",
         "offline": "Offline",

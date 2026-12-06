@@ -1789,6 +1789,8 @@
       "subNodeTip": "Solo lectura: un nodo descendente al que se llega a través de {parent}. Gestiónalo desde el propio panel de {parent}.",
       "deleteConfirmTitle": "¿Eliminar el nodo \"{name}\"?",
       "deleteConfirmContent": "Esto detiene la monitorización del nodo. El panel remoto en sí no se ve afectado.",
+      "deleteKeepRemoteInbounds": "Mantener sus inbounds funcionando en el nodo",
+      "deleteKeepRemoteInboundsHint": "Este panel olvida los inbounds del nodo con sus vínculos de clientes y hosts, pero no los elimina en el nodo. Sin esta opción no se puede eliminar un nodo que aún tiene inbounds.",
       "statusValues": {
         "online": "En línea",
         "offline": "Sin conexión",

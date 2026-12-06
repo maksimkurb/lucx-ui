@@ -1789,6 +1789,8 @@
       "subNodeTip": "唯讀：透過 {parent} 連接的下游節點。請在 {parent} 自己的面板中管理。",
       "deleteConfirmTitle": "刪除節點「{name}」？",
       "deleteConfirmContent": "這將停止監控該節點。遠端面板本身不受影響。",
+      "deleteKeepRemoteInbounds": "保留其入站在節點上繼續運行",
+      "deleteKeepRemoteInboundsHint": "本面板會忘記該節點的入站及其客戶端關聯和主機，但不會在節點上刪除它們。不勾選時，仍有入站的節點無法刪除。",
       "statusValues": {
         "online": "上線",
         "offline": "離線",

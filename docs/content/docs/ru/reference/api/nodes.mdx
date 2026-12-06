@@ -50,8 +50,11 @@ _openapi:
       title: Replace a node’s connection details. Same body shape as /add.
       url: '#replace-a-nodes-connection-details-same-body-shape-as-add'
     - depth: 2
-      title: Delete a node. Inbounds bound to it are not auto-migrated.
-      url: '#delete-a-node-inbounds-bound-to-it-are-not-auto-migrated'
+      title: 'Delete a node. It is refused while inbounds are bound to it, unless
+        keepRemoteInbounds=true: then this panel forgets those inbounds (rows,
+        clients links, hosts) without deleting them on the node, which keeps
+        serving them.'
+      url: '#delete-a-node-it-is-refused-while-inbounds-are-bound-to-it-unless-keepremoteinboundstrue-then-this-panel-forgets-those-inbounds-rows-clients-links-hosts-without-deleting-them-on-the-node-which-keeps-serving-them'
     - depth: 2
       title: Pause or resume traffic sync with this node.
       url: '#pause-or-resume-traffic-sync-with-this-node'
@@ -129,8 +132,11 @@ _openapi:
           register-a-new-remote-node-provide-its-url-apitoken-and-optional-remark--allowprivateaddress-flag
       - content: Replace a node’s connection details. Same body shape as /add.
         id: replace-a-nodes-connection-details-same-body-shape-as-add
-      - content: Delete a node. Inbounds bound to it are not auto-migrated.
-        id: delete-a-node-inbounds-bound-to-it-are-not-auto-migrated
+      - content: 'Delete a node. It is refused while inbounds are bound to it, unless
+          keepRemoteInbounds=true: then this panel forgets those inbounds (rows,
+          clients links, hosts) without deleting them on the node, which keeps
+          serving them.'
+        id: delete-a-node-it-is-refused-while-inbounds-are-bound-to-it-unless-keepremoteinboundstrue-then-this-panel-forgets-those-inbounds-rows-clients-links-hosts-without-deleting-them-on-the-node-which-keeps-serving-them
       - content: Pause or resume traffic sync with this node.
         id: pause-or-resume-traffic-sync-with-this-node
       - content: >-

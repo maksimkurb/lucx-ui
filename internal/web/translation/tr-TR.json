@@ -1789,6 +1789,8 @@
       "subNodeTip": "Salt okunur: {parent} üzerinden erişilen bir alt düğüm. Bunu {parent} panelinden yönetin.",
       "deleteConfirmTitle": "\"{name}\" düğümü silinsin mi?",
       "deleteConfirmContent": "Bu işlem düğüm izlemeyi durdurur. Uzak panelin kendisi etkilenmez.",
+      "deleteKeepRemoteInbounds": "Gelen bağlantılar düğümde çalışmaya devam etsin",
+      "deleteKeepRemoteInboundsHint": "Bu panel düğümün gelen bağlantılarını, istemci bağlantıları ve host'larıyla birlikte unutur, ancak düğümün kendisinden silmez. Bu seçenek olmadan hâlâ gelen bağlantısı olan bir düğüm kaldırılamaz.",
       "statusValues": {
         "online": "Çevrimiçi",
         "offline": "Çevrimdışı",

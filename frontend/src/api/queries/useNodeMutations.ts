@@ -45,7 +45,11 @@ export function useNodeMutations() {
   });
 
   const removeMut = useMutation({
-    mutationFn: (id: number) => HttpUtil.post(`/panel/api/nodes/del/${id}`),
+    mutationFn: ({ id, keepRemoteInbounds }: { id: number; keepRemoteInbounds: boolean }) =>
+      HttpUtil.post(
+        `/panel/api/nodes/del/${id}`,
+        keepRemoteInbounds ? { keepRemoteInbounds } : undefined,
+      ),
     onSuccess: (msg) => {
       if (msg?.success) invalidate();
     },
@@ -102,7 +106,8 @@ export function useNodeMutations() {
   return {
     create: (payload: Partial<NodeRecord>) => createMut.mutateAsync(payload),
     update: (id: number, payload: Partial<NodeRecord>) => updateMut.mutateAsync({ id, payload }),
-    remove: (id: number) => removeMut.mutateAsync(id),
+    remove: (id: number, keepRemoteInbounds = false) =>
+      removeMut.mutateAsync({ id, keepRemoteInbounds }),
     setEnable: (id: number, enable: boolean) => setEnableMut.mutateAsync({ id, enable }),
     probe: (id: number) => probeMut.mutateAsync(id),
     restart: (id: number, target: 'xray' | 'panel') => restartMut.mutateAsync({ id, target }),

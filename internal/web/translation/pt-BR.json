@@ -1789,6 +1789,8 @@
       "subNodeTip": "Somente leitura: um nó descendente acessado através de {parent}. Gerencie-o pelo próprio painel de {parent}.",
       "deleteConfirmTitle": "Excluir o nó \"{name}\"?",
       "deleteConfirmContent": "Isso interrompe o monitoramento do nó. O painel remoto em si não é afetado.",
+      "deleteKeepRemoteInbounds": "Manter os inbounds funcionando no nó",
+      "deleteKeepRemoteInboundsHint": "Este painel esquece os inbounds do nó com os vínculos de clientes e hosts, mas não os exclui no nó. Sem esta opção, um nó que ainda tem inbounds não pode ser removido.",
       "statusValues": {
         "online": "Online",
         "offline": "Offline",

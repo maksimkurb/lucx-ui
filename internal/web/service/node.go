@@ -855,6 +855,16 @@ func FilterNodeSnapshot(n *model.Node, snap *runtime.TrafficSnapshot) {
 	snap.Inbounds = filtered
 }
 
+// DeleteKeepingRemoteInbounds forgets the node's inbounds on this panel, then
+// deletes the node; the inbounds keep running on the node itself.
+func (s *NodeService) DeleteKeepingRemoteInbounds(id int) (bool, error) {
+	needRestart, err := (&InboundService{}).ForgetNodeInbounds(id)
+	if err != nil {
+		return needRestart, err
+	}
+	return needRestart, s.Delete(id)
+}
+
 func (s *NodeService) Delete(id int) error {
 	db := database.GetDB()
 	// Refuse to delete a node that still owns inbounds: dropping the node row
@@ -866,7 +876,7 @@ func (s *NodeService) Delete(id int) error {
 		return err
 	}
 	if attached > 0 {
-		return common.NewError(fmt.Sprintf("cannot delete node: %d inbound(s) still attached to it; detach or delete them first", attached))
+		return common.NewError(fmt.Sprintf("cannot delete node: %d inbound(s) still attached to it; delete them, or remove the node with keepRemoteInbounds to forget them on this panel only", attached))
 	}
 	// Capture the node's guid before deleting the row so we can drop its per-node
 	// IP attribution. NodeClientIp is keyed by the node's attribution key, which

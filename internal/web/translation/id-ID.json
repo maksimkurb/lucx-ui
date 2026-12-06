@@ -1789,6 +1789,8 @@
       "subNodeTip": "Hanya-baca: node turunan yang dijangkau melalui {parent}. Kelola dari panel {parent} sendiri.",
       "deleteConfirmTitle": "Hapus node \"{name}\"?",
       "deleteConfirmContent": "Ini menghentikan pemantauan node. Panel jarak jauh itu sendiri tidak terpengaruh.",
+      "deleteKeepRemoteInbounds": "Biarkan inbound tetap berjalan di node",
+      "deleteKeepRemoteInboundsHint": "Panel ini melupakan inbound node beserta tautan klien dan host-nya, tetapi tidak menghapusnya di node. Tanpa opsi ini, node yang masih memiliki inbound tidak dapat dihapus.",
       "statusValues": {
         "online": "Online",
         "offline": "Offline",
