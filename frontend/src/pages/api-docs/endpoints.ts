@@ -940,10 +940,10 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/awg-outbounds/test/:id',
         summary:
-          'Prove the tunnel actually carries traffic by pinging a public target bound to the awgo-{id} interface (ping -I) — a completed handshake is necessary but not sufficient. Sends three probes to 1.1.1.1, or ping6 to 2606:4700:4700::1111 when the row is IPv6. A down interface short-circuits with an explicit warning instead of an opaque ping error. Note that a reachable upstream can still report failure when it does not route the probe target back, which is an upstream-side NAT/AllowedIPs issue, not a panel one. LucX-UI only.',
+          'Prove the tunnel actually carries traffic with an HTTP GET bound to the awgo-{id} interface (the connectivity-check URL from the Xray settings, or http://cp.cloudflare.com/generate_204), expecting 204 or 200 — a completed handshake is necessary but not sufficient. ICMP is not used for the verdict because the server AWG inbound passes only TCP/UDP; a ping runs as an extra and its result is only appended to raw. A down interface short-circuits with an explicit warning. LucX-UI only.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'AWG outbound ID.' }],
         response:
-          '{\n  "success": true,\n  "obj": {\n    "ok": true,\n    "latency_ms": 14,\n    "raw": "3 packets transmitted, 3 received…"\n  }\n}',
+          '{\n  "success": true,\n  "obj": {\n    "ok": true,\n    "latency_ms": 142,\n    "status": 204,\n    "raw": "GET http://cp.cloudflare.com/generate_204 via awgo-1: HTTP 204 in 142 ms. ICMP ping: no reply…"\n  }\n}',
         errorResponse:
           '{\n  "success": false,\n  "msg": "interface awgo-1 is down — traffic bypasses VPN"\n}',
       },

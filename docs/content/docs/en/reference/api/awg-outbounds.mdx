@@ -66,15 +66,14 @@ _openapi:
         route. LucX-UI only.
       url: '#read-the-live-kernel-state-of-one-awg-outbound-from-a-single-awg-show-dump-call-read-only-when-up-is-false-the-interface-is-missing-or-has-never-completed-a-handshake-rxtx-are-zero-and-the-outbound-must-be-treated-as-down--its-traffic-is-bypassing-the-vpn-via-the-default-route-lucx-ui-only'
     - depth: 2
-      title: Prove the tunnel actually carries traffic by pinging a public target
-        bound to the awgo-{id} interface (ping -I) — a completed handshake is
-        necessary but not sufficient. Sends three probes to 1.1.1.1, or ping6 to
-        2606:4700:4700::1111 when the row is IPv6. A down interface
-        short-circuits with an explicit warning instead of an opaque ping error.
-        Note that a reachable upstream can still report failure when it does not
-        route the probe target back, which is an upstream-side NAT/AllowedIPs
-        issue, not a panel one. LucX-UI only.
-      url: '#prove-the-tunnel-actually-carries-traffic-by-pinging-a-public-target-bound-to-the-awgo-id-interface-ping--i--a-completed-handshake-is-necessary-but-not-sufficient-sends-three-probes-to-1111-or-ping6-to-2606470047001111-when-the-row-is-ipv6-a-down-interface-short-circuits-with-an-explicit-warning-instead-of-an-opaque-ping-error-note-that-a-reachable-upstream-can-still-report-failure-when-it-does-not-route-the-probe-target-back-which-is-an-upstream-side-natallowedips-issue-not-a-panel-one-lucx-ui-only'
+      title: Prove the tunnel actually carries traffic with an HTTP GET bound to the
+        awgo-{id} interface (the connectivity-check URL from the Xray settings,
+        or http://cp.cloudflare.com/generate_204), expecting 204 or 200 — a
+        completed handshake is necessary but not sufficient. ICMP is not used
+        for the verdict because the server AWG inbound passes only TCP/UDP; a
+        ping runs as an extra and its result is only appended to raw. A down
+        interface short-circuits with an explicit warning. LucX-UI only.
+      url: '#prove-the-tunnel-actually-carries-traffic-with-an-http-get-bound-to-the-awgo-id-interface-the-connectivity-check-url-from-the-xray-settings-or-httpcpcloudflarecomgenerate_204-expecting-204-or-200--a-completed-handshake-is-necessary-but-not-sufficient-icmp-is-not-used-for-the-verdict-because-the-server-awg-inbound-passes-only-tcpudp-a-ping-runs-as-an-extra-and-its-result-is-only-appended-to-raw-a-down-interface-short-circuits-with-an-explicit-warning-lucx-ui-only'
     - depth: 2
       title: 'Parse a pasted awg-quick .conf and return it as a settings object so the
         "Paste .conf" UI drawer can autofill the form. Reads the [Interface] and
@@ -128,15 +127,15 @@ _openapi:
           be treated as down — its traffic is bypassing the VPN via the default
           route. LucX-UI only.
         id: read-the-live-kernel-state-of-one-awg-outbound-from-a-single-awg-show-dump-call-read-only-when-up-is-false-the-interface-is-missing-or-has-never-completed-a-handshake-rxtx-are-zero-and-the-outbound-must-be-treated-as-down--its-traffic-is-bypassing-the-vpn-via-the-default-route-lucx-ui-only
-      - content: Prove the tunnel actually carries traffic by pinging a public target
-          bound to the awgo-{id} interface (ping -I) — a completed handshake is
-          necessary but not sufficient. Sends three probes to 1.1.1.1, or ping6
-          to 2606:4700:4700::1111 when the row is IPv6. A down interface
-          short-circuits with an explicit warning instead of an opaque ping
-          error. Note that a reachable upstream can still report failure when it
-          does not route the probe target back, which is an upstream-side
-          NAT/AllowedIPs issue, not a panel one. LucX-UI only.
-        id: prove-the-tunnel-actually-carries-traffic-by-pinging-a-public-target-bound-to-the-awgo-id-interface-ping--i--a-completed-handshake-is-necessary-but-not-sufficient-sends-three-probes-to-1111-or-ping6-to-2606470047001111-when-the-row-is-ipv6-a-down-interface-short-circuits-with-an-explicit-warning-instead-of-an-opaque-ping-error-note-that-a-reachable-upstream-can-still-report-failure-when-it-does-not-route-the-probe-target-back-which-is-an-upstream-side-natallowedips-issue-not-a-panel-one-lucx-ui-only
+      - content: Prove the tunnel actually carries traffic with an HTTP GET bound to the
+          awgo-{id} interface (the connectivity-check URL from the Xray
+          settings, or http://cp.cloudflare.com/generate_204), expecting 204 or
+          200 — a completed handshake is necessary but not sufficient. ICMP is
+          not used for the verdict because the server AWG inbound passes only
+          TCP/UDP; a ping runs as an extra and its result is only appended to
+          raw. A down interface short-circuits with an explicit warning. LucX-UI
+          only.
+        id: prove-the-tunnel-actually-carries-traffic-with-an-http-get-bound-to-the-awgo-id-interface-the-connectivity-check-url-from-the-xray-settings-or-httpcpcloudflarecomgenerate_204-expecting-204-or-200--a-completed-handshake-is-necessary-but-not-sufficient-icmp-is-not-used-for-the-verdict-because-the-server-awg-inbound-passes-only-tcpudp-a-ping-runs-as-an-extra-and-its-result-is-only-appended-to-raw-a-down-interface-short-circuits-with-an-explicit-warning-lucx-ui-only
       - content: 'Parse a pasted awg-quick .conf and return it as a settings object so
           the "Paste .conf" UI drawer can autofill the form. Reads the
           [Interface] and [Peer] sections, tolerates comments, blank lines and
