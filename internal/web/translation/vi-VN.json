@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Đường hầm đưa một mạng IPv6 (một tiền tố) mà nhà môi giới đường hầm hoặc nhà cung cấp hosting định tuyến cho bạn về máy chủ này. Nếu tiền tố đã đến máy chủ trực tiếp, hãy dùng loại none. Đây là bước 1.",
         "pools": "Nhóm là tập hợp địa chỉ mà máy chủ này trả lời. Máy khách nhận nhiều địa chỉ khác nhau từ đó, nên chặn một địa chỉ không làm đứt dịch vụ. Đây là bước 2.",
-        "lanes": "Làn khiến một đầu vào của bạn trả lời trên toàn bộ nhóm trong một dải cổng, ở một trong bốn chế độ (xem trường Chế độ làn). Đây là bước 3.",
-        "profiles": "Hồ sơ là quy tắc máy khách tuân theo: chế độ nào, chọn địa chỉ ra sao và nhận bao nhiêu địa chỉ. Gắn nó vào host hoặc đầu ra AWG. Đây là bước 4.",
+        "lanes": "Làn là thứ đang mở trên máy chủ: một inbound của bạn trả lời trên toàn bộ pool trong một dải cổng, theo một trong bốn chế độ. Đây là bước 3.",
+        "profiles": "Hồ sơ là thứ máy khách nhận được: loại làn, cách chọn đường đi và số địa chỉ cho mỗi host. Một hồ sơ phục vụ host của mọi inbound; làn đích chỉ cần cho outbound AWG. Đây là bước 4.",
         "rules": "Tạo các quy tắc tường lửa mà bộ định tuyến hoặc máy chủ Linux cần cho một làn. Bộ định tuyến cũng có thể tự lấy chúng bằng cron từ máy chủ đăng ký tại <đường dẫn đăng ký>/<subId>/spray.nft. Đây là bước 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Cách chọn địa chỉ",
         "interval": "Khoảng thời gian đổi (giây)",
         "n": "Số địa chỉ mỗi host",
-        "node": "ID nút",
         "format": "Tường lửa",
         "v6": "Quy tắc IPv6",
         "wan": "Giao diện internet",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Khóa chia sẻ trước (tùy chọn)",
         "wgKeepalive": "Keepalive (giây)",
-        "wgListenPort": "Cổng lắng nghe"
+        "wgListenPort": "Cổng lắng nghe",
+        "target": "Làn cho outbound AWG (tùy chọn)"
       },
       "tip": {
         "conntrack": "Tối đa {{n}} mục conntrack.",
@@ -3904,10 +3904,8 @@
         "ban4": "Tương tự cho IPv4: kích thước khối có thể bị cấm cùng lúc. 32 là một địa chỉ, 24 là cả /24. Giá trị 1-32 nào cũng được; tiền tố của nhóm dài hơn giá trị này được tính là một khối. Để trống là 32.",
         "canonical6": "Địa chỉ mà dịch vụ lắng nghe; mọi địa chỉ của nhóm dẫn về đó. Để trống: địa chỉ đầu tiên của tiền tố đường hầm. Bắt buộc với tiền tố riêng (tĩnh). Phải được định tuyến tới máy chủ này, không phải gateway hay địa chỉ đang dùng. Ví dụ: 2001:db8:abcd::1.",
         "canonical4": "Tương tự cho IPv4. Bắt buộc với tiền tố IPv4 riêng; không được là gateway hay địa chỉ đang dùng. Ví dụ: 198.51.100.2.",
-        "inbound": "Số (ID) của một đầu vào ở trang Đầu vào sẽ trả lời trên nhóm này. Phải là đầu vào của bảng điều khiển này, không phải của một nút. Bắt buộc.",
-        "inboundOpt": "Tùy chọn. Giới hạn hồ sơ ở một đầu vào theo ID của nó ở trang Đầu vào. 0 hoặc để trống: đầu vào nào có làn phù hợp.",
+        "inbound": "Inbound của bảng điều khiển này trả lời trên pool. Chọn từ danh sách; inbound của nút không hiển thị. Bắt buộc.",
         "pool": "Nhóm địa chỉ mà làn này dùng. Hãy tạo nhóm trước ở tab Nhóm. Bắt buộc.",
-        "poolOpt": "Tùy chọn. Giới hạn hồ sơ ở một nhóm. Để trống: nhóm nào cũng được.",
         "lane": "Cách đầu vào dùng nhóm. Hop là chế độ đơn giản cho ứng dụng và điện thoại; ba chế độ còn lại cần quy tắc tường lửa trên bộ định tuyến hoặc máy chủ (tab Quy tắc bộ định tuyến). Nếu không chắc, chọn Hop.",
         "portStart": "Cổng đầu tiên của dải mà làn này trả lời, ví dụ 40000. Bắt buộc. Các làn của một đầu vào không được chồng lấn.",
         "portEnd": "Cổng cuối cùng của dải, ví dụ 49999. Dải rộng hơn cho máy khách nhiều đường hơn. Không được nhỏ hơn cổng đầu.",
@@ -3921,14 +3919,14 @@
         "pick": "Cách máy khách chọn giữa các địa chỉ của mình. Nếu không chắc, chọn Theo phiên.",
         "interval": "Số giây giữa các lần đổi địa chỉ, tối thiểu 5, ví dụ 30. Một khoảng như 20-40 chọn thời gian ngẫu nhiên trong đó (chỉ làn hop). Chỉ dùng với Theo khoảng thời gian.",
         "n": "Số địa chỉ máy khách nhận cho một mục host trong gói đăng ký. Ví dụ: 3. Cho phép 0-64.",
-        "node": "ID của nút (trang Nút) nếu làn nằm trên nút khác; khi đó ID đầu vào là của chính nút đó. Để trống hoặc 0: bảng điều khiển này.",
         "laneRules": "Làn cần tạo quy tắc. Hãy tạo làn trước ở tab Làn đầu vào. Bắt buộc, trừ khi tạo cho gói đăng ký của máy khách: khi đó để trống nghĩa là các làn của máy khách.",
         "format": "Tường lửa của thiết bị: OpenWrt (fw4) cho bộ định tuyến OpenWrt, nftables hoặc iptables cho Linux thông thường. Ví dụ: OpenWrt.",
         "v6": "Viết thêm quy tắc cho địa chỉ IPv6. Chỉ tắt nếu thiết bị không có IPv6.",
         "wan": "Tên giao diện mạng của bộ định tuyến hướng ra internet, ví dụ wan hoặc eth0. Để trống: giao diện nào cũng được, ổn trừ khi bộ định tuyến có nhiều đường ra.",
         "clientListen": "Cổng UDP cục bộ cố định của máy khách WireGuard trên bộ định tuyến, ví dụ 51821 (ListenPort của nó). Mirror và spray viết lại cổng nguồn nên cần nó. 0: không dùng.",
         "s4": "Chép giá trị S4 từ cấu hình AmneziaWG 2.0 của máy khách; nó dịch vị trí mà quy tắc đọc băm phiên. 0 nếu không có.",
-        "fetchUrl": "Địa chỉ mà bộ định tuyến tải quy tắc bằng cron để luôn cập nhật, ví dụ https://panel.example.com/sub/<subId>/spray.nft. Để trống: quy tắc được tạo một lần và bạn tự cài."
+        "fetchUrl": "Địa chỉ mà bộ định tuyến tải quy tắc bằng cron để luôn cập nhật, ví dụ https://panel.example.com/sub/<subId>/spray.nft. Để trống: quy tắc được tạo một lần và bạn tự cài.",
+        "target": "Chỉ cần khi một outbound AWG dùng hồ sơ này: chọn làn của máy chủ (cục bộ hoặc trên nút) mà nó kết nối tới. Đích xác định loại làn nên trường Làn bị ẩn. Với host của gói đăng ký hãy để trống: làn được lấy từ inbound của host."
       },
       "state": {
         "up": "Hoạt động",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Nhập host:cổng, ví dụ vpn.example.com:51820",
         "prefixes": "Nhập ít nhất một tiền tố, ví dụ 2001:db8:1::/48",
         "items": "Thêm ít nhất một tiền tố, ví dụ 2001:db8:1::/48, hoặc tunnel:1",
-        "inbound": "Nhập ID đầu vào ở trang Đầu vào, ví dụ 3",
+        "inbound": "Chọn một inbound từ danh sách",
         "pool": "Chọn một nhóm; hãy tạo trước ở tab Nhóm",
         "laneRules": "Chọn một làn; hãy tạo trước ở tab Làn đầu vào"
       }

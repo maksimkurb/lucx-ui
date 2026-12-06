@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "A tunnel brings an IPv6 network (a prefix) that a broker or your hosting provider routes to you onto this server. If the prefix already reaches the server natively, use type none. This is step 1.",
         "pools": "A pool is the set of addresses this server answers on. Clients get many different addresses from it, so blocking one address does not cut the service. This is step 2.",
-        "lanes": "An inbound lane makes one of your inbounds answer on the whole pool over a range of ports, in one of four modes (see the Lane field). This is step 3.",
-        "profiles": "A profile is the rule a client follows: which mode, how it picks an address, how many addresses it gets. Attach it to a host or an AWG outbound. This is step 4.",
+        "lanes": "A lane is what is open on the server: one of your inbounds answers on the whole pool over a range of ports, in one of four modes (see the Lane field). This is step 3.",
+        "profiles": "A profile is what the client gets: the lane type, how it picks a path and how many addresses it gets per host. One profile can serve the hosts of every inbound; a lane target is needed only for an AWG outbound. This is step 4.",
         "rules": "Generate the firewall rules a router or Linux server needs for a lane. A router can also fetch them by cron from the subscription server at <subscription path>/<subId>/spray.nft. This is step 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "How the address is chosen",
         "interval": "Switch interval (seconds)",
         "n": "Addresses per host",
-        "node": "Node ID",
         "format": "Firewall",
         "v6": "IPv6 rules",
         "wan": "Internet interface",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Preshared key (optional)",
         "wgKeepalive": "Keepalive (seconds)",
-        "wgListenPort": "Listen port"
+        "wgListenPort": "Listen port",
+        "target": "Lane for an AWG outbound (optional)"
       },
       "tip": {
         "conntrack": "About {{n}} conntrack entries at most.",
@@ -3904,10 +3904,8 @@
         "ban4": "The same for IPv4: the size of the block that may be banned together. 32 is one address, 24 a whole /24. Any 1-32 works; a pool prefix longer than this value counts as one block. Empty means 32.",
         "canonical6": "The address the service listens on; all pool addresses lead to it. Empty: the first address of the tunnel's prefix. Required for your own (static) prefixes. It must be routed to this server and not be a gateway or an address already in use. Example: 2001:db8:abcd::1.",
         "canonical4": "The same for IPv4. Required for your own IPv4 prefixes; it must not be a gateway or an address already in use. Example: 198.51.100.2.",
-        "inbound": "The number (ID) of an inbound from the Inbounds page that should answer on this pool. It must be an inbound of this panel, not of a node. Required.",
-        "inboundOpt": "Optional. Limit the profile to one inbound by its ID from the Inbounds page. 0 or empty: any inbound whose lane matches.",
+        "inbound": "The inbound of this panel that answers on the pool. Choose it from the list; inbounds of nodes are not shown. Required.",
         "pool": "The pool of addresses this lane uses. Create pools on the Pools tab first. Required.",
-        "poolOpt": "Optional. Limit the profile to one pool. Empty: any pool.",
         "lane": "How the inbound uses the pool. Hop is the simple one for apps and phones; the other three need firewall rules on a router or server (see the Router rules tab). If unsure, choose Hop.",
         "portStart": "The first port of the range this lane answers on, for example 40000. Required. Lanes of one inbound must not overlap.",
         "portEnd": "The last port of the range, for example 49999. A wider range gives clients more paths. It must not be below the first port.",
@@ -3921,14 +3919,14 @@
         "pick": "How the client chooses among its addresses. If unsure, choose Per session.",
         "interval": "Seconds between address changes, at least 5, for example 30. A range such as 20-40 picks a random time inside it (hop lanes only). Used only with By interval.",
         "n": "How many addresses the client gets for one host entry of the subscription. Example: 3. Allowed 0-64.",
-        "node": "The ID of the node (Nodes page) if the lane lives on another node; the inbound ID is then that node's own. Empty or 0: this panel.",
         "laneRules": "The lane to build the rules for. Create lanes on the Inbound lanes tab first. Required, except when generating for a client subscription: empty then means the client's lanes.",
         "format": "The firewall of the device: OpenWrt (fw4) for OpenWrt routers, nftables or iptables for ordinary Linux. Example: OpenWrt.",
         "v6": "Also write the rules for IPv6 addresses. Turn it off only if the device has no IPv6.",
         "wan": "The name of the router's internet-facing network interface, for example wan or eth0. Empty: any interface, which is fine unless the router has several uplinks.",
         "clientListen": "The fixed local UDP port of the WireGuard client on the router, for example 51821 (its ListenPort). Mirror and spray rewrite the source port, so they need it. 0: not used.",
         "s4": "Copy the S4 value from the client's AmneziaWG 2.0 config; it shifts where the rules read the session hash. 0 if there is none.",
-        "fetchUrl": "An address from which the router downloads the rules by cron, so they stay current, for example https://panel.example.com/sub/<subId>/spray.nft. Empty: the rules are generated once and you install them by hand."
+        "fetchUrl": "An address from which the router downloads the rules by cron, so they stay current, for example https://panel.example.com/sub/<subId>/spray.nft. Empty: the rules are generated once and you install them by hand.",
+        "target": "Only needed when an AWG outbound uses this profile: choose the server lane (local or on a node) the outbound connects to. The target fixes the lane type, so the Lane field is hidden. For subscription hosts leave it empty: the lane is found from the host's inbound."
       },
       "state": {
         "up": "Up",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Enter host:port, for example vpn.example.com:51820",
         "prefixes": "Enter at least one prefix, for example 2001:db8:1::/48",
         "items": "Add at least one prefix, for example 2001:db8:1::/48, or tunnel:1",
-        "inbound": "Enter the inbound ID from the Inbounds page, for example 3",
+        "inbound": "Choose an inbound from the list",
         "pool": "Choose a pool; create one on the Pools tab first",
         "laneRules": "Choose a lane; create one on the Inbound lanes tab first"
       }

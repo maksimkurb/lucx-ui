@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Um túnel traz para este servidor uma rede IPv6 (um prefixo) que um provedor de túneis ou a sua hospedagem roteia para você. Se o prefixo já chega ao servidor de forma nativa, use o tipo none. Este é o passo 1.",
         "pools": "Um pool é o conjunto de endereços em que este servidor responde. Os clientes recebem muitos endereços diferentes, então bloquear um não derruba o serviço. Este é o passo 2.",
-        "lanes": "Uma faixa faz uma das suas entradas responder em todo o pool, em um intervalo de portas, em um de quatro modos (veja o campo Modo da faixa). Este é o passo 3.",
-        "profiles": "Um perfil é a regra que o cliente segue: qual modo, como escolhe o endereço e quantos endereços recebe. Associe-o a um host ou a uma saída AWG. Este é o passo 4.",
+        "lanes": "Uma faixa é o que está aberto no servidor: uma das suas entradas responde em todo o pool em um intervalo de portas, em um de quatro modos. Este é o passo 3.",
+        "profiles": "Um perfil é o que o cliente recebe: o tipo de faixa, como escolhe o caminho e quantos endereços recebe por host. Um perfil atende os hosts de qualquer entrada; a faixa de destino só é necessária para uma saída AWG. Este é o passo 4.",
         "rules": "Gere as regras de firewall de que um roteador ou servidor Linux precisa para uma faixa. O roteador também pode baixá-las por cron do servidor de assinaturas em <caminho da assinatura>/<subId>/spray.nft. Este é o passo 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Como o endereço é escolhido",
         "interval": "Intervalo de troca (segundos)",
         "n": "Endereços por host",
-        "node": "ID do nó",
         "format": "Firewall",
         "v6": "Regras IPv6",
         "wan": "Interface de internet",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Chave pré-compartilhada (opcional)",
         "wgKeepalive": "Keepalive (segundos)",
-        "wgListenPort": "Porta de escuta"
+        "wgListenPort": "Porta de escuta",
+        "target": "Faixa para uma saída AWG (opcional)"
       },
       "tip": {
         "conntrack": "No máximo {{n}} entradas de conntrack.",
@@ -3904,10 +3904,8 @@
         "ban4": "O mesmo para IPv4: o tamanho do bloco que pode ser banido junto. 32 é um endereço, 24 uma /24 inteira. Qualquer valor 1-32 serve; um prefixo do pool mais longo que este valor conta como um único bloco. Vazio significa 32.",
         "canonical6": "O endereço em que o serviço escuta; todos os endereços do pool levam a ele. Vazio: o primeiro endereço do prefixo do túnel. Obrigatório para prefixos próprios (estáticos). Deve ser roteado para este servidor e não ser um gateway nem um endereço já em uso. Exemplo: 2001:db8:abcd::1.",
         "canonical4": "O mesmo para IPv4. Obrigatório para prefixos IPv4 próprios; não pode ser um gateway nem um endereço já em uso. Exemplo: 198.51.100.2.",
-        "inbound": "O número (ID) de uma entrada da página Entradas que deve responder neste pool. Deve ser uma entrada deste painel, não de um nó. Obrigatório.",
-        "inboundOpt": "Opcional. Limita o perfil a uma entrada pelo ID dela na página Entradas. 0 ou vazio: qualquer entrada cuja faixa combine.",
+        "inbound": "A entrada deste painel que responde no pool. Escolha na lista; entradas de nós não aparecem. Obrigatório.",
         "pool": "O pool de endereços que esta faixa usa. Crie antes os pools na aba Pools. Obrigatório.",
-        "poolOpt": "Opcional. Limita o perfil a um pool. Vazio: qualquer pool.",
         "lane": "Como a entrada usa o pool. Hop é o simples, para apps e celulares; os outros três exigem regras de firewall em um roteador ou servidor (aba Regras do roteador). Na dúvida, escolha Hop.",
         "portStart": "A primeira porta do intervalo em que esta faixa responde, por exemplo 40000. Obrigatório. Faixas de uma mesma entrada não podem se sobrepor.",
         "portEnd": "A última porta do intervalo, por exemplo 49999. Um intervalo maior dá mais caminhos aos clientes. Não pode ser menor que a primeira porta.",
@@ -3921,14 +3919,14 @@
         "pick": "Como o cliente escolhe entre os seus endereços. Na dúvida, escolha Por sessão.",
         "interval": "Segundos entre trocas de endereço, no mínimo 5, por exemplo 30. Um intervalo como 20-40 escolhe um tempo aleatório dentro dele (só faixas hop). Usado apenas com Por intervalo.",
         "n": "Quantos endereços o cliente recebe por entrada de host da assinatura. Exemplo: 3. Permitido 0-64.",
-        "node": "O ID do nó (página Nós) se a faixa estiver em outro nó; o ID da entrada é então o do próprio nó. Vazio ou 0: este painel.",
         "laneRules": "A faixa para a qual gerar as regras. Crie antes as faixas na aba Faixas de entrada. Obrigatório, exceto ao gerar para a assinatura de um cliente: vazio significa então as faixas do cliente.",
         "format": "O firewall do dispositivo: OpenWrt (fw4) para roteadores OpenWrt, nftables ou iptables para Linux comum. Exemplo: OpenWrt.",
         "v6": "Escreve também as regras para endereços IPv6. Desligue só se o dispositivo não tiver IPv6.",
         "wan": "O nome da interface de rede do roteador voltada para a internet, por exemplo wan ou eth0. Vazio: qualquer interface, o que serve a menos que o roteador tenha vários links.",
         "clientListen": "A porta UDP local fixa do cliente WireGuard no roteador, por exemplo 51821 (o ListenPort dele). Mirror e spray reescrevem a porta de origem, por isso precisam dela. 0: não usada.",
         "s4": "Copie o valor S4 da configuração AmneziaWG 2.0 do cliente; ele desloca onde as regras leem o hash da sessão. 0 se não houver.",
-        "fetchUrl": "Um endereço de onde o roteador baixa as regras por cron, para se manterem atualizadas, por exemplo https://panel.example.com/sub/<subId>/spray.nft. Vazio: as regras são geradas uma vez e você as instala à mão."
+        "fetchUrl": "Um endereço de onde o roteador baixa as regras por cron, para se manterem atualizadas, por exemplo https://panel.example.com/sub/<subId>/spray.nft. Vazio: as regras são geradas uma vez e você as instala à mão.",
+        "target": "Só é necessária se uma saída AWG usa este perfil: escolha a faixa do servidor (local ou de um nó) à qual ela se conecta. O destino fixa o tipo de faixa, por isso o campo Faixa fica oculto. Para hosts da assinatura deixe vazio: a faixa vem da entrada do host."
       },
       "state": {
         "up": "Ativo",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Informe host:porta, por exemplo vpn.example.com:51820",
         "prefixes": "Informe pelo menos um prefixo, por exemplo 2001:db8:1::/48",
         "items": "Adicione pelo menos um prefixo, por exemplo 2001:db8:1::/48, ou tunnel:1",
-        "inbound": "Informe o ID da entrada da página Entradas, por exemplo 3",
+        "inbound": "Escolha uma entrada da lista",
         "pool": "Escolha um pool; crie um antes na aba Pools",
         "laneRules": "Escolha uma faixa; crie uma antes na aba Faixas de entrada"
       }
