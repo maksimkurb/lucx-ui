@@ -1,3 +1,13 @@
+## lucx.414 - router client pool detection on OpenWrt (2026-12-07)
+
+- `spray.sh --client-pool auto` found no prefix on OpenWrt: `ubus` prints multi-line JSON and the patterns expected one line. The output is now joined before parsing, repeated prefixes are dropped, and the main address is the source the kernel picks towards the server (`ip -6 route get $SRC`), since a PPPoE WAN with a delegated prefix has an empty address list.
+- The rules notes name the interval range (`40-90`) instead of its start.
+- Tests: `lucx_pool_auto` against pretty-printed ubus JSON through `sh`.
+
+**lucxVersion:** lucx.414
+
+---
+
 ## lucx.413 - spray replies fold to the route source, router interval range (2026-12-07)
 
 - AWG outbound with a client address pool: replies now fold to the local address the kernel picks towards the server (a UDP connect, nothing sent), not to the tunnel Address. A reply folded to the tunnel's own IPv6 address was dropped by the kernel (`Ip6InAddrErrors`), so handshake responses never reached the AWG socket and the tunnel stalled. The tunnel Address stays a fallback.

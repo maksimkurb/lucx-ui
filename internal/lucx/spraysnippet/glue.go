@@ -33,7 +33,11 @@ func notes(p Params) []string {
 		n = append(n, "Session pick hashes the WireGuard receiver index; spray.fallback.nft (interval pick) is provided in case your nft cannot load it.")
 	}
 	if p.Pick == addrpool.PickInterval {
-		n = append(n, fmt.Sprintf("The path changes every %d seconds: spray.sh rotate swaps it in the loaded table.", p.IntervalSec))
+		every := fmt.Sprintf("%d", p.IntervalSec)
+		if p.IntervalMaxSec > p.IntervalSec {
+			every = fmt.Sprintf("%d-%d (a random time in the range)", p.IntervalSec, p.IntervalMaxSec)
+		}
+		n = append(n, fmt.Sprintf("The path changes every %s seconds: spray.sh rotate swaps it in the loaded table.", every))
 	}
 	return n
 }

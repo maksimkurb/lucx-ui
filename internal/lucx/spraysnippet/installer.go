@@ -184,7 +184,10 @@ func poolScript() string {
 lucx_main_addr() {
     dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -n 1)
     [ -n "$dev" ] || return 1
-    src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
+    # The source towards the server is the address an unsprayed packet would carry.
+    src=''
+    case "$SRC" in *:*) src=$(ip -6 route get "$SRC" 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1) ;; esac
+    [ -n "$src" ] || src=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-fA-F:]*\).*/\1/p' | head -n 1)
     if [ -z "$src" ]; then
         src=$(ip -6 addr show dev "$dev" scope global 2>/dev/null | sed -n 's/.*inet6 \([0-9a-fA-F:]*\)\/[0-9][0-9]* .*/\1/p' | head -n 1)
     fi
@@ -209,16 +212,20 @@ lucx_pool_auto() {
     if command -v ubus >/dev/null 2>&1; then
         st=''
         for i in wan6 wan; do
-            st=$(ubus call "network.interface.$i" status 2>/dev/null) && [ -n "$st" ] && break
+            # ubus pretty-prints its JSON: drop the whitespace so the patterns below see one line.
+            st=$(ubus call "network.interface.$i" status 2>/dev/null | tr -d ' \t\n') && [ -n "$st" ] && break
             st=''
         done
         if [ -n "$st" ]; then
-            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//')
+            pfx=$(printf '%s' "$st" | grep -o '"ipv6-prefix":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | awk '!seen[$0]++')
             main=$(printf '%s' "$st" | grep -o '"ipv6-address":\[[^]]*\]' | grep -o '"address":"[0-9a-fA-F:]*"' | head -n 1 | sed 's/"address":"//; s/"//')
             [ -n "$pfx" ] || pfx=$(printf '%s' "$st" | grep -o '"address":"[0-9a-fA-F:]*","mask":[0-9][0-9]*' | sed 's/"address":"//; s/","mask":/\//' | grep -v '/128$')
             if [ -n "$pfx" ]; then
                 LUCX_POOLS=$(printf '%s\n' "$pfx" | tr '\n' ',' | sed 's/,$//')
-                LUCX_MAIN=$main
+                # A delegated prefix is routed to the LAN: the WAN address list is often empty,
+                # so the source towards the server is the main address.
+                LUCX_MAIN=$(lucx_main_addr) || LUCX_MAIN=$main
+                [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$main
                 [ -n "$LUCX_MAIN" ] || LUCX_MAIN=$(printf '%s' "${LUCX_POOLS%%,*}" | sed 's#/.*##')
             fi
         fi

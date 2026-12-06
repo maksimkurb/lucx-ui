@@ -70,3 +70,55 @@ func TestRangedIntervalWaitsInsideTheRange(t *testing.T) {
 		t.Fatal("a fixed interval has INTERVALMAX 0")
 	}
 }
+
+// TestPoolAutoReadsPrettyUbus runs lucx_pool_auto against the multi-line JSON that ubus prints on
+// OpenWrt, with the WAN address list empty, as on a PPPoE router with a delegated prefix.
+func TestPoolAutoReadsPrettyUbus(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatOpenWrt)
+	s, err := RenderScript(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := `ubus() {
+cat <<'JSON'
+{
+	"up": true,
+	"ipv6-address": [
+	],
+	"ipv6-prefix": [
+		{
+			"address": "2001:db8:9763::",
+			"mask": 64,
+			"preferred": 2708
+		}
+	],
+	"ipv6-prefix-assignment": [
+		{
+			"address": "2001:db8:9763::",
+			"mask": 64
+		}
+	]
+}
+JSON
+}
+ip() {
+	case "$*" in
+	*"route show default"*) echo "default from 2001:db8:9763::/64 via fe80::1 dev pppoe-wan proto static metric 512" ;;
+	*"route get"*) echo "2001:db8:1::1 from :: via fe80::1 dev pppoe-wan proto static src 2001:db8:9763::1 metric 512" ;;
+	esac
+}
+SRC=2001:db8:1::1
+`
+	prog := fake + shellFunc(t, s, "lucx_main_addr") + shellFunc(t, s, "lucx_pool_ip") + shellFunc(t, s, "lucx_pool_auto") +
+		"LUCX_POOLS=; LUCX_MAIN=; lucx_pool_auto || exit 3\necho \"$LUCX_POOLS $LUCX_MAIN\"\n"
+	out, err := exec.Command("sh", "-c", prog).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got := strings.TrimSpace(string(out)); got != "2001:db8:9763::/64 2001:db8:9763::1" {
+		t.Fatalf("pool and main address: got %q", got)
+	}
+}
