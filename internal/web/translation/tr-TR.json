@@ -910,6 +910,8 @@
         "awgRouteOutboundPlaceholder": "Yönlendirme kurallarını kullan",
         "awgAddress": "Sunucu tünel adresi",
         "awgAddressHint": "Sunucu tünel IP/CIDR si, örn. 10.8.0.1/24. İstemciler bu alt ağdan adres alır.",
+        "awgAddress6": "Server tunnel IPv6 address (dual-stack)",
+        "awgAddress6Hint": "Optional ULA /64 IPv6 CIDR, e.g. fd00:1234::1/64. Empty = pure IPv4.",
         "awgSubnetConflict": "Bu alt ağ başka bir AWG inbound ile çakışıyor — bu inbound'ın istemcileri trafik alamaz (kernel route çakışması).",
         "awgSubnetConflictHint": "{subnet} alt ağı zaten kullanımda. Address'i çakışmayan bir /24 ile değiştirin (örn. 10.8.1.1/24).",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",

@@ -910,6 +910,8 @@
         "awgRouteOutboundPlaceholder": "使用路由規則",
         "awgAddress": "伺服器隧道位址",
         "awgAddressHint": "伺服器隧道 IP/CIDR，例如 10.8.0.1/24。用戶端從此子網取得位址。",
+        "awgAddress6": "Server tunnel IPv6 address (dual-stack)",
+        "awgAddress6Hint": "Optional ULA /64 IPv6 CIDR, e.g. fd00:1234::1/64. Empty = pure IPv4.",
         "awgSubnetConflict": "此子網與另一個 AWG 入站重疊 — 此入站的客戶端將無法獲得流量（kernel route 衝突）。",
         "awgSubnetConflictHint": "子網 {subnet} 已被佔用。請將 Address 改為不重疊的 /24（例如 10.8.1.1/24）。",
         "awgRouteThroughXrayNoReexport": "Server-only: clients keep the same .conf (keys/IP). No re-download needed — just Save.",
