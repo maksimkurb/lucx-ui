@@ -8,7 +8,7 @@ table inet lucx_spray {
         elements = { 2001:db8:1::/48 }
     }
     map targets {
-        typeof jhash @th,96,32 mod 3 : ip6 daddr . udp dport
+        typeof numgen random mod 3 : ip6 daddr . udp dport
         elements = {
             0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
             1 : 2001:db8:1:7860:15bc:944f:15ae:2acd . 40898,
@@ -31,7 +31,7 @@ table inet lucx_spray {
         elements = { 2001:db8:1::/48 }
     }
     map targets {
-        typeof jhash @th,96,32 mod 3 : ip6 daddr . udp dport
+        typeof numgen random mod 3 : ip6 daddr . udp dport
         elements = {
             0 : 2001:db8:1:90ea:3bca:a990:8afa:19d9 . 40318,
             1 : 2001:db8:1:7860:15bc:944f:15ae:2acd . 40898,

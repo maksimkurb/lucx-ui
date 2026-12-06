@@ -47,6 +47,15 @@ func (p Params) keyExpr(mode addrpool.Mode, mod int) string {
 	return fmt.Sprintf("numgen random mod %d", mod)
 }
 
+// mapDecl is the type line of a map keyed by the pick expression. nft 1.0 to 1.1 segfaults when it
+// lists a map declared with typeof jhash, so the key is declared as the equally 32-bit integer numgen.
+func (p Params) mapDecl(mode addrpool.Mode, mod int, val string) string {
+	if mode == addrpool.PickSession {
+		mode = addrpool.PickPacket
+	}
+	return fmt.Sprintf("typeof %s : %s", p.keyExpr(mode, mod), val)
+}
+
 // modulus is the number of map entries a pick mode needs.
 func modulus(mode addrpool.Mode, n int) int {
 	if mode == addrpool.PickInterval {
@@ -126,7 +135,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 	case addrpool.LaneHop:
 		n := modulus(mode, len(ft.Addrs))
 		w.l(1, "map targets {")
-		w.l(2, "typeof %s : %s daddr . udp dport", p.keyExpr(mode, n), ip)
+		w.l(2, "%s", p.mapDecl(mode, n, ip+" daddr . udp dport"))
 		var items []string
 		for i := 0; i < n; i++ {
 			items = append(items, fmt.Sprintf("%s . %d", ft.Addrs[(i+p.off(mode))%len(ft.Addrs)], hopPort(ft, p, i+p.off(mode))))
@@ -137,7 +146,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 	default:
 		na, nd := modulus(mode, len(ft.Addrs)), modulus(mode, len(ft.Ports))
 		w.l(1, "map dst_addrs {")
-		w.l(2, "typeof %s : %s daddr", p.keyExpr(mode, na), ip)
+		w.l(2, "%s", p.mapDecl(mode, na, ip+" daddr"))
 		items := make([]string, na)
 		for i := range items {
 			items[i] = ft.Addrs[(i+p.off(mode))%len(ft.Addrs)].String()
@@ -145,7 +154,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 		elems(&w, items)
 		w.l(1, "}")
 		w.l(1, "map dst_ports {")
-		w.l(2, "typeof %s : udp dport", p.keyExpr(mode, nd))
+		w.l(2, "%s", p.mapDecl(mode, nd, "udp dport"))
 		items = make([]string, nd)
 		for i := range items {
 			items[i] = fmt.Sprint(ft.Ports[(i+p.off(mode))%len(ft.Ports)])
