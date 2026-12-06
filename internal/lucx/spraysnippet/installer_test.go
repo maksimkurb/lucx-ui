@@ -67,18 +67,25 @@ func TestInstallerPassesShellcheck(t *testing.T) {
 		t.Skip("shellcheck is not installed")
 	}
 	for name, p := range installerCases() {
-		s, err := RenderInstaller(p)
+		wrapper, err := RenderInstaller(p)
 		if err != nil {
 			t.Fatal(err)
 		}
-		file := filepath.Join(t.TempDir(), name+".sh")
-		if err := os.WriteFile(file, []byte(s), 0o644); err != nil {
+		// The wrapper only carries the device script in a here-document, so both are checked.
+		script, err := RenderScript(p)
+		if err != nil {
 			t.Fatal(err)
 		}
-		// SC2034/SC2086 aside, the generated script must be clean POSIX sh.
-		out, err := exec.Command(sc, "-s", "sh", "-S", "warning", file).CombinedOutput()
-		if err != nil {
-			t.Errorf("%s: shellcheck:\n%s", name, out)
+		for kind, s := range map[string]string{"installer": wrapper, "spray.sh": script} {
+			file := filepath.Join(t.TempDir(), name+".sh")
+			if err := os.WriteFile(file, []byte(s), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// The generated scripts must be clean POSIX sh (BusyBox ash on a router).
+			out, err := exec.Command(sc, "-s", "sh", "-S", "warning", file).CombinedOutput()
+			if err != nil {
+				t.Errorf("%s %s: shellcheck:\n%s", name, kind, out)
+			}
 		}
 	}
 }
@@ -96,18 +103,19 @@ type sandbox struct {
 	root string
 	bin  string
 	log  string
+	tmp  string
 }
 
 func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
 	d := t.TempDir()
-	sb := &sandbox{t: t, root: filepath.Join(d, "root"), bin: filepath.Join(d, "bin"), log: filepath.Join(d, "calls.log")}
-	for _, dir := range []string{sb.root, sb.bin} {
+	sb := &sandbox{t: t, root: filepath.Join(d, "root"), bin: filepath.Join(d, "bin"), log: filepath.Join(d, "calls.log"), tmp: filepath.Join(d, "tmp")}
+	for _, dir := range []string{sb.root, sb.bin, sb.tmp} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, tool := range []string{"awk", "grep", "dirname", "mkdir", "cat", "chmod", "mv", "rm", "rmdir", "sed", "cut", "tr", "head", "sleep"} {
+	for _, tool := range []string{"awk", "grep", "dirname", "mkdir", "cat", "chmod", "mv", "rm", "rmdir", "sed", "cut", "tr", "head", "sleep", "md5sum", "date", "wc"} {
 		if p, err := exec.LookPath(tool); err == nil {
 			_ = os.Symlink(p, filepath.Join(sb.bin, tool))
 		}
@@ -137,8 +145,17 @@ func (sb *sandbox) run(script string, args ...string) (string, error) {
 	if err := os.WriteFile(f, []byte(script), 0o644); err != nil {
 		sb.t.Fatal(err)
 	}
+	return sb.exec(f, args...)
+}
+
+// device runs the installed /etc/lucx/spray.sh of the fake root, as cron, procd or systemd would.
+func (sb *sandbox) device(args ...string) (string, error) {
+	return sb.exec(filepath.Join(sb.root, "etc/lucx/spray.sh"), args...)
+}
+
+func (sb *sandbox) exec(f string, args ...string) (string, error) {
 	cmd := exec.Command("/bin/sh", append([]string{f}, args...)...)
-	cmd.Env = []string{"PATH=" + sb.bin, "LUCX_ROOT=" + sb.root, "LUCX_BOOTSTRAPPED=1"}
+	cmd.Env = []string{"PATH=" + sb.bin, "LUCX_ROOT=" + sb.root, "TMPDIR=" + sb.tmp}
 	ownGroup(cmd)
 	out, err := cmd.CombinedOutput()
 	settle(cmd)
@@ -178,7 +195,7 @@ func TestInstallerOnASystemdHostInstallsIdempotentlyAndUninstalls(t *testing.T) 
 		}
 	}
 	for _, f := range []string{
-		"etc/lucx/spray.nft", "etc/lucx/spray.sh", "etc/lucx/spray.conf", "etc/lucx/spray.port",
+		"etc/lucx/spray.nft", "etc/lucx/spray.sh", "etc/lucx/spray.conf",
 		"etc/systemd/system/lucx-spray-load.service", "etc/systemd/system/lucx-spray.timer", "etc/systemd/system/lucx-rotate.timer",
 	} {
 		if !sb.exists(f) {
@@ -292,7 +309,7 @@ func TestInstallerWithoutSystemdFallsBackToCron(t *testing.T) {
 		t.Errorf("no systemd here:\n%s", sb.calls())
 	}
 	// The stubbed nohup logs instead of running the loop, so no process outlives the test.
-	if !strings.Contains(sb.calls(), "nohup /etc/lucx/spray.sh rotate-loop") {
+	if !strings.Contains(sb.calls(), "nohup "+filepath.Join(sb.root, "etc/lucx/spray.sh")+" rotate-loop") {
 		t.Errorf("the rotate loop was not started:\n%s", sb.calls())
 	}
 	if !strings.Contains(sb.calls(), "pkill -f spray.sh rotate-loop") {
@@ -359,19 +376,21 @@ func TestInstallerFallsBackToIptablesAndRestoresItAtBoot(t *testing.T) {
 	if !strings.Contains(string(b), "FW='iptables'") {
 		t.Fatalf("spray.conf = %q", b)
 	}
-	fw, err := os.ReadFile(filepath.Join(sb.root, "etc/lucx/spray.sh"))
-	if err != nil || !strings.Contains(string(fw), "-w 5 -C INPUT") {
-		t.Fatalf("spray.sh: %v\n%s", err, fw)
+	if !strings.Contains(sb.calls(), "ip6tables -w 5 -C INPUT -s 2001:db8:1::1 -p udp --sport 51820 --dport 51821 -m comment --comment lucx-spray-installer -j ACCEPT") {
+		t.Fatalf("the iptables rule was not checked:\n%s", sb.calls())
 	}
 	cron, _ := os.ReadFile(tab)
-	if !strings.Contains(string(cron), "@reboot /etc/lucx/spray.sh fw-open") {
+	if !strings.Contains(string(cron), "@reboot /etc/lucx/spray.sh boot") {
 		t.Fatalf("the rule is not restored at boot:\n%s", cron)
 	}
 	if out, err := sb.run(script, "--uninstall"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if sb.exists("etc/lucx/fw.sh") || sb.exists("etc/lucx/spray.fw") {
-		t.Error("fw.sh survived the uninstall")
+	if sb.exists("etc/lucx") {
+		t.Error("/etc/lucx survived the uninstall")
+	}
+	if !strings.Contains(sb.calls(), "ip6tables -w 5 -D INPUT -s 2001:db8:1::1") {
+		t.Errorf("the iptables rule was not removed:\n%s", sb.calls())
 	}
 }
 
@@ -401,17 +420,13 @@ func TestInstallerNeedsRootWithoutAFakeRoot(t *testing.T) {
 	}
 }
 
-func TestRefreshScriptKeepsTheURLOutOfTheArguments(t *testing.T) {
+func TestRefreshKeepsTheURLOutOfTheArguments(t *testing.T) {
 	sb := newSandbox(t)
-	sb.stub("curl", "cat >> '"+sb.log+"'")
-	sb.stub("nft", "exit 1")
-	if p, err := exec.LookPath("rm"); err == nil {
-		_ = os.Remove(filepath.Join(sb.bin, "rm"))
-		_ = os.Symlink(p, filepath.Join(sb.bin, "rm"))
+	if out, err := sb.run(mustInstaller(t, params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
-	_ = params
-	script := refreshScript(params(addrpool.LaneSpray, addrpool.PickPacket, FormatNft))
-	_, _ = sb.run(script)
+	sb.stub("curl", "cat >> '"+sb.log+"'; exit 1")
+	_, _ = sb.device("refresh")
 	calls := sb.calls()
 	if !strings.Contains(calls, `url = "https://example.com/sub/abc/spray.nft"`) {
 		t.Fatalf("curl must read the URL from its stdin config:\n%s", calls)
@@ -458,7 +473,7 @@ func TestPoolScriptAutodetectsOpenWrtPrefix(t *testing.T) {
 	sb := newSandbox(t)
 	sb.stub("ubus", `printf '%s' '{"ipv6-address":[{"address":"2001:db8:aa::2","mask":64}],"ipv6-prefix":[{"address":"2001:db8:aa:100::","mask":56}]}'`)
 	out, err := sb.run(poolScript() + `
-LUCX_POOLMODE=auto
+POOLMODE=auto
 lucx_pool_detect
 printf '%s|%s|%s\n' "$?" "$LUCX_POOLS" "$LUCX_MAIN"
 `)
@@ -486,7 +501,7 @@ func TestPoolScriptAutodetectsLinuxAddress(t *testing.T) {
   "-6 addr show dev eth0 scope global") printf 'inet6 2001:db8:bb::5/64 scope global dynamic\ninet6 2001:db8:bb::9/128 scope global\n' ;;
 esac`)
 	out, err := sb.run(poolScript() + `
-LUCX_POOLMODE=auto
+POOLMODE=auto
 lucx_pool_detect
 printf '%s|%s|%s\n' "$?" "$LUCX_POOLS" "$LUCX_MAIN"
 `)
@@ -503,8 +518,8 @@ func TestPoolScriptFixedNeedsAMainAddress(t *testing.T) {
 	sb := newSandbox(t)
 	sb.stub("ip", "exit 1")
 	out, err := sb.run(poolScript() + `
-LUCX_POOLMODE=fixed
-LUCX_POOLFIXED='2001:db8:cc::/56'
+POOLMODE=fixed
+POOLFIXED='2001:db8:cc::/56'
 lucx_pool_detect
 printf '%s|%s\n' "$?" "$LUCX_POOLS"
 `)

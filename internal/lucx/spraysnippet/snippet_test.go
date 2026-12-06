@@ -70,6 +70,11 @@ func dump(b Bundle) string {
 		s.WriteString("### fallback\n" + b.Fallback)
 	}
 	for _, f := range b.Files {
+		if f.Path == ScriptPath {
+			// The device script is reviewed in the installer_*.golden files.
+			s.WriteString("### " + f.Path + " (device script, " + strconv.Itoa(strings.Count(f.Content, "\n")) + " lines)\n")
+			continue
+		}
 		s.WriteString("### " + f.Path + "\n" + f.Content)
 	}
 	s.WriteString("### notes\n" + strings.Join(b.Notes, "\n") + "\n")
