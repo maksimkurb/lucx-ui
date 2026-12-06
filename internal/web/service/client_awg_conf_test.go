@@ -6,9 +6,11 @@ package service
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	wgutil "github.com/mhsanaei/3x-ui/v3/internal/util/wireguard"
 )
@@ -194,5 +196,39 @@ func TestBuildAwgClientConfRejectsControlCharacters(t *testing.T) {
 				t.Fatalf("expected rejection without config, got %q, %v", conf, err)
 			}
 		})
+	}
+}
+
+func TestBuildAwgClientConfCarriesTheListenPortOfASprayInbound(t *testing.T) {
+	sprayRulesFixture(t)
+	cpriv, _, _ := wgutil.GenerateWireguardKeypair()
+	spriv, _, _ := wgutil.GenerateWireguardKeypair()
+	st, _ := json.Marshal(map[string]any{"privateKey": spriv})
+	ib := awgConfInbound(string(st))
+	ib.Id = 1
+	c := awgConfClient(cpriv)
+	c.Email = "a@x"
+	conf, err := BuildAwgClientConf(ib, c, "203.0.113.9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(conf, "ListenPort") {
+		t.Fatalf("a canonical lane does not rewrite the client port, got\n%s", conf)
+	}
+	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "mirror")
+	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9")
+	var rec model.ClientRecord
+	database.GetDB().Where("email = ?", "a@x").First(&rec)
+	if rec.ListenPort == 0 || !strings.Contains(conf, "ListenPort = "+strconv.Itoa(rec.ListenPort)+"\n") {
+		t.Fatalf("conf lacks the stored default port %d:\n%s", rec.ListenPort, conf)
+	}
+	if strings.Index(conf, "ListenPort") > strings.Index(conf, "[Peer]") {
+		t.Fatal("ListenPort belongs to [Interface]")
+	}
+	database.GetDB().Model(&model.ClientRecord{}).Where("email = ?", "a@x").Update("awg_listen_port", 51234)
+	c.ListenPort = 0
+	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9")
+	if !strings.Contains(conf, "ListenPort = 51234\n") {
+		t.Fatalf("an edited port must be exported:\n%s", conf)
 	}
 }

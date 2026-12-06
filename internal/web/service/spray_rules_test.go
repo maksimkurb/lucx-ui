@@ -136,3 +136,26 @@ func TestSprayRulesFetchURLOmitsAutoS4(t *testing.T) {
 		}
 	}
 }
+
+func TestSprayRulesTakeTheClientListenPortFromTheSubscription(t *testing.T) {
+	sprayRulesFixture(t)
+	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "mirror")
+	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Updates(map[string]any{"client_port_start": 50000, "client_port_end": 50999})
+	database.GetDB().Model(&model.ClientRecord{}).Where("email = ?", "a@x").Update("awg_listen_port", 51777)
+	b, err := (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, Host: "p.example.com"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.Nft, "udp sport 51777") {
+		t.Fatalf("rules ignore the client listen port:\n%s", b.Nft)
+	}
+	for _, f := range b.Files {
+		if strings.HasSuffix(f.Path, "refresh.sh") && strings.Contains(f.Content, "listen=") {
+			t.Fatalf("the refresh URL must follow the panel, not pin the port:\n%s", f.Content)
+		}
+	}
+	b, err = (&SprayRulesService{}).Build(SprayRulesRequest{SubId: "sub1", Format: "nft", V6: true, ClientListen: 51888, Host: "p.example.com"}, 0)
+	if err != nil || !strings.Contains(b.Nft, "udp sport 51888") {
+		t.Fatalf("an explicit port overrides: %v", err)
+	}
+}

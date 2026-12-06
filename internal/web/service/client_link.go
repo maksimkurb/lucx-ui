@@ -81,6 +81,10 @@ func applyClientRecordMerge(row *model.ClientRecord, incoming *model.ClientRecor
 	if incoming.ForwardedPorts != "" {
 		row.ForwardedPorts = incoming.ForwardedPorts
 	}
+	// A blank never clears: the default is derived again when none is stored.
+	if incoming.ListenPort > 0 {
+		row.ListenPort = incoming.ListenPort
+	}
 	row.SubID = incoming.SubID
 	row.LimitIP = incoming.LimitIP
 	row.TotalGB = incoming.TotalGB

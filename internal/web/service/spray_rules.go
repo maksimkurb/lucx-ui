@@ -37,6 +37,8 @@ type SprayRulesRequest struct {
 	SubId string `json:"subId" form:"subId" example:""`
 	// Host is the host the panel was reached on; it is only a fallback for the subscription base URL.
 	Host string `json:"-" form:"-"`
+	// scopeSub names the subscription whose client supplies the default listen port.
+	scopeSub string
 }
 
 // SprayRulesService renders client rule bundles from the stored lanes.
@@ -61,6 +63,7 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 	if err != nil {
 		return spraysnippet.Bundle{}, err
 	}
+	explicitS4, explicitListen := req.S4, req.ClientListen
 	mode := addrpool.Mode(req.Pick)
 	if mode == "" {
 		mode = defaultPick(addrpool.Lane(l.Lane))
@@ -69,10 +72,15 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 		req.IntervalSec = 30
 	}
 	if req.SubId != "" && req.FetchURL == "" {
-		req.FetchURL = s.fetchURL(req)
+		fetch := req
+		fetch.ClientListen, fetch.S4 = explicitListen, explicitS4
+		req.FetchURL = s.fetchURL(fetch)
 	}
 	if req.S4 <= 0 {
 		req.S4 = inboundS4(&ib)
+	}
+	if req.ClientListen <= 0 {
+		req.ClientListen = subClientListen(firstNonEmpty(req.SubId, req.scopeSub), ib.Id)
 	}
 	return spraysnippet.Render(spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
@@ -92,6 +100,30 @@ func inboundS4(ib *model.Inbound) int {
 		return 0
 	}
 	return st.S4
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// subClientListen is the listen port of the client of subId on inbound ib (0 when the subscription is unknown).
+func subClientListen(subId string, ibId int) int {
+	if subId == "" {
+		return 0
+	}
+	var rec model.ClientRecord
+	if err := database.GetDB().Joins("JOIN client_inbounds ON client_inbounds.client_id = clients.id").
+		Where("clients.sub_id = ? AND client_inbounds.inbound_id = ?", subId, ibId).Order("clients.id").First(&rec).Error; err != nil {
+		return 0
+	}
+	p, err := EffectiveClientListen(&rec)
+	if err != nil {
+		return 0
+	}
+	return p
 }
 
 func defaultPick(l addrpool.Lane) addrpool.Mode {
@@ -182,5 +214,6 @@ func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesReq
 		return spraysnippet.Bundle{}, err
 	}
 	req.LaneId = lanes[0].Id
+	req.scopeSub = subId
 	return s.Build(req, time.Now().Unix())
 }

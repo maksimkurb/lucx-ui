@@ -306,6 +306,9 @@ func initModels() error {
 	if err := migrateSyncOrphanColumns(); err != nil {
 		return err
 	}
+	if err := migrateClientListenPortColumn(); err != nil {
+		return err
+	}
 	if err := migrateClientEmailLowerIndex(); err != nil {
 		return err
 	}
@@ -491,6 +494,14 @@ func migrateClientResetWeekdayColumns() error {
 		}
 	}
 	return nil
+}
+
+// AutoMigrate adds the column; the NULLs an older SQLite leaves read as "no port stored".
+func migrateClientListenPortColumn() error {
+	if !db.Migrator().HasColumn(&model.ClientRecord{}, "awg_listen_port") {
+		return nil
+	}
+	return db.Exec("UPDATE clients SET awg_listen_port = 0 WHERE awg_listen_port IS NULL").Error
 }
 
 // AutoMigrate adds the column; this only backfills the NULLs an older SQLite
