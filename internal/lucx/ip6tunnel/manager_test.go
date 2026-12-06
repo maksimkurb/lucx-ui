@@ -20,6 +20,10 @@ type fakeBackend struct {
 	probe_    ProbeResult
 	removed   []int
 	local     []netip.Addr
+	egressErr error
+	egressNot string
+	egressOn  []int
+	egressOff []int
 }
 
 func (f *fakeBackend) ensure(Config) (netip.Addr, error) { return f.v4, f.ensureErr }
@@ -27,6 +31,11 @@ func (f *fakeBackend) remove(id int)                     { f.removed = append(f.
 func (f *fakeBackend) probe(Config) ProbeResult          { return f.probe_ }
 func (f *fakeBackend) sweep(_, _ map[int]bool)           {}
 func (f *fakeBackend) ensureLocal(a []netip.Addr) error  { f.local = a; return nil }
+func (f *fakeBackend) ensureEgress(c Config) (string, error) {
+	f.egressOn = append(f.egressOn, c.ID)
+	return f.egressNot, f.egressErr
+}
+func (f *fakeBackend) dropEgress(id int) { f.egressOff = append(f.egressOff, id) }
 
 func TestManagerReportsTransitionsOnce(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
@@ -101,5 +110,93 @@ func TestManagerPushesIPv4OnChangeOnly(t *testing.T) {
 	m.Reconcile([]Config{cfg}, nil)
 	if len(urls) != 3 || !strings.HasSuffix(urls[2], "ip=198.51.100.8") {
 		t.Fatalf("a new address must be reported: %v", urls)
+	}
+}
+
+func upBackend() *fakeBackend {
+	return &fakeBackend{probe_: ProbeResult{InnerOK: true, OutOK: true}}
+}
+
+func TestManagerInstallsEgressOnlyWhileUp(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	fb := &fakeBackend{probe_: ProbeResult{Detail: "no reply"}}
+	m := newManager(fb, func() time.Time { return now })
+	cfg := Config{ID: 3, Name: "he", Type: "sit", DefaultEgress: true}
+
+	m.Reconcile([]Config{cfg}, nil)
+	if len(fb.egressOn) != 0 {
+		t.Fatalf("a tunnel that is not up must not get the default route: %v", fb.egressOn)
+	}
+	fb.probe_ = ProbeResult{InnerOK: true, OutOK: true}
+	now = now.Add(time.Minute)
+	m.Reconcile([]Config{cfg}, nil)
+	m.Reconcile([]Config{cfg}, nil)
+	if len(fb.egressOn) != 2 {
+		t.Fatalf("every reconcile re-converges the route: %v", fb.egressOn)
+	}
+}
+
+func TestManagerDropsEgressWhenOptionOffOrTunnelDown(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	fb := upBackend()
+	m := newManager(fb, func() time.Time { return now })
+	cfg := Config{ID: 3, Type: "sit", DefaultEgress: true}
+	m.Reconcile([]Config{cfg}, nil)
+	cfg.DefaultEgress = false
+	m.Reconcile([]Config{cfg}, nil)
+	if len(fb.egressOff) != 1 || fb.egressOff[0] != 3 {
+		t.Fatalf("turning the option off must drop the route once: %v", fb.egressOff)
+	}
+	m.Reconcile([]Config{cfg}, nil)
+	if len(fb.egressOff) != 1 {
+		t.Fatalf("nothing to drop twice: %v", fb.egressOff)
+	}
+
+	cfg.DefaultEgress = true
+	m.Reconcile([]Config{cfg}, nil)
+	fb.ensureErr = errors.New("boom")
+	m.Reconcile([]Config{cfg}, nil)
+	if len(fb.egressOff) != 2 {
+		t.Fatalf("a tunnel that went down drops the route: %v", fb.egressOff)
+	}
+}
+
+func TestManagerReportsEgressConflictInStatus(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	fb := upBackend()
+	fb.egressNot = "a native IPv6 default route exists"
+	m := newManager(fb, func() time.Time { return now })
+	m.Reconcile([]Config{{ID: 3, Type: "sit", DefaultEgress: true}}, nil)
+	st, _ := m.Status(3)
+	if st.State != StateUp || st.Egress != fb.egressNot || !strings.Contains(st.Detail, fb.egressNot) {
+		t.Fatalf("conflict must show in the status: %+v", st)
+	}
+	fb.egressNot = ""
+	m.Reconcile([]Config{{ID: 3, Type: "sit", DefaultEgress: true}}, nil)
+	st, _ = m.Status(3)
+	if st.Egress != "" || st.Detail != "ok" {
+		t.Fatalf("warning must clear: %+v", st)
+	}
+}
+
+func TestManagerReportsEgressError(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	fb := upBackend()
+	fb.egressErr = errors.New("netlink refused")
+	m := newManager(fb, func() time.Time { return now })
+	m.Reconcile([]Config{{ID: 3, Type: "sit", DefaultEgress: true}}, nil)
+	st, _ := m.Status(3)
+	if !strings.Contains(st.Egress, "netlink refused") {
+		t.Fatalf("error must be surfaced: %+v", st)
+	}
+}
+
+func TestManagerIgnoresEgressForTunnelWithoutLink(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	fb := upBackend()
+	m := newManager(fb, func() time.Time { return now })
+	m.Reconcile([]Config{{ID: 3, Type: "none", DefaultEgress: true}}, nil)
+	if len(fb.egressOn) != 0 {
+		t.Fatalf("type none has no link to route through: %v", fb.egressOn)
 	}
 }

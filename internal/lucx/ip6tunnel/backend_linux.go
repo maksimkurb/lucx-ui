@@ -357,6 +357,7 @@ func (b *linuxBackend) remove(id int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	c, known := b.cfgs[id]
+	b.dropEgressLocked(id)
 	if link, err := netlink.LinkByName(IfName(id)); err == nil {
 		_ = netlink.LinkDel(link)
 	}
@@ -382,6 +383,13 @@ func (b *linuxBackend) dropRules(table int) {
 
 // sweep drops interfaces and tagged rules left by an earlier run for tunnels that are gone.
 func (b *linuxBackend) sweep(keepIDs map[int]bool, keepTables map[int]bool) {
+	// The default route is re-added once its tunnel is up; a stale one must not outlive a changed option.
+	for _, r := range mainDefaults() {
+		if r.Protocol == RouteProto {
+			rr := r
+			_ = netlink.RouteDel(&rr)
+		}
+	}
 	links, _ := netlink.LinkList()
 	for _, l := range links {
 		id, err := strconv.Atoi(strings.TrimPrefix(l.Attrs().Name, "lx6t"))
@@ -487,6 +495,82 @@ func ping(src, dst netip.Addr) bool {
 		m, err := icmp.ParseMessage(58, rb[:n])
 		if err == nil && m.Type == ipv6.ICMPTypeEchoReply && peer.String() == dst.String() {
 			return true
+		}
+	}
+}
+
+func defaultDst() *net.IPNet { return &net.IPNet{IP: net.IPv6zero, Mask: net.CIDRMask(0, 128)} }
+
+// mainDefaults lists the IPv6 default routes of the main table.
+func mainDefaults() []netlink.Route {
+	rs, err := netlink.RouteListFiltered(netlink.FAMILY_V6, &netlink.Route{Table: unix.RT_TABLE_MAIN}, netlink.RT_FILTER_TABLE)
+	if err != nil {
+		return nil
+	}
+	var out []netlink.Route
+	for _, r := range rs {
+		if r.Dst == nil || (r.Dst.IP.IsUnspecified() && ones(r.Dst.Mask) == 0) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func ones(m net.IPMask) int { n, _ := m.Size(); return n }
+
+// egressRoute is the main-table default route via the tunnel; Gw and Src are set when known.
+func egressRoute(c Config, linkIndex int) *netlink.Route {
+	r := &netlink.Route{
+		LinkIndex: linkIndex, Table: unix.RT_TABLE_MAIN, Protocol: RouteProto, Family: netlink.FAMILY_V6,
+		Dst: defaultDst(), Scope: netlink.SCOPE_UNIVERSE, Priority: EgressMetric,
+	}
+	if c.InnerRemote.IsValid() {
+		r.Gw = net.IP(c.InnerRemote.AsSlice())
+	}
+	if c.EgressSrc.IsValid() {
+		r.Src = net.IP(c.EgressSrc.AsSlice())
+	}
+	return r
+}
+
+func (b *linuxBackend) ensureEgress(c Config) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	link, err := netlink.LinkByName(IfName(c.ID))
+	if err != nil {
+		return "", err
+	}
+	var have []mainDefault
+	for _, r := range mainDefaults() {
+		have = append(have, mainDefault{Proto: int(r.Protocol), Metric: r.Priority})
+	}
+	install, note := planEgress(have)
+	if !install {
+		b.dropEgressLocked(c.ID)
+		return note, nil
+	}
+	if err := netlink.RouteReplace(egressRoute(c, link.Attrs().Index)); err != nil {
+		return "", fmt.Errorf("main table: %w", err)
+	}
+	return "", nil
+}
+
+func (b *linuxBackend) dropEgress(id int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.dropEgressLocked(id)
+}
+
+// dropEgressLocked removes our main-table default route of tunnel id; its link taking it along is fine too.
+func (b *linuxBackend) dropEgressLocked(id int) {
+	link, err := netlink.LinkByName(IfName(id))
+	if err != nil {
+		return
+	}
+	for _, r := range mainDefaults() {
+		if r.Protocol == RouteProto && r.LinkIndex == link.Attrs().Index {
+			rr := r
+			_ = netlink.RouteDel(&rr)
 		}
 	}
 }
