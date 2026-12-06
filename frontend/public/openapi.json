@@ -4624,15 +4624,29 @@
             "format": "int64",
             "type": "integer"
           },
+          "wgKeepalive": {
+            "example": 25,
+            "type": "integer"
+          },
           "wgKeySet": {
             "type": "boolean"
+          },
+          "wgListenPort": {
+            "example": 0,
+            "type": "integer"
           },
           "wgPeerPublicKey": {
             "type": "string"
           },
-          "wgPrivateKey": {
-            "description": "WgPrivateKey and WgPeerPublicKey are used by type wireguard only.",
+          "wgPresharedKey": {
             "type": "string"
+          },
+          "wgPrivateKey": {
+            "description": "The Wg fields are used by type wireguard only. The broker is the single peer, so its\npreshared key, keepalive (0 = off) and our listen port (0 = random) live on the tunnel.",
+            "type": "string"
+          },
+          "wgPskSet": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4653,8 +4667,11 @@
           "updateSecretSet",
           "updateUrl",
           "updatedAt",
+          "wgKeepalive",
           "wgKeySet",
-          "wgPeerPublicKey"
+          "wgListenPort",
+          "wgPeerPublicKey",
+          "wgPskSet"
         ],
         "type": "object"
       },
@@ -7050,7 +7067,7 @@
     },
     {
       "name": "IPv6 tunnels",
-      "description": "Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard key) are write-only: responses carry updateSecretSet and wgKeySet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only."
+      "description": "Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard private and preshared keys) are write-only: responses carry updateSecretSet, wgKeySet and wgPskSet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only."
     },
     {
       "name": "Address pools",
@@ -10804,9 +10821,13 @@
                       "updateSecretSet": false,
                       "updateUrl": "",
                       "updatedAt": 0,
+                      "wgKeepalive": 25,
                       "wgKeySet": false,
+                      "wgListenPort": 0,
                       "wgPeerPublicKey": "",
-                      "wgPrivateKey": ""
+                      "wgPresharedKey": "",
+                      "wgPrivateKey": "",
+                      "wgPskSet": false
                     }
                   ]
                 }
@@ -10876,9 +10897,13 @@
                     "updateSecretSet": false,
                     "updateUrl": "",
                     "updatedAt": 0,
+                    "wgKeepalive": 25,
                     "wgKeySet": false,
+                    "wgListenPort": 0,
                     "wgPeerPublicKey": "",
-                    "wgPrivateKey": ""
+                    "wgPresharedKey": "",
+                    "wgPrivateKey": "",
+                    "wgPskSet": false
                   }
                 }
               }
@@ -10958,9 +10983,13 @@
                     "updateSecretSet": false,
                     "updateUrl": "",
                     "updatedAt": 0,
+                    "wgKeepalive": 25,
                     "wgKeySet": false,
+                    "wgListenPort": 0,
                     "wgPeerPublicKey": "",
-                    "wgPrivateKey": ""
+                    "wgPresharedKey": "",
+                    "wgPrivateKey": "",
+                    "wgPskSet": false
                   }
                 }
               }

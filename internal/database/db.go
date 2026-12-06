@@ -208,8 +208,15 @@ func initModels() error {
 	}
 	// END LUCX-HOOK
 	// LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes and spray profiles (new tables only).
+	seedKeepalive := db.Migrator().HasTable(&model.Ipv6Tunnel{}) && !db.Migrator().HasColumn(&model.Ipv6Tunnel{}, "wg_keepalive")
 	if err := db.AutoMigrate(&model.Ipv6Tunnel{}, &model.AddressPool{}, &model.InboundLane{}, &model.SprayProfile{}); err != nil {
 		return err
+	}
+	if seedKeepalive {
+		// Existing WireGuard tunnels ran with a fixed 25s keepalive before the column existed.
+		if err := db.Model(&model.Ipv6Tunnel{}).Where("type = ?", "wireguard").Update("wg_keepalive", 25).Error; err != nil {
+			return err
+		}
 	}
 	// END LUCX-HOOK
 	if err := dropLegacyInboundPortUnique(); err != nil {

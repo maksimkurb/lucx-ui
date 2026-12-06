@@ -1189,9 +1189,13 @@ export const EXAMPLES: Record<string, unknown> = {
     "updateSecretSet": false,
     "updateUrl": "",
     "updatedAt": 0,
+    "wgKeepalive": 25,
     "wgKeySet": false,
+    "wgListenPort": 0,
     "wgPeerPublicKey": "",
-    "wgPrivateKey": ""
+    "wgPresharedKey": "",
+    "wgPrivateKey": "",
+    "wgPskSet": false
   },
   "LogEntry": {
     "dateTime": "2025-01-01T12:00:00Z",

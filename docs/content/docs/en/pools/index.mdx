@@ -79,6 +79,9 @@ epoch stays valid for a while so established flows survive the switch.
 ### Ban units
 
 Censors ban blocks, not single addresses. The pool picks addresses from
-different **ban units** first (an IPv6 `/64`, `/56` or `/48`; an IPv4 `/32` or
-`/24`): every unit once, then the rest proportionally. Choose the unit that
-matches how aggressively your censor bans.
+different **ban units** first (any IPv6 length from `/1` to `/128`, usually `/64`,
+`/56` or `/48`; any IPv4 length from `/1` to `/32`, usually `/32` or `/24`): every
+unit once, then the rest proportionally. Choose the unit that matches how
+aggressively your censor bans. A pool prefix longer than the unit counts as one
+unit, so a `/48` pool with a `/40` unit is one block; a `/128` (or IPv4 `/32`)
+unit makes every address its own unit. The same seed always gives the same picks.

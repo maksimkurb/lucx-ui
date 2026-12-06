@@ -51,6 +51,9 @@ type Config struct {
 	Prio            int
 	WgPrivateKey    string
 	WgPeerPublicKey string
+	WgPresharedKey  string
+	WgKeepalive     int
+	WgListenPort    int
 	UpdateURL       string
 	UpdateSecret    string
 }
@@ -63,7 +66,8 @@ func (c Config) HasLink() bool { return c.Type != "none" }
 
 // Fingerprint changes whenever the link has to be recreated.
 func (c Config) Fingerprint() string {
-	return fmt.Sprintf("%s|%s|%s|%d|%d|%s|%s", c.Type, c.Remote, c.Local, c.Mtu, c.Ttl, c.WgPrivateKey, c.WgPeerPublicKey)
+	return fmt.Sprintf("%s|%s|%s|%d|%d|%s|%s|%s|%d|%d", c.Type, c.Remote, c.Local, c.Mtu, c.Ttl,
+		c.WgPrivateKey, c.WgPeerPublicKey, c.WgPresharedKey, c.WgKeepalive, c.WgListenPort)
 }
 
 // Status is the last known health of a tunnel.

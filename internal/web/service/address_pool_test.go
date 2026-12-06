@@ -97,6 +97,86 @@ func TestIpv6TunnelValidation(t *testing.T) {
 	}
 }
 
+func wgTunnel(name string) model.Ipv6Tunnel {
+	return model.Ipv6Tunnel{
+		Name: name, Type: "wireguard", Remote: "vpn.example:51820", Prefixes: []string{"2001:db8::/48"},
+		WgPrivateKey: "priv", WgPeerPublicKey: "peer", WgPresharedKey: "psk-1",
+	}
+}
+
+func TestIpv6TunnelPresharedKeyIsWriteOnly(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	in := wgTunnel("wg")
+	out, err := s.Add(&in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.WgPresharedKey != "" || !out.WgPskSet {
+		t.Fatalf("add response leaks the preshared key: %+v", out)
+	}
+	list, _ := s.List()
+	if list[0].WgPresharedKey != "" || !list[0].WgPskSet {
+		t.Fatalf("list leaks the preshared key: %+v", list[0])
+	}
+	upd := *list[0]
+	upd.Name = "wg-renamed"
+	if _, err := s.Update(&upd); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Load(out.Id); got.WgPresharedKey != "psk-1" {
+		t.Fatalf("an update with an empty preshared key must keep the stored one, got %q", got.WgPresharedKey)
+	}
+	upd.WgPresharedKey = "psk-2"
+	if _, err := s.Update(&upd); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Load(out.Id); got.WgPresharedKey != "psk-2" {
+		t.Fatalf("a new preshared key must replace the stored one, got %q", got.WgPresharedKey)
+	}
+}
+
+func TestIpv6TunnelWireguardNumbersAreRangeChecked(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	cases := map[string]func(*model.Ipv6Tunnel){
+		"keepalive negative":  func(x *model.Ipv6Tunnel) { x.WgKeepalive = -1 },
+		"keepalive too large": func(x *model.Ipv6Tunnel) { x.WgKeepalive = 65536 },
+		"port negative":       func(x *model.Ipv6Tunnel) { x.WgListenPort = -1 },
+		"port too large":      func(x *model.Ipv6Tunnel) { x.WgListenPort = 65536 },
+	}
+	for name, mut := range cases {
+		t.Run(name, func(t *testing.T) {
+			tn := wgTunnel("r-" + strings.ReplaceAll(name, " ", "-"))
+			mut(&tn)
+			_, err := s.Add(&tn)
+			if err == nil || !strings.Contains(err.Error(), "0..65535") {
+				t.Fatalf("want a 0..65535 range error, got %v", err)
+			}
+		})
+	}
+	ok := wgTunnel("edge")
+	ok.WgKeepalive, ok.WgListenPort = 0, 65535
+	if _, err := s.Add(&ok); err != nil {
+		t.Fatalf("keepalive 0 (off) and port 65535 are valid: %v", err)
+	}
+}
+
+func TestIpv6TunnelInnerRemoteDropsAPastedPrefixLength(t *testing.T) {
+	poolTestDB(t)
+	s := &Ipv6TunnelService{}
+	out, err := s.Add(&model.Ipv6Tunnel{
+		Name: "paste", Type: "sit", Remote: "203.0.113.1", Prefixes: []string{"2001:db8:a::/48"},
+		InnerLocal: "2001:db8:1::2/64", InnerRemote: "2001:db8:1::1/64",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.InnerRemote != "2001:db8:1::1" {
+		t.Fatalf("inner remote = %q, want the bare address", out.InnerRemote)
+	}
+}
+
 func TestAddressPoolResolveAndEpochBump(t *testing.T) {
 	poolTestDB(t)
 	tun, err := (&Ipv6TunnelService{}).Add(&model.Ipv6Tunnel{
@@ -166,7 +246,7 @@ func TestAddressPoolRejectsBadItems(t *testing.T) {
 	for name, p := range map[string]model.AddressPool{
 		"missing tunnel":         {Name: "a", Items: []model.PoolItem{{Source: "tunnel", TunnelId: 99}}},
 		"bad prefix":             {Name: "b", Items: []model.PoolItem{{Source: "static", Prefix: "nope"}}},
-		"bad ban":                {Name: "c", Ban6: 60, Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
+		"bad ban":                {Name: "c", Ban6: 129, Canonical6: "2001:db8::5", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
 		"canonical outside":      {Name: "d", Canonical6: "2001:db9::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
 		"empty":                  {Name: "e"},
 		"canonical wrong family": {Name: "f", Canonical4: "2001:db8::1", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}},
@@ -175,6 +255,23 @@ func TestAddressPoolRejectsBadItems(t *testing.T) {
 		if _, err := ps.Add(&pp); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+func TestAddressPoolAcceptsAnyBanLength(t *testing.T) {
+	poolTestDB(t)
+	ps := &AddressPoolService{}
+	for i, c := range []struct{ ban6, ban4 int }{{60, 29}, {62, 30}, {127, 31}, {128, 32}, {1, 1}} {
+		out, err := ps.Add(&model.AddressPool{
+			Name: fmt.Sprintf("ban-%d", i), Ban6: c.ban6, Ban4: c.ban4, Canonical6: "2001:db8::5", Canonical4: "198.51.100.5",
+			Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}, {Source: "static", Prefix: "198.51.100.0/24"}},
+		})
+		if err != nil || out.Ban6 != c.ban6 || out.Ban4 != c.ban4 {
+			t.Fatalf("ban /%d and /%d: %+v %v", c.ban6, c.ban4, out, err)
+		}
+	}
+	if _, err := ps.Add(&model.AddressPool{Name: "bad4", Ban4: 33, Canonical6: "2001:db8::5", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}}); err == nil {
+		t.Fatal("an IPv4 ban of /33 must be refused")
 	}
 }
 

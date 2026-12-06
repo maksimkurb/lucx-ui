@@ -187,3 +187,57 @@ func TestSaveLoWritesOnlyOnChange(t *testing.T) {
 		t.Fatalf("a changed set must be written: %s", raw)
 	}
 }
+
+func TestWireguardCommandsKeepSecretsOffTheCommandLine(t *testing.T) {
+	c := Config{
+		ID: 7, Type: "wireguard", Remote: "vpn.example:51820", WgPrivateKey: "PRIV-SECRET", WgPeerPublicKey: "PEER-PUB",
+		WgPresharedKey: "PSK-SECRET", WgKeepalive: 15, WgListenPort: 51821,
+	}
+	cmds, err := wireguardCommands("lx6t7", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cmds) != 2 {
+		t.Fatalf("want a base call and a preshared-key call, got %d", len(cmds))
+	}
+	wantBase := "set lx6t7 private-key /dev/stdin listen-port 51821 peer PEER-PUB endpoint vpn.example:51820 allowed-ips ::/0,0.0.0.0/0 persistent-keepalive 15"
+	if got := strings.Join(cmds[0].args, " "); got != wantBase {
+		t.Fatalf("base call:\n got %s\nwant %s", got, wantBase)
+	}
+	if cmds[0].stdin != "PRIV-SECRET\n" {
+		t.Fatalf("private key must go on stdin, got %q", cmds[0].stdin)
+	}
+	if got := strings.Join(cmds[1].args, " "); got != "set lx6t7 peer PEER-PUB preshared-key /dev/stdin" {
+		t.Fatalf("preshared call: %s", got)
+	}
+	if cmds[1].stdin != "PSK-SECRET\n" {
+		t.Fatalf("preshared key must go on stdin, got %q", cmds[1].stdin)
+	}
+	for _, cmd := range cmds {
+		for _, a := range cmd.args {
+			if strings.Contains(a, "SECRET") {
+				t.Fatalf("a secret reached the command line: %v", cmd.args)
+			}
+		}
+	}
+}
+
+func TestWireguardCommandsClearAnOldPresharedKeyAndTurnKeepaliveOff(t *testing.T) {
+	c := Config{ID: 1, Type: "wireguard", Remote: "[2001:db8::1]:51820", WgPrivateKey: "k", WgPeerPublicKey: "p"}
+	cmds, err := wireguardCommands("lx6t1", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(cmds[0].args, " "); !strings.Contains(got, "persistent-keepalive 0") || !strings.Contains(got, "listen-port 0") {
+		t.Fatalf("keepalive and listen port must be set explicitly so a reconfigure resets them: %s", got)
+	}
+	if got := strings.Join(cmds[1].args, " "); got != "set lx6t1 peer p preshared-key /dev/null" || cmds[1].stdin != "" {
+		t.Fatalf("an unset preshared key must be cleared from the interface: %s %q", got, cmds[1].stdin)
+	}
+}
+
+func TestWireguardCommandsRejectABadEndpoint(t *testing.T) {
+	if _, err := wireguardCommands("lx6t1", Config{Remote: "no-port"}); err == nil || !strings.Contains(err.Error(), "no-port") {
+		t.Fatalf("want an endpoint error naming the value, got %v", err)
+	}
+}

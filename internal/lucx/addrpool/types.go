@@ -56,11 +56,6 @@ type Spec struct {
 	Canonical4 netip.Addr
 }
 
-var (
-	validBan6 = []int{48, 56, 64}
-	validBan4 = []int{24, 32}
-)
-
 // Lanes lists every lane in display order.
 func Lanes() []Lane { return []Lane{LaneHop, LaneMirror, LaneCanonical, LaneSpray} }
 
@@ -96,21 +91,20 @@ func ValidatePickLane(l Lane, p Mode) error {
 // ClassALane reports whether clients without own rules can use the lane.
 func ClassALane(l Lane) bool { return l == LaneHop }
 
-// NormalizeBan returns a valid ban length for the family, or an error.
+// NormalizeBan returns the ban length for the family: 0 is the default, any /1../128 (/1../32
+// for IPv4) is valid. A prefix longer than the ban is one unit, so no further check is needed.
 func NormalizeBan(bits int, v6 bool) (int, error) {
-	list, def := validBan4, 32
+	max, def := 32, 32
 	if v6 {
-		list, def = validBan6, 64
+		max, def = 128, 64
 	}
-	if bits == 0 {
+	switch {
+	case bits == 0:
 		return def, nil
+	case bits < 1 || bits > max:
+		return 0, fmt.Errorf("ban unit /%d must be between /1 and /%d", bits, max)
 	}
-	for _, b := range list {
-		if b == bits {
-			return bits, nil
-		}
-	}
-	return 0, fmt.Errorf("ban unit /%d is not one of %v", bits, list)
+	return bits, nil
 }
 
 // ParsePrefix parses a pool prefix, masked to its network.

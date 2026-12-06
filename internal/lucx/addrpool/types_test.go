@@ -40,11 +40,23 @@ func TestNormalizeBan(t *testing.T) {
 	if b, err := NormalizeBan(0, false); err != nil || b != 32 {
 		t.Fatalf("v4 default: %d %v", b, err)
 	}
-	if _, err := NormalizeBan(60, true); err == nil {
-		t.Fatal("/60 must be rejected")
-	}
-	if _, err := NormalizeBan(64, false); err == nil {
-		t.Fatal("/64 is not an IPv4 ban unit")
+	for _, c := range []struct {
+		bits int
+		v6   bool
+		ok   bool
+	}{
+		{60, true, true}, {1, true, true}, {128, true, true}, {0, true, true},
+		{129, true, false}, {-1, true, false},
+		{29, false, true}, {1, false, true}, {32, false, true},
+		{33, false, false}, {64, false, false},
+	} {
+		b, err := NormalizeBan(c.bits, c.v6)
+		if (err == nil) != c.ok {
+			t.Fatalf("NormalizeBan(%d, v6=%v): %d %v, want ok=%v", c.bits, c.v6, b, err, c.ok)
+		}
+		if c.ok && c.bits != 0 && b != c.bits {
+			t.Fatalf("NormalizeBan(%d) = %d", c.bits, b)
+		}
 	}
 }
 

@@ -1036,9 +1036,13 @@ export interface Ipv6Tunnel {
   updateSecretSet: boolean;
   updateUrl: string;
   updatedAt: number;
+  wgKeepalive: number;
   wgKeySet: boolean;
+  wgListenPort: number;
   wgPeerPublicKey: string;
+  wgPresharedKey?: string;
   wgPrivateKey?: string;
+  wgPskSet: boolean;
 }
 
 export interface LogEntry {

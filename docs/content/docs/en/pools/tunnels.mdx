@@ -21,13 +21,39 @@ the prefix and watches its health. Nothing is hardcoded to one provider.
 ## Add a tunnel
 
 1. Open **Address pools**, tab **Tunnels**, press **Add**.
-2. Fill in the type, the **broker endpoint** (its IPv4 for `sit`/`gre`, `host:port` for WireGuard),
-   the inner addresses the broker gave you, and the **routed prefixes** (one per line).
-3. If the broker needs to know your changing IPv4 (a dynamic address), put its
-   update URL in **Endpoint update URL**. `{ip}` is replaced with the current
-   IPv4 and `{secret}` with the secret; the secret is never written to the log.
-4. Save. The interface is named `lx6t<id>`, it gets its own routing table and
+2. Pick the **Tunnel type**. The form then shows only the fields that type uses; each
+   field has a (?) help icon with an example. The table below maps the fields to the
+   names brokers usually show on their pages.
+3. Save. The interface is named `lx6t<id>`, it gets its own routing table and
    rules tagged so the panel can remove only what it created.
+
+### Fields by type
+
+| Field | `sit`, `gre` | `ip6gre` | `wireguard` | `none` | What to enter |
+| --- | :-: | :-: | :-: | :-: | --- |
+| Name, Tunnel type, Enabled | yes | yes | yes | yes | A unique name, the type, and whether the tunnel is used. |
+| Broker server IPv4 | yes | | | | The broker's "Server IPv4 Address" / "Tunnel endpoint", for example `203.0.113.10`. |
+| Broker server IPv6 | | yes | | | The broker's IPv6 endpoint, for example `2001:db8:ffff::1`. |
+| Broker endpoint (host:port) | | | yes | | The `Endpoint` line of the WireGuard config, for example `vpn.example.com:51820`. |
+| This server's public IPv4 / IPv6 | yes | yes | | | The "Client IPv4 Address" the broker knows. `auto` detects it. |
+| This server's IPv6 inside the tunnel | yes | yes | | | The broker's "Client IPv6 Address" with its length, for example `2001:db8:1::2/64`. |
+| Broker's IPv6 inside the tunnel (gateway) | yes | yes | | | The broker's "Server IPv6 Address", for example `2001:db8:1::1`. A pasted `/64` is dropped. |
+| This server's address on the WireGuard interface | | | yes | | The `Address` line of the config, with prefix length. |
+| Gateway inside the tunnel | | | optional | | Rarely needed; leave empty unless the broker gives one. |
+| This server's private key | | | yes | | `PrivateKey` of the config. Write-only: never shown again, empty on edit keeps it. |
+| Broker public key | | | yes | | `PublicKey` of the `Peer` section. |
+| Preshared key | | | optional | | `PresharedKey` of the config. Write-only like the private key. |
+| Keepalive (seconds) | | | yes | | Default 25; `0` switches it off. |
+| Listen port | | | yes | | `0` is a random port; set one only if the broker or a firewall needs it. |
+| Routed prefixes / Prefixes routed to this server | yes | yes | yes | yes (required) | One IPv6 prefix per line, for example `2001:db8:abcd::/48`. For `none` the prefix is already routed to this server natively, so nothing is configured for it. |
+| MTU | yes (1480) | yes (1480) | yes | | Largest packet; lower it if big downloads stall. WireGuard brokers often use `1420`. |
+| TTL | yes (255) | yes (255) | | | Leave the default unless the broker asks. |
+| IPv4 update URL, Update secret | yes | | | | Only for a changing IPv4. `{ip}` and `{secret}` are substituted; the secret never reaches the log. |
+
+A WireGuard broker tunnel has exactly one peer, the broker, and `allowed-ips`
+`::/0,0.0.0.0/0` is set automatically, so there is no peer list. The private and
+preshared keys are passed to `wg` on standard input, never on the command line.
+Existing WireGuard tunnels keep the 25 second keepalive they always used.
 
 Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` as a member.
 
@@ -41,7 +67,7 @@ Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` as a member.
 
 ## Notes
 
-- The pool's canonical IPv6 is added to the local interface so the host
+- The pool's main (canonical) IPv6 address is added to the local interface so the host
   accepts traffic sent to it.
 - A broker that routes you a `/48` or `/64` is enough; you do not need to
   configure each address.

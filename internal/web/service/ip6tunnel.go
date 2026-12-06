@@ -28,7 +28,8 @@ func masked(t *model.Ipv6Tunnel) *model.Ipv6Tunnel {
 	c := *t
 	c.UpdateSecretSet = t.UpdateSecret != ""
 	c.WgKeySet = t.WgPrivateKey != ""
-	c.UpdateSecret, c.WgPrivateKey = "", ""
+	c.WgPskSet = t.WgPresharedKey != ""
+	c.UpdateSecret, c.WgPrivateKey, c.WgPresharedKey = "", "", ""
 	return &c
 }
 
@@ -83,6 +84,12 @@ func validateTunnel(t *model.Ipv6Tunnel) error {
 		if t.WgPrivateKey == "" || t.WgPeerPublicKey == "" {
 			return fmt.Errorf("tunnel type wireguard needs a private key and the broker public key")
 		}
+		if t.WgKeepalive < 0 || t.WgKeepalive > 65535 {
+			return fmt.Errorf("wireguard keepalive %d is outside 0..65535", t.WgKeepalive)
+		}
+		if t.WgListenPort < 0 || t.WgListenPort > 65535 {
+			return fmt.Errorf("wireguard listen port %d is outside 0..65535", t.WgListenPort)
+		}
 	case "none":
 		if len(t.Prefixes) == 0 {
 			return fmt.Errorf("tunnel type none needs at least one routed prefix")
@@ -106,6 +113,8 @@ func validateTunnel(t *model.Ipv6Tunnel) error {
 		}
 	}
 	if t.InnerRemote != "" {
+		// Brokers print the gateway as "addr/64"; only the address is the next hop.
+		t.InnerRemote, _, _ = strings.Cut(strings.TrimSpace(t.InnerRemote), "/")
 		if _, err := netip.ParseAddr(t.InnerRemote); err != nil {
 			return fmt.Errorf("inner remote address %q: %w", t.InnerRemote, err)
 		}
@@ -184,6 +193,9 @@ func (s *Ipv6TunnelService) Update(t *model.Ipv6Tunnel) (*model.Ipv6Tunnel, erro
 	if t.WgPrivateKey == "" {
 		t.WgPrivateKey = old.WgPrivateKey
 	}
+	if t.WgPresharedKey == "" {
+		t.WgPresharedKey = old.WgPresharedKey
+	}
 	if err := validateTunnel(t); err != nil {
 		return nil, err
 	}
@@ -229,6 +241,7 @@ func (s *Ipv6TunnelService) ManagerConfigs() (cfgs []ip6tunnel.Config, local []n
 		c := ip6tunnel.Config{
 			ID: r.Id, Name: r.Name, Type: r.Type, Remote: r.Remote, Local: r.Local, Mtu: r.Mtu, Ttl: r.Ttl,
 			Table: r.RouteTable, Prio: r.RulePrio, WgPrivateKey: r.WgPrivateKey, WgPeerPublicKey: r.WgPeerPublicKey,
+			WgPresharedKey: r.WgPresharedKey, WgKeepalive: r.WgKeepalive, WgListenPort: r.WgListenPort,
 			UpdateURL: r.UpdateUrl, UpdateSecret: r.UpdateSecret,
 		}
 		if p, perr := netip.ParsePrefix(r.InnerLocal); perr == nil {

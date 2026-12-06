@@ -1100,9 +1100,13 @@ export const Ipv6TunnelSchema = z.object({
   updateSecretSet: z.boolean(),
   updateUrl: z.string(),
   updatedAt: z.number().int(),
+  wgKeepalive: z.number().int(),
   wgKeySet: z.boolean(),
+  wgListenPort: z.number().int(),
   wgPeerPublicKey: z.string(),
+  wgPresharedKey: z.string().optional(),
   wgPrivateKey: z.string().optional(),
+  wgPskSet: z.boolean(),
 });
 export type Ipv6Tunnel = z.infer<typeof Ipv6TunnelSchema>;
 

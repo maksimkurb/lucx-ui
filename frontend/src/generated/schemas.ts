@@ -4598,15 +4598,29 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "wgKeepalive": {
+        "example": 25,
+        "type": "integer"
+      },
       "wgKeySet": {
         "type": "boolean"
+      },
+      "wgListenPort": {
+        "example": 0,
+        "type": "integer"
       },
       "wgPeerPublicKey": {
         "type": "string"
       },
-      "wgPrivateKey": {
-        "description": "WgPrivateKey and WgPeerPublicKey are used by type wireguard only.",
+      "wgPresharedKey": {
         "type": "string"
+      },
+      "wgPrivateKey": {
+        "description": "The Wg fields are used by type wireguard only. The broker is the single peer, so its\npreshared key, keepalive (0 = off) and our listen port (0 = random) live on the tunnel.",
+        "type": "string"
+      },
+      "wgPskSet": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -4627,8 +4641,11 @@ export const SCHEMAS: Record<string, unknown> = {
       "updateSecretSet",
       "updateUrl",
       "updatedAt",
+      "wgKeepalive",
       "wgKeySet",
-      "wgPeerPublicKey"
+      "wgListenPort",
+      "wgPeerPublicKey",
+      "wgPskSet"
     ],
     "type": "object"
   },

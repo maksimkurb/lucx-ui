@@ -24,15 +24,20 @@ type Ipv6Tunnel struct {
 	RouteTable  int      `json:"routeTable" form:"routeTable" example:"4600"`
 	RulePrio    int      `json:"rulePriority" form:"rulePriority" gorm:"column:rule_priority" example:"4600"`
 
-	// WgPrivateKey and WgPeerPublicKey are used by type wireguard only.
+	// The Wg fields are used by type wireguard only. The broker is the single peer, so its
+	// preshared key, keepalive (0 = off) and our listen port (0 = random) live on the tunnel.
 	WgPrivateKey    string `json:"wgPrivateKey,omitempty" form:"wgPrivateKey" gorm:"column:wg_private_key"`
 	WgPeerPublicKey string `json:"wgPeerPublicKey" form:"wgPeerPublicKey" gorm:"column:wg_peer_public_key"`
+	WgPresharedKey  string `json:"wgPresharedKey,omitempty" form:"wgPresharedKey" gorm:"column:wg_preshared_key"`
+	WgKeepalive     int    `json:"wgKeepalive" form:"wgKeepalive" gorm:"column:wg_keepalive" example:"25"`
+	WgListenPort    int    `json:"wgListenPort" form:"wgListenPort" gorm:"column:wg_listen_port" example:"0"`
 
 	// UpdateUrl is requested when the local IPv4 changes; {ip} and {secret} are substituted.
 	UpdateUrl       string `json:"updateUrl" form:"updateUrl" gorm:"column:update_url"`
 	UpdateSecret    string `json:"updateSecret,omitempty" form:"updateSecret" gorm:"column:update_secret"`
 	UpdateSecretSet bool   `json:"updateSecretSet" gorm:"-"`
 	WgKeySet        bool   `json:"wgKeySet" gorm:"-"`
+	WgPskSet        bool   `json:"wgPskSet" gorm:"-"`
 
 	CreatedAt int64 `json:"createdAt" gorm:"autoCreateTime:milli"`
 	UpdatedAt int64 `json:"updatedAt" gorm:"autoUpdateTime:milli"`
