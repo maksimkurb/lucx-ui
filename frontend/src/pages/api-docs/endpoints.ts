@@ -803,7 +803,7 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/awg-outbounds/list',
         summary:
-          'List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: "up; handshake <duration> ago; rx=N tx=N" when the interface is up, "down (fallback to default route active — WARNING)" when it is enabled but has no handshake (traffic is bypassing the VPN), or "disabled" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch and the listen port taken from the server. LucX-UI only.',
+          'List every AWG outbound row, each augmented with a human-readable status string derived from the live kernel interface: "up; handshake <duration> ago; rx=N tx=N" when the interface is up, "down (fallback to default route active — WARNING)" when it is enabled but has no handshake (traffic is bypassing the VPN), or "disabled" when the row is switched off. A row with sprayLaneUrl also carries sprayLane: fetchedAt, checkedAt, the last error, the lane, its current epoch, the listen port taken from the server and, when the typed endpoint is not the pool main address, endpointReplacedBy: the main address the tunnel dials instead. LucX-UI only.',
         response:
           '{\n  "success": true,\n  "obj": [\n    {\n      "id": 1,\n      "tag": "awgo-upstream",\n      "remark": "Amnezia NL",\n      "enable": true,\n      "settings": "{\\"privateKey\\":\\"…\\",\\"address\\":\\"10.9.0.5/32\\",\\"endpoint\\":\\"vpn.example.com:51820\\"}",\n      "created_at": 1753000000,\n      "updated_at": 1753000000,\n      "status": "up; handshake 12s ago; rx=1048576 tx=524288"\n    }\n  ]\n}',
       },
@@ -3738,6 +3738,23 @@ export const sections: readonly Section[] = [
         ],
         response:
           '{\n  "success": true,\n  "obj": { "body": "vpn://BASE64…\\n", "format": "vpn" }\n}',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/clients/awgConf',
+        summary:
+          'LUCX-UI only. The awg-quick .conf of one client on one AWG inbound exactly as the subscription renders it: the endpoint is the pool main address (IPv6 first) when the inbound has an enabled spray, mirror or canonical lane, the client listen port is set and the lane line "# lucx-lane:" is present. The client card shows this text for lane inbounds. JSON envelope obj.body.',
+        params: [
+          { name: 'email', in: 'query', type: 'string', desc: 'Client email.' },
+          {
+            name: 'inboundId',
+            in: 'query',
+            type: 'integer',
+            desc: 'The AWG inbound the client is attached to.',
+          },
+        ],
+        response:
+          '{\n  "success": true,\n  "obj": { "body": "# AWG\\n# lucx-lane: https://…/spray.json?inbound=3\\n[Interface]\\n…\\nEndpoint = [2001:db8::10]:51820\\n" }\n}',
       },
       {
         method: 'GET',

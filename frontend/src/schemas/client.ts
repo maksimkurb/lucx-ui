@@ -156,6 +156,8 @@ export const InboundOptionSchema = z
     awgObfuscation: z.string().optional(),
     awgVersion: z.string().optional(),
     awgPeerAddresses: z.record(z.string(), z.string()).optional(),
+    // Pool main address an AWG client must dial for the lane of this inbound to apply.
+    sprayMainAddress: z.string().optional(),
     mtprotoDomain: z.string().optional(),
     // Hosting node id; absent/null for this panel's own inbounds (#4997).
     nodeId: z.number().nullable().optional(),

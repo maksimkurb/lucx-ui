@@ -2869,6 +2869,7 @@
         "previewEmpty": "Tidak ada outbound yang ditemukan di URL ini.",
         "refreshAll": "Segarkan semua",
         "statusOk": "OK",
+        "sprayLaneIgnored": "Aturan spray hanya diterapkan oleh outbound AWG (Xray → Outbound AWG → Tempel .conf), bukan oleh langganan outbound",
         "toastUpdated": "Langganan diperbarui",
         "addButton": "Tambah",
         "active": "Langganan aktif",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Diambil dari port dengar klien di panel server. Untuk mengubahnya, edit klien di sana.",
         "laneStatus": "Lajur",
         "laneFetched": "Diambil: {{time}}",
-        "laneWaiting": "Menunggu pengambilan pertama"
+        "laneWaiting": "Menunggu pengambilan pertama",
+        "laneEndpointReplaced": "Endpoint diganti dengan alamat utama pool {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

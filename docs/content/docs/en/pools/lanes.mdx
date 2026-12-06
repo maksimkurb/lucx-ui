@@ -88,6 +88,15 @@ An AWG outbound with a profile applies the client rules on the panel machine
 itself, and rotates the **By interval** choice with a timer. The outbound endpoint must
 be the pool's main server address.
 
+The server's subscription hands the client that address itself: for an inbound with an enabled `spray`, `mirror`
+or `canonical` lane, the `.conf`, the `amneziawg://` links (plain and INCY) and `vpn://` carry the endpoint
+`[pool main IPv6 address]:inbound port` (the main IPv4 address when the pool has no IPv6). The port stays the inbound's port:
+the client rules find the lane by it and by the main address. If a host (page **Hosts**) sets its own address,
+or the inbound sets its own share address, it is kept as is: it must then be the pool's main address itself, or the
+client rules will not match.
+
+The client card and its QR show the same `.conf` the subscription serves for such an inbound: with the pool main address, `ListenPort` and the `# lucx-lane` line. The export version selector works as before.
+
 Instead of a profile, the outbound can fetch its lane from the server's subscription:
 
 1. Import the subscription config into the AWG outbound: **Lane URL from the subscription** is
@@ -98,6 +107,13 @@ Instead of a profile, the outbound can fetch its lane from the server's subscrip
    The data is validated and unsafe values (too wide prefixes, a canonical address outside the pool, a wrong digest) are refused.
 3. **Path pick** sets how the address is chosen (the default is the lane's value).
 4. In the outbound list the **Lane** column shows the lane, epoch, port, fetch time and the last error.
+5. If the outbound's endpoint is not the lane's main address (a domain or another IP), the tunnel connects to the pool's
+   main address with the endpoint's port (the family of an IP endpoint, IPv6 first for a domain). The **Lane** column
+   shows it as "Endpoint replaced by the pool main address". The endpoint you typed is not changed in the settings.
+
+Only an AWG outbound (**Xray** → **AWG outbounds** → **Paste .conf**) applies spray rules, not an outbound
+subscription (**Outbound Subscriptions**): a config with a lane in such a subscription stays an
+outbound, but the panel notes in the subscription status that the rules are not applied.
 
 The outbound's listen port comes from the server: it is the client's **Listen port** (40000-60000 by a hash of the email, outside the inbound's lane ranges; you can change it). If another outbound on this panel already uses the port, saving is refused with a clear error and the port is never changed silently. A profile and a lane URL are mutually exclusive.
 

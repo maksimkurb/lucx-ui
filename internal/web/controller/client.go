@@ -71,6 +71,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.GET("/subLinks/:subId", a.getSubLinks)
 	// LUCX-HOOK: same-origin Amnezia body for panel Copy/QR (avoids CORS on :2096).
 	g.GET("/awgBody/:subId", a.getAwgBody)
+	g.GET("/awgConf", a.getAwgConf)
 	// LUCX-HOOK: same-origin body for every subscription format (sub/json/clash/awg) — panel Download/Copy.
 	g.GET("/subBody", a.getSubBody)
 	// LUCX-HOOK: derived sidecar credentials for the client card (naive/mieru/TrustTunnel).
@@ -787,6 +788,33 @@ func (a *ClientController) getSubLinks(c *gin.Context) {
 		return
 	}
 	jsonObj(c, links, nil)
+}
+
+// getAwgConf returns the .conf of one client on one AWG inbound as the subscription renders it,
+// so the client card shows the pool main address, listen port and lane line the server uses.
+func (a *ClientController) getAwgConf(c *gin.Context) {
+	email := strings.TrimSpace(c.Query("email"))
+	inboundId, _ := strconv.Atoi(strings.TrimSpace(c.Query("inboundId")))
+	if email == "" || inboundId <= 0 {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), common.NewError("email and inboundId are required"))
+		return
+	}
+	remark, err := a.settingService.GetRemarkTemplate()
+	if err != nil {
+		remark = ""
+	}
+	host := resolveHost(c)
+	if h, err := a.settingService.GetSubDomain(); err == nil && strings.TrimSpace(h) != "" {
+		host = strings.TrimSpace(h)
+	} else if h, err := a.settingService.GetWebDomain(); err == nil && strings.TrimSpace(h) != "" {
+		host = strings.TrimSpace(h)
+	}
+	conf, err := sub.NewSubAwgService(sub.NewSubService(remark)).GetAwgClientConf(email, inboundId, host)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, gin.H{"body": conf}, nil)
 }
 
 // LUCX-HOOK: getAwgBody returns the Amnezia subscription payload (.conf or

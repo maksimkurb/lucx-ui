@@ -2869,6 +2869,7 @@
         "previewEmpty": "مفيش صادرات على الرابط ده.",
         "refreshAll": "حدّث الكل",
         "statusOk": "تمام",
+        "sprayLaneIgnored": "قواعد spray يطبّقها فقط صادر AWG (Xray ← صادرات AWG ← لصق .conf) وليس اشتراك الصادرات",
         "toastUpdated": "تم تحديث الاشتراك",
         "addButton": "إضافة",
         "active": "الاشتراكات النشطة",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "يؤخذ من منفذ استماع العميل في لوحة الخادم. لتغييره عدّل العميل هناك.",
         "laneStatus": "المسار",
         "laneFetched": "تم الجلب: {{time}}",
-        "laneWaiting": "بانتظار أول جلب"
+        "laneWaiting": "بانتظار أول جلب",
+        "laneEndpointReplaced": "تم استبدال نقطة الاتصال بالعنوان الرئيسي للمجموعة {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

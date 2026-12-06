@@ -12,7 +12,8 @@ goes to the panel through a lane of type `mirror`, `canonical` or `spray`.
 - The panel has a **pool** and an enabled **lane** on the inbound that the
   router connects to.
 - The router's WireGuard/AWG peer uses the pool's **main server address** and the
-  inbound's port as its endpoint.
+  inbound's port as its endpoint (not the panel's domain): the rules match on that address. The `.conf` from
+  the subscription (`/awg/<subId>`) already carries such an endpoint.
 - The router runs OpenWrt 22.03 or newer with firewall4 (`nft`).
 
 ## 1. Generate the rules

@@ -24,9 +24,11 @@ _openapi:
         route active — WARNING)" when it is enabled but has no handshake
         (traffic is bypassing the VPN), or "disabled" when the row is switched
         off. A row with sprayLaneUrl also carries sprayLane: fetchedAt,
-        checkedAt, the last error, the lane, its current epoch and the listen
-        port taken from the server. LucX-UI only.'
-      url: '#list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-and-the-listen-port-taken-from-the-server-lucx-ui-only'
+        checkedAt, the last error, the lane, its current epoch, the listen port
+        taken from the server and, when the typed endpoint is not the pool main
+        address, endpointReplacedBy: the main address the tunnel dials instead.
+        LucX-UI only.'
+      url: '#list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-lucx-ui-only'
     - depth: 2
       title: 'Create an AWG outbound row. Tag is optional — when omitted the server
         assigns "awgo-{id}" after the row is inserted; when supplied it must not
@@ -89,9 +91,11 @@ _openapi:
           to default route active — WARNING)" when it is enabled but has no
           handshake (traffic is bypassing the VPN), or "disabled" when the row
           is switched off. A row with sprayLaneUrl also carries sprayLane:
-          fetchedAt, checkedAt, the last error, the lane, its current epoch and
-          the listen port taken from the server. LucX-UI only.'
-        id: list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-and-the-listen-port-taken-from-the-server-lucx-ui-only
+          fetchedAt, checkedAt, the last error, the lane, its current epoch, the
+          listen port taken from the server and, when the typed endpoint is not
+          the pool main address, endpointReplacedBy: the main address the tunnel
+          dials instead. LucX-UI only.'
+        id: list-every-awg-outbound-row-each-augmented-with-a-human-readable-status-string-derived-from-the-live-kernel-interface-up-handshake-duration-ago-rxn-txn-when-the-interface-is-up-down-fallback-to-default-route-active--warning-when-it-is-enabled-but-has-no-handshake-traffic-is-bypassing-the-vpn-or-disabled-when-the-row-is-switched-off-a-row-with-spraylaneurl-also-carries-spraylane-fetchedat-checkedat-the-last-error-the-lane-its-current-epoch-the-listen-port-taken-from-the-server-and-when-the-typed-endpoint-is-not-the-pool-main-address-endpointreplacedby-the-main-address-the-tunnel-dials-instead-lucx-ui-only
       - content: 'Create an AWG outbound row. Tag is optional — when omitted the server
           assigns "awgo-{id}" after the row is inserted; when supplied it must
           not collide with an existing outbound tag or an outbound tag already

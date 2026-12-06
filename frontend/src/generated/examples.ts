@@ -1153,6 +1153,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "security": "",
     "shareAddr": "",
     "shareAddrStrategy": "",
+    "sprayMainAddress": "",
     "ssMethod": "",
     "tag": "in-443-tcp",
     "tlsFlowCapable": true,

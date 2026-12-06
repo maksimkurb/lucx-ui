@@ -36,6 +36,11 @@ function LaneStatus({ row }: { row: AwgOutboundRow }) {
           {st.listenPort ? ` · ${st.listenPort}` : ''}
         </Typography.Text>
       )}
+      {st.endpointReplacedBy && (
+        <Typography.Text type="warning">
+          {t('pages.xray.awgOutbound.laneEndpointReplaced', { addr: st.endpointReplacedBy })}
+        </Typography.Text>
+      )}
       {when && (
         <Typography.Text type="secondary">
           {t('pages.xray.awgOutbound.laneFetched', { time: when })}

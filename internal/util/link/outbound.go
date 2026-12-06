@@ -34,6 +34,8 @@ type Outbound map[string]any
 type ParseResult struct {
 	Outbound Outbound
 	Identity string
+	// Lane is the spray lane URL an AWG entry carries; only an AWG outbound with a lane URL applies it.
+	Lane string
 }
 
 // MaxSubscriptionOutbounds caps the outbounds one document yields: each is held, validated
@@ -46,45 +48,8 @@ const MaxSubscriptionOutbounds = 2000
 // It returns the list of successfully parsed outbounds (in order) and their
 // corresponding identities.
 func ParseSubscriptionBody(body []byte) ([]Outbound, []string, error) {
-	text := strings.TrimSpace(string(body))
-	if text == "" {
-		return nil, nil, nil
-	}
-
-	// Try base64 decode first (standard and URL-safe variants).
-	if decoded, ok := tryBase64(text); ok {
-		text = strings.TrimSpace(decoded)
-	}
-
-	lines := splitLines(text)
-	var outbounds []Outbound
-	var identities []string
-	seen := map[string]int{}
-	inflateBudget := maxSubscriptionInflatedBytes
-
-	for _, ln := range lines {
-		if len(outbounds) >= MaxSubscriptionOutbounds {
-			break
-		}
-		ln = strings.TrimSpace(ln)
-		if ln == "" || strings.HasPrefix(ln, "#") {
-			continue
-		}
-		res, err := parseLink(ln, &inflateBudget)
-		if err != nil || res == nil {
-			// Ignore unparseable lines (comments, unsupported protocols, etc.)
-			continue
-		}
-		identity := res.Identity
-		// A repeated identity would share one stored tag, shifting both tags on every refresh.
-		if n := seen[res.Identity]; n > 0 {
-			identity = fmt.Sprintf("%s#%d", res.Identity, n)
-		}
-		seen[res.Identity]++
-		outbounds = append(outbounds, res.Outbound)
-		identities = append(identities, identity)
-	}
-	return outbounds, identities, nil
+	res := ParseSubscription(body)
+	return res.Outbounds, res.Identities, nil
 }
 
 func tryBase64(s string) (string, bool) {
@@ -927,12 +892,15 @@ var amneziaWGConfStrings = map[string]string{
 func amneziaWGOutboundFromConf(conf, fallbackTag string) (*ParseResult, error) {
 	settings := map[string]any{"randomTrailers": false, "disableCookies": false}
 	peer := map[string]any{"allowedIPs": []string{"0.0.0.0/0", "::/0"}}
-	tag := ""
+	tag, laneURL := "", ""
 	for line := range strings.SplitSeq(conf, "\n") {
 		line = strings.TrimSpace(line)
 		if rest, ok := strings.CutPrefix(line, "#"); ok {
-			if tag == "" {
-				tag = strings.TrimSpace(rest)
+			rest = strings.TrimSpace(rest)
+			if lane, isLane := strings.CutPrefix(rest, "lucx-lane:"); isLane {
+				laneURL = strings.TrimSpace(lane)
+			} else if tag == "" {
+				tag = rest
 			}
 			continue
 		}
@@ -990,7 +958,7 @@ func amneziaWGOutboundFromConf(conf, fallbackTag string) (*ParseResult, error) {
 	ob := Outbound{"protocol": "amneziawg", "tag": tag, "settings": settings}
 	// The private key tells apart clients of one server, as in the WireGuard identity.
 	identity := fmt.Sprintf("amneziawg:%s:%s@%s", settings["secretKey"], peer["publicKey"], peer["endpoint"])
-	return &ParseResult{Outbound: ob, Identity: identity}, nil
+	return &ParseResult{Outbound: ob, Identity: identity, Lane: laneURL}, nil
 }
 
 // --- helpers ---

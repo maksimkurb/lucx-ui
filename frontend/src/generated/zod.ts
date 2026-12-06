@@ -1062,6 +1062,7 @@ export const InboundOptionSchema = z.object({
   security: z.string().optional(),
   shareAddr: z.string().optional(),
   shareAddrStrategy: z.string().optional(),
+  sprayMainAddress: z.string().optional(),
   ssMethod: z.string(),
   tag: z.string(),
   tlsFlowCapable: z.boolean(),

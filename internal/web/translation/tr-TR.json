@@ -2869,6 +2869,7 @@
         "previewEmpty": "Bu URL'de hiçbir giden bağlantı bulunamadı.",
         "refreshAll": "Tümünü yenile",
         "statusOk": "Tamam",
+        "sprayLaneIgnored": "Spray kurallarını yalnızca bir AWG çıkışı uygular (Xray → AWG çıkışları → .conf yapıştır), çıkış aboneliği uygulamaz",
         "toastUpdated": "Abonelik güncellendi",
         "addButton": "Ekle",
         "active": "Aktif abonelikler",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Sunucu panelindeki istemcinin dinleme portundan alınır. Değiştirmek için istemciyi orada düzenleyin.",
         "laneStatus": "Şerit",
         "laneFetched": "Alındı: {{time}}",
-        "laneWaiting": "İlk alma bekleniyor"
+        "laneWaiting": "İlk alma bekleniyor",
+        "laneEndpointReplaced": "Uç nokta, havuzun ana adresi {{addr}} ile değiştirildi"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

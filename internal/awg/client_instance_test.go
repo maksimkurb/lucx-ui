@@ -3,6 +3,7 @@
 package awg
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -167,5 +168,20 @@ func TestClientInstanceFingerprint_ChangesOnEdit(t *testing.T) {
 	ci2, _ := ClientInstanceFromOutbound(o)
 	if renderClientConf(ci1) == renderClientConf(ci2) {
 		t.Error("fingerprint did not change when Address changed")
+	}
+}
+
+func TestClientInstanceDialsTheLaneEndpointOfALaneOutbound(t *testing.T) {
+	o := &model.AwgOutbound{Id: 4, SprayLaneUrl: "https://d.example.com/s/spray.json", Settings: `{"privateKey":"k","address":"10.9.0.5/32","publicKey":"pub","endpoint":"awg.example.com:51820","laneEndpoint":"[2001:db8::1]:51820"}`}
+	ci, ok := ClientInstanceFromOutbound(o)
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	if conf := renderClientConf(ci); !strings.Contains(conf, "Endpoint = [2001:db8::1]:51820\n") {
+		t.Fatalf("the rendered conf must dial the lane endpoint:\n%s", conf)
+	}
+	o.SprayLaneUrl = ""
+	if ci, _ = ClientInstanceFromOutbound(o); ci.Settings.Endpoint != "awg.example.com:51820" {
+		t.Fatalf("a stale lane endpoint must not apply without a lane URL, got %s", ci.Settings.Endpoint)
 	}
 }

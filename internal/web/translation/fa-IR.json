@@ -2869,6 +2869,7 @@
         "previewEmpty": "هیچ خروجی‌ای در این آدرس یافت نشد.",
         "refreshAll": "تازه‌سازی همه",
         "statusOk": "موفق",
+        "sprayLaneIgnored": "قوانین spray فقط توسط خروجی AWG اعمال می‌شود (Xray ← خروجی‌های AWG ← چسباندن .conf) نه توسط اشتراک خروجی‌ها",
         "toastUpdated": "سابسکریپشن به‌روزرسانی شد",
         "addButton": "افزودن",
         "active": "سابسکریپشن‌های فعال",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "از پورت شنود کلاینت در پنل سرور گرفته می‌شود. برای تغییر، کلاینت را همان‌جا ویرایش کنید.",
         "laneStatus": "مسیر",
         "laneFetched": "دریافت‌شده: {{time}}",
-        "laneWaiting": "در انتظار نخستین دریافت"
+        "laneWaiting": "در انتظار نخستین دریافت",
+        "laneEndpointReplaced": "نقطهٔ اتصال با نشانی اصلی استخر {{addr}} جایگزین شد"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

@@ -2992,6 +2992,7 @@
         "previewEmpty": "Na tejto URL sa nenašli žiadne výstupy.",
         "refreshAll": "Obnoviť všetko",
         "statusOk": "V poriadku",
+        "sprayLaneIgnored": "Pravidlá spray uplatňuje iba výstup AWG (Xray → Výstupy AWG → Vložiť .conf), nie predplatné výstupov",
         "toastUpdated": "Odber bol aktualizovaný",
         "addButton": "Pridať",
         "active": "Aktívne odbery",
@@ -3334,7 +3335,8 @@
         "listenPortTip": "Preberá sa z portu počúvania klienta v paneli servera. Ak ho chcete zmeniť, upravte tam klienta.",
         "laneStatus": "Pruh",
         "laneFetched": "Získané: {{time}}",
-        "laneWaiting": "Čaká sa na prvé získanie"
+        "laneWaiting": "Čaká sa na prvé získanie",
+        "laneEndpointReplaced": "Koncový bod nahradený hlavnou adresou poolu {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",

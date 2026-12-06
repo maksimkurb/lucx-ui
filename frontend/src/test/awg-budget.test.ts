@@ -129,6 +129,24 @@ describe('AWG generators survive settings the schema rejected', () => {
     expect(() => genAwgConfigs({ inbound, fallbackHostname: 'wg.example.test' })).not.toThrow();
   });
 
+  it('dials the pool main address of a lane inbound', () => {
+    const inbound = inboundFromDb({
+      port: 51820,
+      listen: '',
+      protocol: 'awg',
+      settings: rawSettings,
+      streamSettings: {},
+      sniffing: {},
+    });
+    const conf = genAwgConfigs({
+      inbound,
+      fallbackHostname: 'wg.example.test',
+      sprayMainAddress: '2001:db8::10',
+    });
+    expect(conf).toContain('[2001:db8::10]:51820');
+    expect(conf).not.toContain('wg.example.test');
+  });
+
   it('does not throw from the share-link entry point', () => {
     expect(() =>
       genAwgLink({

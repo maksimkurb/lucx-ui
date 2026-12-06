@@ -128,3 +128,18 @@ export function testResult<K extends string | number>(
 ) {
   return states?.[idx]?.result || null;
 }
+
+// The server marks a note about a spray lane in the status line of a subscription; the panel shows it translated.
+const LANE_WARNING = '[spray-lane-ignored]';
+
+export function describeSubStatus(
+  lastError: string,
+  laneText: string,
+): { text: string; warningOnly: boolean } {
+  const parts = lastError.split('; ').filter(Boolean);
+  const mapped = parts.map((p) => (p.startsWith(LANE_WARNING) ? laneText : p));
+  return {
+    text: mapped.join('; '),
+    warningOnly: parts.length > 0 && parts.every((p) => p.startsWith(LANE_WARNING)),
+  };
+}

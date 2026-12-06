@@ -1674,6 +1674,8 @@ export interface GenInboundLinksInput {
   // Read only by the 'awg' branch below — see GenAwgLinkInput for meaning.
   nodeId?: number | null;
   hostAwgSupport?: { moduleAwg3: boolean; moduleAwg31: boolean };
+  // Pool main address of an AWG inbound with a lane: the endpoint its client must dial.
+  sprayMainAddress?: string;
   // END LUCX-HOOK
 }
 
@@ -1728,6 +1730,7 @@ export function genInboundLinks(input: GenInboundLinksInput): string {
       fallbackHostname,
       nodeId,
       hostAwgSupport,
+      sprayMainAddress: input.sprayMainAddress,
     });
   }
   // LUCX-HOOK: single-credential tunnel sidecars (no clients array).
@@ -2343,9 +2346,10 @@ export function genAwgConfigs(input: GenInboundLinksInput): string {
     fallbackHostname,
     nodeId,
     hostAwgSupport,
+    sprayMainAddress,
   } = input;
   if (inbound.protocol !== 'awg') return '';
-  const addr = resolveAddr(inbound, hostOverride, fallbackHostname);
+  const addr = sprayMainAddress?.trim() || resolveAddr(inbound, hostOverride, fallbackHostname);
   const sep = '-';
   const settings = inbound.settings as AwgInboundSettings;
   return settings.clients

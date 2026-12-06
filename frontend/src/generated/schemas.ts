@@ -4440,6 +4440,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "shareAddrStrategy": {
         "type": "string"
       },
+      "sprayMainAddress": {
+        "description": "SprayMainAddress is the pool main address an AWG client of this inbound must dial for its lane\nto apply; empty without an enabled lane or with a share address set by hand.",
+        "type": "string"
+      },
       "ssMethod": {
         "type": "string"
       },

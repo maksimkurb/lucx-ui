@@ -2869,6 +2869,7 @@
         "previewEmpty": "По этому URL исходящих не найдено.",
         "refreshAll": "Обновить все",
         "statusOk": "OK",
+        "sprayLaneIgnored": "Правила spray применяет только AWG-исходящий (Xray → AWG-исходящие → Вставить .conf), не подписка исходящих",
         "toastUpdated": "Подписка обновлена",
         "addButton": "Добавить",
         "active": "Активные подписки",
@@ -3208,7 +3209,8 @@
         "listenPortTip": "Берётся из порта прослушивания клиента в панели сервера. Чтобы изменить, поправьте клиента там.",
         "laneStatus": "Полоса",
         "laneFetched": "Получено: {{time}}",
-        "laneWaiting": "Ждём первого получения"
+        "laneWaiting": "Ждём первого получения",
+        "laneEndpointReplaced": "Адрес подключения заменён на основной адрес пула {{addr}}"
       },
       "sidecarOutbound": {
         "add": "Добавить sidecar outbound",

@@ -1000,6 +1000,7 @@ export interface InboundOption {
   security?: string;
   shareAddr?: string;
   shareAddrStrategy?: string;
+  sprayMainAddress?: string;
   ssMethod: string;
   tag: string;
   tlsFlowCapable: boolean;
