@@ -131,6 +131,29 @@ func TestTproxyFingerprintAndSecretsUnchanged(t *testing.T) {
 	}
 }
 
+func TestTproxyDualStackRules(t *testing.T) {
+	i := tproxyFixture()
+	i.Address6 = "fd00::1/64"
+	up, _ := tproxyPostUpPostDown(i)
+	for _, s := range []string{
+		"--on-ip ::1", "-p tcp -j TPROXY", "-p udp -j TPROXY", "--on-port 51453",
+		"fd00::/64", "ip6tables",
+	} {
+		if !strings.Contains(up, s) {
+			t.Errorf("missing %s", s)
+		}
+	}
+	// pure-IPv4 must not contain IPv6 TPROXY steering
+	pure := tproxyFixture()
+	up2, _ := tproxyPostUpPostDown(pure)
+	if strings.Contains(up2, "--on-ip ::1") {
+		t.Fatal("pure-IPv4 must not steer IPv6")
+	}
+	if !strings.Contains(up2, "ip6tables") {
+		t.Fatal("pure-IPv4 must keep ip6tables DROP")
+	}
+}
+
 func TestTproxyInboundShape(t *testing.T) {
 	ib := TproxyInbound("inbound-awg-7", 51453)
 	if string(ib.Listen) != `"127.0.0.1"` || ib.Port != 51453 || ib.Protocol != "dokodemo-door" || ib.Tag != "inbound-awg-7" {
