@@ -81,6 +81,8 @@ func (a *AwgOutboundController) initRouter(g *gin.RouterGroup) {
 type awgOutboundRow struct {
 	*model.AwgOutbound
 	Status string `json:"status"`
+	// SprayLane is the fetch state of a lane taken from a subscription URL.
+	SprayLane *service.SprayLaneStatus `json:"sprayLane,omitempty"`
 }
 
 // list returns every AWG outbound row, augmented with a live status string.
@@ -91,9 +93,13 @@ func (a *AwgOutboundController) list(c *gin.Context) {
 		return
 	}
 	rows := make([]awgOutboundRow, 0, len(outbounds))
+	lanes := service.SprayLaneStatuses(outbounds, time.Now().Unix())
 	m := awg.GetManager()
 	for _, o := range outbounds {
 		r := awgOutboundRow{AwgOutbound: o}
+		if st, ok := lanes[o.Id]; ok {
+			r.SprayLane = &st
+		}
 		if o.Enable {
 			ifname := "awgo-" + strconv.Itoa(o.Id)
 			age, rx, tx, ok := m.CollectClientTraffic(ifname)
@@ -134,6 +140,9 @@ func (a *AwgOutboundController) add(c *gin.Context) {
 	// missing from running Xray for ~6 min until force-restart).
 	if err := a.xrayService.RestartXray(true); err != nil {
 		logger.Warning("awg-outbound: force-restart Xray after add failed:", err)
+	}
+	if out.SprayLaneUrl != "" {
+		service.FetchSprayLaneAsync(out.Id)
 	}
 	jsonObj(c, out, nil)
 }
@@ -184,6 +193,9 @@ func (a *AwgOutboundController) update(c *gin.Context) {
 	// interface binding). Force-restart — see add comment.
 	if err := a.xrayService.RestartXray(true); err != nil {
 		logger.Warning("awg-outbound: force-restart Xray after update failed:", err)
+	}
+	if o.SprayLaneUrl != "" {
+		service.FetchSprayLaneAsync(o.Id)
 	}
 	jsonObj(c, o, nil)
 }

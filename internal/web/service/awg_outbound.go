@@ -240,6 +240,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 	if err := s.checkSubnetConflict(o); err != nil {
 		return nil, err
 	}
+	if err := checkOutboundSprayLane(o); err != nil {
+		return nil, err
+	}
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return nil, err
 	}
@@ -264,6 +267,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 
 func (s *AwgOutboundService) DelOutbound(id int) error {
 	db := database.GetDB()
+	if err := db.Delete(&model.AwgOutboundLane{}, id).Error; err != nil {
+		return err
+	}
 	return db.Delete(&model.AwgOutbound{}, id).Error
 }
 
@@ -283,10 +289,20 @@ func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
 	if err := s.checkSubnetConflict(o); err != nil {
 		return err
 	}
+	if err := checkOutboundSprayLane(o); err != nil {
+		return err
+	}
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return err
 	}
 	db := database.GetDB()
+	var prev model.AwgOutbound
+	if db.First(&prev, o.Id).Error == nil && prev.SprayLaneUrl != o.SprayLaneUrl {
+		// A copy of another subscription must not keep applying.
+		if err := db.Delete(&model.AwgOutboundLane{}, o.Id).Error; err != nil {
+			return err
+		}
+	}
 	return db.Save(o).Error
 }
 

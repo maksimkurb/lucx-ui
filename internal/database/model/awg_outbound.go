@@ -18,7 +18,25 @@ type AwgOutbound struct {
 	Enable   bool   `json:"enable" form:"enable" gorm:"default:true"`
 	Settings string `json:"settings" form:"settings"`
 	// SprayProfileId selects the client path rules applied on this outbound (0 = none).
-	SprayProfileId int   `json:"sprayProfileId" form:"sprayProfileId" gorm:"column:spray_profile_id;default:0"`
-	CreatedAt      int64 `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt      int64 `json:"updated_at" gorm:"autoUpdateTime"`
+	SprayProfileId int `json:"sprayProfileId" form:"sprayProfileId" gorm:"column:spray_profile_id;default:0"`
+	// SprayLaneUrl is the spray.json of a subscription: the outbound takes its lane from there instead of a profile.
+	SprayLaneUrl string `json:"sprayLaneUrl" form:"sprayLaneUrl" gorm:"column:spray_lane_url;default:''"`
+	// SprayPick and SprayIntervalSec choose the path pick of a lane taken from SprayLaneUrl ("" = the lane default).
+	SprayPick        string `json:"sprayPick" form:"sprayPick" gorm:"column:spray_pick;default:''"`
+	SprayIntervalSec int    `json:"sprayIntervalSec" form:"sprayIntervalSec" gorm:"column:spray_interval_sec;default:0"`
+	CreatedAt        int64  `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt        int64  `json:"updated_at" gorm:"autoUpdateTime"`
 }
+
+// AwgOutboundLane keeps the last good spray.json of an outbound and the state of its fetches,
+// so a restart without the server still applies the rules.
+type AwgOutboundLane struct {
+	OutboundId int    `json:"outboundId" gorm:"primaryKey;autoIncrement:false"`
+	Doc        string `json:"-" gorm:"type:text"`
+	FetchedAt  int64  `json:"fetchedAt"`
+	CheckedAt  int64  `json:"checkedAt"`
+	Error      string `json:"error"`
+	Fails      int    `json:"fails"`
+}
+
+func (AwgOutboundLane) TableName() string { return "awg_outbound_lanes" }

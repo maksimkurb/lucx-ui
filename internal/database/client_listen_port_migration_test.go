@@ -39,3 +39,37 @@ func TestClientListenPortColumnIsAddedAndBackfilled(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestAwgOutboundLaneColumnsAreAddedToAnOldTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x-ui.db")
+	legacy, err := gorm.Open(sqlite.Open(path), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ddl := range []string{
+		"CREATE TABLE awg_outbounds (id INTEGER PRIMARY KEY, tag TEXT, remark TEXT, enable NUMERIC, settings TEXT, spray_profile_id INTEGER, created_at INTEGER, updated_at INTEGER, spray_lane_url TEXT)",
+		"INSERT INTO awg_outbounds (id,tag,enable,settings) VALUES (1,'awgo-1',1,'{}')",
+	} {
+		if err := legacy.Exec(ddl).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	handle, _ := legacy.DB()
+	_ = handle.Close()
+	if err := InitDB(path); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = CloseDB() })
+	var o model.AwgOutbound
+	if err := GetDB().First(&o, 1).Error; err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	GetDB().Raw("SELECT COUNT(*) FROM awg_outbounds WHERE spray_lane_url IS NULL OR spray_pick IS NULL OR spray_interval_sec IS NULL").Scan(&n)
+	if n != 0 || o.SprayLaneUrl != "" || o.SprayPick != "" || o.SprayIntervalSec != 0 {
+		t.Fatalf("NULL lane columns left behind: %d %+v", n, o)
+	}
+	if !GetDB().Migrator().HasTable(&model.AwgOutboundLane{}) {
+		t.Fatal("the lane cache table was not created")
+	}
+}

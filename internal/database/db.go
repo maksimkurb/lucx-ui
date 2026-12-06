@@ -200,7 +200,10 @@ func initModels() error {
 		}
 	}
 	// LUCX-HOOK: AWG outbound — client-mode AmneziaWG table.
-	if err := db.AutoMigrate(&model.AwgOutbound{}); err != nil {
+	if err := db.AutoMigrate(&model.AwgOutbound{}, &model.AwgOutboundLane{}); err != nil {
+		return err
+	}
+	if err := backfillAwgOutboundSprayColumns(); err != nil {
 		return err
 	}
 	if err := db.AutoMigrate(&model.SidecarOutbound{}); err != nil {
@@ -490,6 +493,20 @@ func migrateClientTrafficResetColumns() error {
 func migrateClientResetWeekdayColumns() error {
 	for _, table := range []string{"clients", "client_traffics"} {
 		if err := db.Table(table).Where("reset_weekday IS NULL").UpdateColumn("reset_weekday", 0).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AutoMigrate adds the lane columns of AWG outbounds; an older SQLite leaves NULLs, which read as "no lane URL".
+func backfillAwgOutboundSprayColumns() error {
+	for _, q := range []string{
+		"UPDATE awg_outbounds SET spray_lane_url = '' WHERE spray_lane_url IS NULL",
+		"UPDATE awg_outbounds SET spray_pick = '' WHERE spray_pick IS NULL",
+		"UPDATE awg_outbounds SET spray_interval_sec = 0 WHERE spray_interval_sec IS NULL",
+	} {
+		if err := db.Exec(q).Error; err != nil {
 			return err
 		}
 	}
