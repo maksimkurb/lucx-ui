@@ -24,14 +24,31 @@ goes to the panel through a lane of type `mirror`, `canonical` or `spray`.
 3. Fill the optional fields:
    - **IPv6 rules**: also write the rules for IPv6 addresses; turn it off only if the router has no IPv6.
    - **Switch interval (seconds)**: only for **By interval**.
-   - **Internet interface**: where replies arrive (for example `wan`).
-   - **Client WireGuard port**: the fixed local port of the WireGuard client. Required for mirror and spray, which rewrite the source port and can only restore replies for a known one. Set `ListenPort` in the client config. AWG outbounds of this panel get one automatically when a profile is attached.
-   - **AWG S4 value**: the `S4` of the AmneziaWG 2.0 config, needed for **Per session**.
-   - **Rules URL for cron (optional)**: the full URL
-     `https://<panel>/<sub path>/<subId>/spray.nft` if you want the router to refetch rules. It is filled in for you when you open the generator from a client. Disabled and expired clients get no rules.
-4. Press **Generate rules**. Copy or download each file.
+   - **Advanced** → **Internet interface (optional)**: set it only if the router has several uplinks and replies must be accepted from one of them (for example `wan`). It only adds `iifname` to the reply rule; nothing is auto-detected.
+   - **Advanced** → **Client listen port**: an override only. By default the port comes from the client (its **Listen port** field, 40000-60000, picked by a hash of the client's email), and the subscription already carries it.
+   - **Advanced** → **Override S4**, then **AWG S4 value**: by default `S4` is taken from the AWG inbound. Turn the override on only if the inbound is not in this panel.
+4. Press **Generate rules**. The dialog shows an **Install on the router** block with a one-line command.
 
-## 2. Copy the files to the router
+## 2. Install with one command
+
+Copy the `curl` command (or the `wget` one if the router has no curl) from the **Install on the router** block and run it on the router as root:
+
+```sh
+curl -fsSL 'https://<panel>/<sub path>/<subId>/spray.sh' | sh
+```
+
+The script detects the system and installs everything:
+
+- **OpenWrt (fw4)**: files in `/etc/lucx`, the fw4 include and firewall rule through `uci`, a cron refetch, and for **By interval** the `/etc/init.d/lucx-spray` service.
+- **Linux with nftables**: files in `/etc/lucx`, a systemd timer for the refetch and path rotation; a cron entry without systemd.
+
+The script is idempotent: running it again updates the rules. Before installing it checks that the client port is free (`ss -lun` or `netstat -lun`). If another process holds the port, it prints a clear error and exits non-zero, changing nothing and never substituting another port. If your own tunnel holds the port and the script cannot tell, run it with `LUCX_ASSUME_TUNNEL=1`.
+
+To remove the rules, run the command from the **Remove the rules** row (`curl ... | sh -s -- --uninstall`).
+
+## 3. Manual installation (fallback)
+
+If the router cannot reach the panel, copy or download each file from the **Files (manual installation)** block.
 
 | File | Purpose |
 | --- | --- |
@@ -46,7 +63,7 @@ Run `sh /etc/lucx/uci.sh`. For **By interval**, also run
 **Per session**: if `nft` on the router refuses the session hash expression, use
 the generated `spray.fallback.nft` (**By interval**) instead.
 
-## 3. Verify
+## 4. Verify
 
 ```sh
 nft list table inet lucx_spray        # the table is loaded

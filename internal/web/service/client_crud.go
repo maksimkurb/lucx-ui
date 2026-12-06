@@ -227,6 +227,9 @@ func (s *ClientService) Create(inboundSvc *InboundService, payload *ClientCreate
 	if err := validateClientTrafficReset(client.TrafficReset, client.TrafficResetDay); err != nil {
 		return false, err
 	}
+	if err := checkListenPort(payload.InboundIds, client.ListenPort); err != nil {
+		return false, err
+	}
 	normalizeClientTrafficReset(&client)
 	// Nothing to withdraw on a new client, so a blank spec is no spec.
 	if client.ForwardedPortsSpec() == "" {
@@ -864,6 +867,13 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 		}
 	}
 
+	if err := validateClientListenPort(id, updated.ListenPort); err != nil {
+		return false, err
+	}
+	if updated.ListenPort == 0 {
+		updated.ListenPort = existing.ListenPort
+	}
+
 	if updated.SubID != existing.SubID {
 		var subCollision int64
 		if err := database.GetDB().Model(&model.ClientRecord{}).
@@ -1068,6 +1078,14 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 		Where("id = ?", id).
 		UpdateColumn("ad_tag", updated.AdTag).Error; err != nil {
 		return needRestart, err
+	}
+
+	if updated.ListenPort > 0 {
+		if err := database.GetDB().Model(&model.ClientRecord{}).
+			Where("id = ?", id).
+			UpdateColumn("awg_listen_port", updated.ListenPort).Error; err != nil {
+			return needRestart, err
+		}
 	}
 
 	// LUCX-HOOK: written here too so switching it off always lands; switching

@@ -352,6 +352,7 @@ func (s *InboundLaneService) Add(l *model.InboundLane) (*model.InboundLane, erro
 		return nil, err
 	}
 	s.seedHopProfile(l)
+	ensureLaneListenPorts(l)
 	return l, nil
 }
 
@@ -392,7 +393,11 @@ func (s *InboundLaneService) Update(l *model.InboundLane) (*model.InboundLane, e
 	if h := laneHash(spec, l); h != old.ConfigHash {
 		bumpEpoch(l, spec, h, time.Now().Unix())
 	}
-	return l, database.GetDB().Save(l).Error
+	if err := database.GetDB().Save(l).Error; err != nil {
+		return l, err
+	}
+	ensureLaneListenPorts(l)
+	return l, nil
 }
 
 // Rotate starts a new epoch without a config change.

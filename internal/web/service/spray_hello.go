@@ -8,6 +8,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -45,17 +46,22 @@ func HelloSpray() ([]nodetype.HelloPool, []nodetype.HelloLane) {
 			seen[l.PoolId] = true
 			pools = append(pools, helloPool(l.PoolId, spec))
 		}
-		plan := lanePlan(l, spec)
-		out = append(out, nodetype.HelloLane{
-			InboundId: l.InboundId, Port: ib.Port, Lane: l.Lane, PoolId: l.PoolId,
-			PortStart: l.PortStart, PortEnd: l.PortEnd, ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
-			Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
-			PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
-			Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
-			Digest: addrpool.Digest(spec, laneConfig(l), plan, l.Epoch),
-		})
+		out = append(out, helloLane(l, &ib, spec))
 	}
 	return pools, out
+}
+
+// helloLane is the hello form of lane l of inbound ib.
+func helloLane(l *model.InboundLane, ib *model.Inbound, spec addrpool.Spec) nodetype.HelloLane {
+	plan := lanePlan(l, spec)
+	return nodetype.HelloLane{
+		InboundId: l.InboundId, Port: ib.Port, Lane: l.Lane, PoolId: l.PoolId,
+		PortStart: l.PortStart, PortEnd: l.PortEnd, ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+		PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
+		Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+		Digest: addrpool.Digest(spec, laneConfig(l), plan, l.Epoch),
+	}
 }
 
 func helloPool(id int, spec addrpool.Spec) nodetype.HelloPool {
@@ -98,6 +104,20 @@ type RemoteLane struct {
 	Port int
 }
 
+// remoteLane is the lane a hello or a spray.json carries, as the resolver of a profile returns it.
+func remoteLane(spec addrpool.Spec, l nodetype.HelloLane) *RemoteLane {
+	return &RemoteLane{
+		Spec: spec, Port: l.Port,
+		Plan: addrpool.Sizing{Addrs: l.PlanAddrs, Ports: l.PlanPorts, ClientPorts: l.PlanClientPorts},
+		Lane: &model.InboundLane{
+			InboundId: l.InboundId, Lane: l.Lane, PoolId: l.PoolId, Enable: true, PortStart: l.PortStart, PortEnd: l.PortEnd,
+			ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+			Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+			Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+		},
+	}
+}
+
 // ResolveNodeLane finds the lane of node nodeId that match accepts, from the pools and lanes its last hello carried.
 func ResolveNodeLane(nodeId int, match func(nodetype.HelloLane) bool) (*RemoteLane, error) {
 	var n model.Node
@@ -117,16 +137,7 @@ func ResolveNodeLane(nodeId int, match func(nodetype.HelloLane) bool) (*RemoteLa
 			if err != nil {
 				return nil, err
 			}
-			rl := &RemoteLane{
-				Spec: spec, Port: l.Port,
-				Plan: addrpool.Sizing{Addrs: l.PlanAddrs, Ports: l.PlanPorts, ClientPorts: l.PlanClientPorts},
-				Lane: &model.InboundLane{
-					InboundId: l.InboundId, Lane: l.Lane, PoolId: l.PoolId, Enable: true, PortStart: l.PortStart, PortEnd: l.PortEnd,
-					ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
-					Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
-					Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
-				},
-			}
+			rl := remoteLane(spec, l)
 			if l.Digest != "" {
 				if got := addrpool.Digest(rl.Spec, laneConfig(rl.Lane), rl.Plan, l.Epoch); got != l.Digest {
 					logger.Warningf("node %d lane %s of inbound %d derives other tables here (digest %s, node %s): the two builds differ, paths may not match", nodeId, l.Lane, l.InboundId, got, l.Digest)
@@ -167,14 +178,16 @@ func profileLane(p *model.SprayProfile) (*RemoteLane, error) {
 // SprayClientEntries builds the rules the AWG outbounds of this machine apply themselves.
 func SprayClientEntries(now int64) []sprayclient.Entry {
 	var outs []*model.AwgOutbound
-	if err := database.GetDB().Where("enable = ? AND spray_profile_id > 0", true).Find(&outs).Error; err != nil {
+	if err := database.GetDB().Where("enable = ? AND (spray_profile_id > 0 OR spray_lane_url <> '')", true).Find(&outs).Error; err != nil {
 		return nil
 	}
 	var entries []sprayclient.Entry
 	for _, o := range outs {
 		e, err := awgSprayEntry(o, now)
 		if err != nil {
-			logger.Warningf("spray: awg outbound %d: %v", o.Id, err)
+			if !errors.Is(err, errLaneNotFetched) {
+				logger.Warningf("spray: awg outbound %d: %v", o.Id, err)
+			}
 			continue
 		}
 		entries = append(entries, e)
@@ -183,6 +196,9 @@ func SprayClientEntries(now int64) []sprayclient.Entry {
 }
 
 func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
+	if o.SprayLaneUrl != "" {
+		return laneURLEntry(o, now)
+	}
 	var lp struct {
 		ListenPort int `json:"listenPort"`
 	}
@@ -197,6 +213,17 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 	if err != nil {
 		return sprayclient.Entry{}, err
 	}
+	interval := 30
+	if v, _, _ := strings.Cut(strings.TrimSpace(prof.IntervalSec), "-"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			interval = n
+		}
+	}
+	return outboundEntry(o, rl, addrpool.Lane(prof.Lane), addrpool.Mode(prof.Pick), interval, -1, lp.ListenPort, now)
+}
+
+// outboundEntry checks the endpoint of o against the lane and builds its rules. s4 < 0 and listen 0 take the outbound's own values.
+func outboundEntry(o *model.AwgOutbound, rl *RemoteLane, lane addrpool.Lane, pick addrpool.Mode, interval, s4, listen int, now int64) (sprayclient.Entry, error) {
 	var st struct {
 		Endpoint   string `json:"endpoint"`
 		S4         int    `json:"s4"`
@@ -204,6 +231,12 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 	}
 	if err := json.Unmarshal([]byte(o.Settings), &st); err != nil {
 		return sprayclient.Entry{}, err
+	}
+	if s4 >= 0 && st.S4 != s4 {
+		return sprayclient.Entry{}, fmt.Errorf("S4 %d of this outbound differs from S4 %d of the server inbound: both ends must use the same S4", st.S4, s4)
+	}
+	if listen > 0 {
+		st.ListenPort = listen
 	}
 	host, portStr, err := net.SplitHostPort(strings.TrimSpace(st.Endpoint))
 	if err != nil {
@@ -220,14 +253,8 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 			return sprayclient.Entry{}, fmt.Errorf("endpoint %s is not the canonical address of the pool", a)
 		}
 	}
-	interval := 30
-	if v, _, _ := strings.Cut(strings.TrimSpace(prof.IntervalSec), "-"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			interval = n
-		}
-	}
 	return sprayclient.Entry{Key: fmt.Sprintf("awgo-%d", o.Id), Params: spraysnippet.Params{
-		Lane: addrpool.Lane(prof.Lane), Pick: addrpool.Mode(prof.Pick), V6: v6, Spec: rl.Spec, Cfg: laneConfig(rl.Lane), Plan: rl.Plan,
+		Lane: lane, Pick: pick, V6: v6, Spec: rl.Spec, Cfg: laneConfig(rl.Lane), Plan: rl.Plan,
 		Epoch:      addrpool.EffectiveEpoch(rl.Lane.Epoch, rl.Lane.EpochStart, rl.Lane.EpochPeriod, now),
 		ServerPort: port, ClientListen: st.ListenPort, IntervalSec: interval, S4: st.S4,
 	}}, nil

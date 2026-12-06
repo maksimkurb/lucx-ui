@@ -57,5 +57,6 @@ func (j *PoolJob) Run() {
 		return
 	}
 	spraynft.GetManager().Reconcile(tables)
+	service.RefreshSprayLanes(time.Now())
 	sprayclient.GetManager().Reconcile(service.SprayClientEntries(time.Now().Unix()))
 }

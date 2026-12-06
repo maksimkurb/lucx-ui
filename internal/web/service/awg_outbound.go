@@ -240,6 +240,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 	if err := s.checkSubnetConflict(o); err != nil {
 		return nil, err
 	}
+	if err := checkOutboundSprayLane(o); err != nil {
+		return nil, err
+	}
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return nil, err
 	}
@@ -264,6 +267,9 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 
 func (s *AwgOutboundService) DelOutbound(id int) error {
 	db := database.GetDB()
+	if err := db.Delete(&model.AwgOutboundLane{}, id).Error; err != nil {
+		return err
+	}
 	return db.Delete(&model.AwgOutbound{}, id).Error
 }
 
@@ -283,10 +289,20 @@ func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
 	if err := s.checkSubnetConflict(o); err != nil {
 		return err
 	}
+	if err := checkOutboundSprayLane(o); err != nil {
+		return err
+	}
 	if err := checkOutboundSprayProfile(o); err != nil {
 		return err
 	}
 	db := database.GetDB()
+	var prev model.AwgOutbound
+	if db.First(&prev, o.Id).Error == nil && prev.SprayLaneUrl != o.SprayLaneUrl {
+		// A copy of another subscription must not keep applying.
+		if err := db.Delete(&model.AwgOutboundLane{}, o.Id).Error; err != nil {
+			return err
+		}
+	}
 	return db.Save(o).Error
 }
 
@@ -486,6 +502,12 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 	section := ""
 	for _, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
+		if rest, ok := strings.CutPrefix(line, "# lucx-lane:"); ok {
+			if u, err := NormalizeLaneURL(rest); err == nil {
+				s.SprayLaneUrl = u
+			}
+			continue
+		}
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
 			continue
 		}
@@ -508,6 +530,8 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 				s.Address = val
 			case "MTU":
 				s.MTU, _ = strconv.Atoi(val)
+			case "ListenPort":
+				s.ListenPort, _ = strconv.Atoi(val)
 			case "DNS":
 				// Provider confs routinely list several nameservers
 				// ("DNS = 1.1.1.1, 1.0.0.1") but an AWG outbound carries a single

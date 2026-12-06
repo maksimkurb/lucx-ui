@@ -1,0 +1,275 @@
+#!/bin/sh
+# lucx-ui router rules installer, generated for one subscription. Do not edit.
+#   install or update:  curl -fsSL '<this URL>' | sh
+#   remove:             curl -fsSL '<this URL>' | sh -s -- --uninstall
+# It never changes the client listen port: if the port is taken, change it in the panel.
+PORT='51821'
+TABLE='lucx_spray'
+ROTATE='no'
+REFRESH='no'
+
+ROOT="${LUCX_ROOT:-}"
+DIR="$ROOT/etc/lucx"
+MODE=install
+for arg in "$@"; do
+    case "$arg" in
+        --uninstall) MODE=uninstall ;;
+        -h | --help) MODE=help ;;
+        *) printf 'lucx: unknown option %s\n' "$arg" >&2; exit 2 ;;
+    esac
+done
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'lucx: %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# put FILE MODE < content: write next to the target and rename, so a reader never sees half a file.
+put() {
+    mkdir -p "$(dirname "$1")" || die "cannot create $(dirname "$1")"
+    cat > "$1.tmp" || die "cannot write $1"
+    chmod "$2" "$1.tmp" && mv "$1.tmp" "$1" || die "cannot install $1"
+}
+
+detect() {
+    OS=linux
+    [ -f "$ROOT/etc/openwrt_release" ] && OS=openwrt
+    HAS_SYSTEMD=no
+    if [ "$OS" = linux ] && have systemctl && [ -d "$ROOT/run/systemd/system" ]; then
+        HAS_SYSTEMD=yes
+    fi
+}
+
+need_root() {
+    [ -n "$ROOT" ] || [ "$(id -u)" = 0 ] || die "run this as root (for example: curl ... | sudo sh)"
+}
+
+# sockets lists the listening UDP sockets; ss first, netstat on busybox.
+sockets() {
+    if have ss; then ss "$1" 2>/dev/null; else netstat "$1" 2>/dev/null; fi
+}
+
+check_port() {
+    [ -n "$PORT" ] && [ "$PORT" != 0 ] || return 0
+    if ! have ss && ! have netstat; then
+        say "lucx: warning: neither ss nor netstat is installed, UDP port $PORT was not checked"
+        return 0
+    fi
+    # A re-run finds the port held by the tunnel it was installed for.
+    if [ -f "$DIR/spray.port" ] && [ "$(cat "$DIR/spray.port")" = "$PORT" ]; then
+        return 0
+    fi
+    sockets -lun | awk -v p="$PORT" '{ n = split($4, a, ":"); if (a[n] == p) f = 1 } END { exit !f }' || return 0
+    # A kernel WireGuard/AmneziaWG socket has no owning process in ss, so ask the tunnel tools first.
+    for t in awg wg; do
+        have "$t" || continue
+        "$t" show all listen-port 2>/dev/null | awk -v p="$PORT" '$2 == p { f = 1 } END { exit !f }' && return 0
+    done
+    owner=$(sockets -lunp | awk -v p="$PORT" '{ n = split($4, a, ":"); if (a[n] == p) print }')
+    if printf '%s' "$owner" | grep -Eqi 'awg|amnezia|wireguard|wg' || [ -n "${LUCX_ASSUME_TUNNEL:-}" ]; then
+        return 0
+    fi
+    die "UDP port $PORT is already in use on this host, and the rules need it for the AWG client. Nothing was changed. Change the listen port of this client in the panel (the client's \"Listen port\"), then run this command again. If the port belongs to your AWG tunnel itself, run it again with LUCX_ASSUME_TUNNEL=1."
+}
+
+cron_drop() {
+    have crontab || return 0
+    crontab -l 2>/dev/null | grep -v '# lucx-spray' | crontab - 2>/dev/null
+    return 0
+}
+
+cron_add() {
+    have crontab || return 1
+    { crontab -l 2>/dev/null | grep -v '# lucx-spray'; for l in "$@"; do printf '%s # lucx-spray\n' "$l"; done; } | crontab -
+}
+
+files_common() {
+    put "$DIR/spray.nft.new" 644 <<'LUCX_EOF'
+# lucx-ui address pool rules: lane mirror, pick mirror, epoch 1
+add table inet lucx_spray
+delete table inet lucx_spray
+table inet lucx_spray {
+    set pool {
+        type ipv6_addr
+        flags interval
+        elements = { 2001:db8:1::/48 }
+    }
+    map s2a {
+        typeof udp sport : ip6 daddr
+        elements = {
+            20021 : 2001:db8:1:471c:8509:73ff:308d:7476,
+            20024 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20028 : 2001:db8:1:87e4:e979:e247:2ad3:af01,
+            20031 : 2001:db8:1:d275:346e:4811:28af:1fa5,
+        }
+    }
+    map s2p {
+        typeof udp sport : udp dport
+        elements = {
+            20021 : 40648,
+            20024 : 40796,
+            20028 : 40796,
+            20031 : 40648,
+        }
+    }
+    map pick {
+        typeof numgen random mod 4 : udp sport
+        elements = {
+            0 : 20021,
+            1 : 20024,
+            2 : 20028,
+            3 : 20031,
+        }
+    }
+    chain output {
+        type filter hook output priority raw; policy accept;
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 udp sport set numgen random mod 4 map @pick ip6 daddr set udp sport map @s2a udp dport set udp sport map @s2p counter comment "lucx mirror"
+    }
+    chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "wan" ip6 saddr @pool udp sport 40000-40999 udp dport @s2a notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx mirror reply"
+    }
+}
+LUCX_EOF
+}
+
+files_openwrt() {
+    put "$ROOT/etc/lucx/uci.sh" 755 <<'LUCX_EOF'
+#!/bin/sh
+# Load the rules in their own table after fw4, and accept the untracked pool replies on the WAN zone.
+uci -q delete firewall.lucx_spray_inc
+uci set firewall.lucx_spray_inc=include
+uci set firewall.lucx_spray_inc.type='nftables'
+uci set firewall.lucx_spray_inc.path='/etc/lucx/spray.nft'
+uci set firewall.lucx_spray_inc.position='ruleset-post'
+uci -q delete firewall.lucx_spray
+uci set firewall.lucx_spray=rule
+uci set firewall.lucx_spray.name='lucx-spray-replies'
+uci set firewall.lucx_spray.src='wan'
+uci set firewall.lucx_spray.proto='udp'
+uci set firewall.lucx_spray.family='ipv6'
+uci set firewall.lucx_spray.src_ip='2001:db8:1::1'
+uci set firewall.lucx_spray.src_port='51820'
+uci set firewall.lucx_spray.dest_port='51821'
+uci set firewall.lucx_spray.target='ACCEPT'
+uci commit firewall
+/etc/init.d/firewall reload
+LUCX_EOF
+:
+}
+
+files_linux() {
+    if [ "$HAS_SYSTEMD" = yes ]; then
+        put "$ROOT/etc/systemd/system/lucx-spray-load.service" 644 <<'LUCX_EOF'
+[Unit]
+Description=Load lucx spray rules
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'exec nft -f /etc/lucx/spray.nft'
+ExecStop=-/bin/sh -c 'nft delete table inet lucx_spray'
+
+[Install]
+WantedBy=multi-user.target
+LUCX_EOF
+    else
+        put "$ROOT/etc/lucx/rotate-loop.sh" 755 <<'LUCX_EOF'
+#!/bin/sh
+# lucx-ui: rotate the path every 30 seconds on a host with no systemd timers.
+while :; do
+    /etc/lucx/rotate.sh
+    sleep 30
+done
+LUCX_EOF
+    fi
+}
+
+
+install_openwrt() {
+    have uci || die "uci not found: this does not look like OpenWrt"
+    files_openwrt
+    sh "$DIR/uci.sh"
+    [ "$(uci -q get firewall.lucx_spray_inc.path)" = /etc/lucx/spray.nft ] || die "the firewall include was not created, see the output above"
+    if [ "$ROTATE" = yes ]; then
+        "$ROOT/etc/init.d/lucx-spray" enable
+        "$ROOT/etc/init.d/lucx-spray" restart
+    fi
+}
+
+install_linux() {
+    files_linux
+    nft -f "$DIR/spray.nft" || die "nft could not load the rules"
+    if [ "$HAS_SYSTEMD" = yes ]; then
+        systemctl daemon-reload
+        systemctl enable lucx-spray-load.service >/dev/null 2>&1
+        [ "$REFRESH" = yes ] && systemctl enable --now lucx-spray.timer >/dev/null 2>&1
+        [ "$ROTATE" = yes ] && systemctl enable --now lucx-rotate.timer >/dev/null 2>&1
+        return 0
+    fi
+    set -- "@reboot nft -f /etc/lucx/spray.nft"
+    [ "$REFRESH" = yes ] && set -- "$@" "*/10 * * * * /etc/lucx/refresh.sh"
+    [ "$ROTATE" = yes ] && set -- "$@" "@reboot nohup /etc/lucx/rotate-loop.sh >/dev/null 2>&1"
+    if cron_add "$@"; then
+        :
+    else
+        say "lucx: warning: neither systemd nor cron found, the rules are loaded now but will not survive a reboot"
+    fi
+    if [ "$ROTATE" = yes ]; then
+        pkill -f rotate-loop.sh 2>/dev/null
+        nohup "$DIR/rotate-loop.sh" >/dev/null 2>&1 &
+    fi
+}
+
+do_install() {
+    detect
+    need_root
+    have nft || die "nft not found: install nftables"
+    check_port
+    mkdir -p "$DIR" || die "cannot create $DIR"
+    files_common
+    out=$(nft -c -f "$DIR/spray.nft.new" 2>&1) || { rm -f "$DIR/spray.nft.new"; die "nft rejects the rules: $out"; }
+    mv "$DIR/spray.nft.new" "$DIR/spray.nft" || die "cannot install $DIR/spray.nft"
+    if [ "$OS" = openwrt ]; then install_openwrt; else install_linux; fi
+    printf '%s\n' "$PORT" > "$DIR/spray.port"
+    say "lucx: rules installed ($OS). The path is picked by the rules, the tunnel itself stays untouched."
+    if [ -n "$PORT" ] && [ "$PORT" != 0 ]; then
+        say "lucx: your AWG client must use ListenPort = $PORT (the exported client config already has it)."
+    fi
+}
+
+do_uninstall() {
+    detect
+    need_root
+    if have uci; then
+        uci -q delete firewall.lucx_spray_inc
+        uci -q delete firewall.lucx_spray
+        uci commit firewall
+        [ -x /etc/init.d/firewall ] && /etc/init.d/firewall reload
+    fi
+    if [ -x "$ROOT/etc/init.d/lucx-spray" ]; then
+        "$ROOT/etc/init.d/lucx-spray" disable
+        "$ROOT/etc/init.d/lucx-spray" stop
+    fi
+    if have systemctl; then
+        for u in lucx-spray.timer lucx-rotate.timer lucx-spray-load.service lucx-spray.service lucx-rotate.service; do
+            systemctl disable --now "$u" >/dev/null 2>&1
+        done
+    fi
+    pkill -f rotate-loop.sh 2>/dev/null
+    cron_drop
+    if have nft; then nft delete table inet "$TABLE" 2>/dev/null; fi
+    rm -f "$ROOT/etc/init.d/lucx-spray" "$ROOT"/etc/systemd/system/lucx-spray.service "$ROOT"/etc/systemd/system/lucx-spray.timer \
+        "$ROOT"/etc/systemd/system/lucx-rotate.service "$ROOT"/etc/systemd/system/lucx-rotate.timer "$ROOT"/etc/systemd/system/lucx-spray-load.service
+    have systemctl && systemctl daemon-reload >/dev/null 2>&1
+    rm -f "$DIR/spray.nft" "$DIR/spray.nft.new" "$DIR/uci.sh" "$DIR/refresh.sh" "$DIR/rotate.sh" "$DIR/rotate-loop.sh" "$DIR/spray.port"
+    rmdir "$DIR" 2>/dev/null
+    say "lucx: rules removed."
+}
+
+case "$MODE" in
+    install) do_install ;;
+    uninstall) do_uninstall ;;
+    *) say "usage: curl -fsSL URL | sh [-s -- --uninstall]"; exit 0 ;;
+esac

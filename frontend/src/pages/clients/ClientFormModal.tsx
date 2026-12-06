@@ -148,6 +148,7 @@ type Values = ClientFormValues & {
   wgKeepAlive: number | string | undefined;
   awgAllowedIPs: string;
   awgForwardedPorts: string;
+  awgListenPort: number | null;
   secret: string;
   adTag: string;
 };
@@ -189,6 +190,7 @@ const EMPTY: Values = {
   wgKeepAlive: '25',
   awgAllowedIPs: '',
   awgForwardedPorts: '',
+  awgListenPort: null,
   secret: '',
   adTag: '',
 };
@@ -409,6 +411,7 @@ export default function ClientFormModal({
         wgAllowedIPs: wgTunnelIPs ?? client.allowedIPs ?? '',
         awgAllowedIPs: awgTunnelIPs ?? client.allowedIPs ?? '',
         awgForwardedPorts: client.forwardedPorts || '',
+        awgListenPort: client.listenPort || null,
         wgKeepAlive: client.keepAlive,
         secret: client.secret || '',
         adTag: client.adTag || '',
@@ -888,6 +891,10 @@ export default function ClientFormModal({
       // has no host-level iptables layer to hang per-client DNAT off of.
       if (showAmneziawg || showAwg) {
         clientPayload.forwardedPorts = values.awgForwardedPorts.trim();
+      }
+      // Empty keeps the stored port; the server mints a hashed default for lane inbounds.
+      if (showAwg && Number(values.awgListenPort) > 0) {
+        clientPayload.listenPort = Number(values.awgListenPort);
       }
       // PersistentKeepalive: peer-level; AWG3 range ok; unchanged legacy and
       // cleared values ride the omitted key so the stored value survives
@@ -1620,6 +1627,15 @@ export default function ClientFormModal({
                               <InputNumber min={0} max={65535} style={{ width: '100%' }} />
                             )}
                           </FormField>
+                          {showAwg && (
+                            <FormField
+                              name="awgListenPort"
+                              label={t('pages.clients.awgListenPort')}
+                              tooltip={t('pages.clients.awgListenPortTip')}
+                            >
+                              <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+                            </FormField>
+                          )}
                           {(showAmneziawg || showAwg) && (
                             <FormField
                               name="awgForwardedPorts"

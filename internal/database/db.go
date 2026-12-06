@@ -200,7 +200,10 @@ func initModels() error {
 		}
 	}
 	// LUCX-HOOK: AWG outbound — client-mode AmneziaWG table.
-	if err := db.AutoMigrate(&model.AwgOutbound{}); err != nil {
+	if err := db.AutoMigrate(&model.AwgOutbound{}, &model.AwgOutboundLane{}); err != nil {
+		return err
+	}
+	if err := backfillAwgOutboundSprayColumns(); err != nil {
 		return err
 	}
 	if err := db.AutoMigrate(&model.SidecarOutbound{}); err != nil {
@@ -304,6 +307,9 @@ func initModels() error {
 		return err
 	}
 	if err := migrateSyncOrphanColumns(); err != nil {
+		return err
+	}
+	if err := migrateClientListenPortColumn(); err != nil {
 		return err
 	}
 	if err := migrateClientEmailLowerIndex(); err != nil {
@@ -491,6 +497,28 @@ func migrateClientResetWeekdayColumns() error {
 		}
 	}
 	return nil
+}
+
+// AutoMigrate adds the lane columns of AWG outbounds; an older SQLite leaves NULLs, which read as "no lane URL".
+func backfillAwgOutboundSprayColumns() error {
+	for _, q := range []string{
+		"UPDATE awg_outbounds SET spray_lane_url = '' WHERE spray_lane_url IS NULL",
+		"UPDATE awg_outbounds SET spray_pick = '' WHERE spray_pick IS NULL",
+		"UPDATE awg_outbounds SET spray_interval_sec = 0 WHERE spray_interval_sec IS NULL",
+	} {
+		if err := db.Exec(q).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AutoMigrate adds the column; the NULLs an older SQLite leaves read as "no port stored".
+func migrateClientListenPortColumn() error {
+	if !db.Migrator().HasColumn(&model.ClientRecord{}, "awg_listen_port") {
+		return nil
+	}
+	return db.Exec("UPDATE clients SET awg_listen_port = 0 WHERE awg_listen_port IS NULL").Error
 }
 
 // AutoMigrate adds the column; this only backfills the NULLs an older SQLite

@@ -1068,10 +1068,12 @@ type Client struct {
 	PreSharedKey        string           `json:"preSharedKey,omitempty"`
 	KeepAlive           *KeepAliveValue  `json:"keepAlive,omitempty"`      // Numeric values or AmneziaWG ranges; 0 disables, omission preserves.
 	ForwardedPorts      *string          `json:"forwardedPorts,omitempty"` // AmneziaWG port-forwarding spec, e.g. "80,443,8000-8100"; "" withdraws the forwards, omit to keep them
-	Secret              string           `json:"secret,omitempty" example:"ee1234567890abcdef1234567890abcd7777772e636c6f7564666c6172652e636f6d"`
-	AdTag               string           `json:"adTag,omitempty" example:"0123456789abcdef0123456789abcdef"`
-	Email               string           `json:"email"`   // Client email identifier
-	LimitIP             int              `json:"limitIp"` // IP limit for this client
+	// ListenPort is the UDP port the client's tunnel binds, which spray and mirror rules key on; 0 takes the hashed default.
+	ListenPort int    `json:"listenPort,omitempty" example:"51821"`
+	Secret     string `json:"secret,omitempty" example:"ee1234567890abcdef1234567890abcd7777772e636c6f7564666c6172652e636f6d"`
+	AdTag      string `json:"adTag,omitempty" example:"0123456789abcdef0123456789abcdef"`
+	Email      string `json:"email"`   // Client email identifier
+	LimitIP    int    `json:"limitIp"` // IP limit for this client
 	// LUCX-HOOK: HWID limit rides the wire so a limit set on the master
 	// reaches nodes — it lived only in the clients table row, so every node
 	// enforced unlimited (B4). ToRecord/ToClient copies must stay symmetrical.
@@ -1119,6 +1121,7 @@ type ClientRecord struct {
 	KeepAliveLegacy   int               `json:"-" gorm:"column:wg_keep_alive;default:0"`
 	KeepAliveRange    KeepAliveValue    `json:"-" gorm:"column:wg_keep_alive_range;type:text;default:''"`
 	ForwardedPorts    string            `json:"forwardedPorts" gorm:"column:wg_forwarded_ports"`
+	ListenPort        int               `json:"listenPort" gorm:"column:awg_listen_port;default:0"`
 	Secret            string            `json:"secret" gorm:"column:secret"`
 	AdTag             string            `json:"adTag" gorm:"column:ad_tag;default:''"`
 	LimitIP           int               `json:"limitIp" gorm:"column:limit_ip"`
@@ -1468,6 +1471,7 @@ func (c *Client) ToRecord() *ClientRecord {
 		PreSharedKey:     c.PreSharedKey,
 		KeepAlive:        keepAliveValue(c.KeepAlive),
 		ForwardedPorts:   c.ForwardedPortsSpec(),
+		ListenPort:       c.ListenPort,
 		Secret:           c.Secret,
 		AdTag:            c.AdTag,
 		NeverLogIPs:      c.NeverLogIPs,
@@ -1532,6 +1536,7 @@ func (r *ClientRecord) ToClient() *Client {
 		PreSharedKey:     r.PreSharedKey,
 		KeepAlive:        keepAlivePtr(r.KeepAlive),
 		ForwardedPorts:   nonEmptyForwardedPorts(r.ForwardedPorts),
+		ListenPort:       r.ListenPort,
 		Secret:           r.Secret,
 		AdTag:            r.AdTag,
 		NeverLogIPs:      r.NeverLogIPs,

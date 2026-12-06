@@ -66,6 +66,8 @@ export interface SprayRulesBundle {
   fallback: string;
   files: { path: string; content: string; exec: boolean }[];
   notes: string[];
+  install?: string;
+  installWget?: string;
 }
 
 export interface LaneStat {

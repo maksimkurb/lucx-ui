@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "HWID 上限",
       "fieldAdTag": "廣告標籤",
       "fieldGroup": "分組",
-      "changes": "變更"
+      "changes": "變更",
+      "awgListenPort": "監聽連接埠",
+      "awgListenPortTip": "客戶端隧道占用的 UDP 連接埠（ListenPort）。對於有 Spray 或 Mirror 通道的入站，它也用於路由器規則；不能是入站的連接埠，也不能落在通道範圍內。留空：伺服器會在 40000-60000 內指派一個固定連接埠。"
     },
     "groups": {
       "name": "名稱",
@@ -3196,7 +3198,17 @@
         "testOk": "隧道正常",
         "deleteConfirm": "確定刪除此 AWG outbound？",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "在本機為該出站套用設定檔的路徑規則；端點必須是位址池的正規位址。"
+        "sprayProfileTip": "在本機為該出站套用設定檔的路徑規則；端點必須是位址池的正規位址。",
+        "sprayLaneUrl": "訂閱中的通道 URL",
+        "sprayLaneUrlTip": "選填。伺服器面板中訂閱的 spray.json 位址，或訂閱位址本身。面板接著每 5 分鐘從伺服器取得通道、S4 和客戶端監聽連接埠並自行套用規則，不需要設定檔。",
+        "sprayPick": "路徑選擇",
+        "sprayPickTip": "規則如何選擇路徑：spray 和 canonical 預設依每個封包，mirror 依來源連接埠。「依間隔」以計時器切換路徑。",
+        "sprayPickDefault": "通道預設",
+        "listenPort": "監聽連接埠（來自伺服器）",
+        "listenPortTip": "取自伺服器面板中該客戶端的監聽連接埠。若要變更，請在該處編輯客戶端。",
+        "laneStatus": "通道",
+        "laneFetched": "取得時間：{{time}}",
+        "laneWaiting": "等待首次取得"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,9 +3868,9 @@
         "n": "每個主機的位址數",
         "format": "防火牆",
         "v6": "IPv6 規則",
-        "wan": "網際網路介面",
-        "clientListen": "WireGuard 用戶端連接埠",
-        "s4": "AWG 的 S4 值",
+        "wan": "網際網路介面（選填）",
+        "clientListen": "客戶端監聽連接埠",
+        "s4": "AWG S4 值",
         "fetchUrl": "供 cron 使用的規則 URL（選填）",
         "remote4": "中介商伺服器 IPv4",
         "remote6": "中介商伺服器 IPv6",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive（秒）",
         "wgListenPort": "監聽連接埠",
         "defaultEgress": "用於本伺服器的出站 IPv6",
-        "target": "AWG 出站使用的通道（選填）"
+        "target": "AWG 出站使用的通道（選填）",
+        "overrideS4": "覆寫 S4"
       },
       "tip": {
         "conntrack": "最多 {{n}} 筆 conntrack 記錄。",
@@ -3926,11 +3939,12 @@
         "laneRules": "要產生規則的通道。請先在「入站通道」分頁建立通道。必填，但為用戶端訂閱產生時除外：此時留空表示該用戶端的所有通道。",
         "format": "裝置的防火牆：OpenWrt 路由器選 OpenWrt (fw4)，一般 Linux 選 nftables 或 iptables。範例：OpenWrt。",
         "v6": "同時為 IPv6 位址寫入規則。僅當裝置沒有 IPv6 時才關閉。",
-        "wan": "路由器面向網際網路的網路介面名稱，例如 wan 或 eth0。留空：任意介面，除非路由器有多條上行線路，否則沒問題。",
-        "clientListen": "路由器上 WireGuard 用戶端的固定本機 UDP 連接埠，例如 51821（其 ListenPort）。mirror 和 spray 會改寫來源連接埠，因此需要它。0：不使用。",
-        "s4": "從用戶端的 AmneziaWG 2.0 設定中複製 S4 值；它決定規則從何處讀取工作階段雜湊。沒有則填 0。",
+        "wan": "選填。只會替回覆規則加上入介面條件。除非路由器有多條 WAN 或使用策略路由，否則留空；此時請填入隧道流量進入的介面，例如 wan 或 eth0。",
+        "clientListen": "路由器上 AWG 客戶端監聽的 UDP 連接埠（其 ListenPort）。對於客戶端的訂閱，會從面板中該客戶端的設定填入；僅在需要覆寫時才輸入。mirror 和 spray 需要它。",
+        "s4": "預設從該通道的 AWG 入站取得 S4，因此一律與伺服器一致。僅在開啟「覆寫 S4」時使用。",
         "fetchUrl": "路由器透過 cron 下載規則的位址，使規則保持最新，例如 https://panel.example.com/sub/<subId>/spray.nft。留空：規則只產生一次，由您手動安裝。",
-        "target": "僅當 AWG 出站使用此設定檔時才需要：選擇它連線的伺服器通道（本機或節點上）。目標決定通道類型，因此「通道模式」欄位會隱藏。訂閱主機請留空：通道由主機的入站決定。"
+        "target": "僅當 AWG 出站使用此設定檔時才需要：選擇它連線的伺服器通道（本機或節點上）。目標決定通道類型，因此「通道模式」欄位會隱藏。訂閱主機請留空：通道由主機的入站決定。",
+        "overrideS4": "僅在必須手動設定該值時才開啟，例如伺服器的入站不在此面板中。"
       },
       "state": {
         "up": "執行中",
@@ -3991,7 +4005,14 @@
         "inbound": "請從清單中選擇入站",
         "pool": "請選擇位址池；請先在「位址池」分頁建立",
         "laneRules": "請選擇通道；請先在「入站通道」分頁建立"
-      }
+      },
+      "advanced": "進階",
+      "installTitle": "安裝到路由器",
+      "installHint": "在路由器或 Linux 主機上以 root 執行一條指令。它會安裝規則、自動更新，選擇「依間隔」時還會安裝輪替。如果連接埠被占用，腳本會顯示訊息並停止，不做任何變更。",
+      "installCurl": "curl",
+      "installWget": "沒有 curl 的 OpenWrt（wget）",
+      "installUninstall": "移除規則",
+      "filesTitle": "檔案（手動安裝）"
     }
   },
   "tgbot": {

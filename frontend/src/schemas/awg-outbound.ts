@@ -64,6 +64,8 @@ export const AwgOutboundSettingsSchema = z.object({
   // Outer-leg source pin for multi-IP hosts: rendered as a `ip route … src`
   // PostUp hook when the endpoint is a literal IP; empty = kernel default.
   sourceIP: z.string().default(''),
+  // Only parseConf fills it, from the lane comment of a subscription config; the form moves it to the row.
+  sprayLaneUrl: z.string().optional(),
 });
 
 export const AwgOutboundSchema = z.object({
@@ -73,14 +75,27 @@ export const AwgOutboundSchema = z.object({
   enable: z.boolean().default(true),
   settings: z.string().default(''),
   sprayProfileId: z.number().int().default(0),
+  sprayLaneUrl: z.string().default(''),
+  sprayPick: z.string().default(''),
+  sprayIntervalSec: z.number().int().default(0),
   created_at: z.number(),
   updated_at: z.number(),
 });
 
 // List payload = DB row plus a human-readable Status string derived from the
 // live kernel interface by the controller's list handler (see Task 6).
+export const SprayLaneStatusSchema = z.object({
+  fetchedAt: z.number().default(0),
+  checkedAt: z.number().default(0),
+  error: z.string().optional(),
+  lane: z.string().optional(),
+  epoch: z.number().optional(),
+  listenPort: z.number().optional(),
+});
+
 export const AwgOutboundRowSchema = AwgOutboundSchema.extend({
   status: z.string().default(''),
+  sprayLane: SprayLaneStatusSchema.optional(),
 });
 
 export const AwgOutboundStatusSchema = z.object({
@@ -99,6 +114,7 @@ export const AwgOutboundTestSchema = z.object({
 
 export type AwgOutboundSettings = z.infer<typeof AwgOutboundSettingsSchema>;
 export type AwgOutbound = z.infer<typeof AwgOutboundSchema>;
+export type SprayLaneStatus = z.infer<typeof SprayLaneStatusSchema>;
 export type AwgOutboundRow = z.infer<typeof AwgOutboundRowSchema>;
 export type AwgOutboundStatus = z.infer<typeof AwgOutboundStatusSchema>;
 export type AwgOutboundTest = z.infer<typeof AwgOutboundTestSchema>;

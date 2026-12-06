@@ -61,7 +61,7 @@ uci commit firewall
 %s`, map[bool]string{true: "ipv6", false: "ipv4"}[p.V6], p.canonical(), p.ServerPort, destPortLine(p), cronLines(p)), Exec: true},
 		)
 		if p.FetchURL != "" {
-			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p, "wget -qO"), Exec: true})
+			b.Files = append(b.Files, File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true})
 		}
 		if p.Pick == addrpool.PickInterval {
 			b.Files = append(b.Files, File{Path: "/etc/lucx/rotate.sh", Content: rotateScript(p), Exec: true},
@@ -78,7 +78,7 @@ uci commit firewall
 		}
 		if p.FetchURL != "" {
 			b.Files = append(b.Files,
-				File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p, "curl -fsSo"), Exec: true},
+				File{Path: "/etc/lucx/refresh.sh", Content: refreshScript(p), Exec: true},
 				File{Path: "/etc/systemd/system/lucx-spray.service", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Service]\nType=oneshot\nExecStart=/etc/lucx/refresh.sh\n"},
 				File{Path: "/etc/systemd/system/lucx-spray.timer", Content: "[Unit]\nDescription=Refresh lucx spray rules\n\n[Timer]\nOnBootSec=30\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n"},
 			)
@@ -171,12 +171,18 @@ func destPortLine(p Params) string {
 }
 
 // refreshScript swaps rules in only after nft -c accepts the download, which sits next to the
-// target so the final mv is a rename, never a copy across filesystems.
-func refreshScript(p Params, fetch string) string {
+// target so the final mv is a rename, never a copy across filesystems. The URL carries the
+// subscription id, so curl reads it from stdin and keeps it out of the process list.
+func refreshScript(p Params) string {
 	return fmt.Sprintf(`#!/bin/sh
 tmp=/etc/lucx/.spray.nft.new
-%s "$tmp" '%s' || { rm -f "$tmp"; exit 1; }
+url='%s'
+if command -v curl >/dev/null 2>&1; then
+    printf 'url = "%%s"\n' "$url" | curl -fsS -K - -o "$tmp"
+else
+    wget -qO "$tmp" "$url"
+fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
-`, fetch, p.FetchURL)
+`, p.FetchURL)
 }

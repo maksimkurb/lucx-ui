@@ -7,6 +7,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -21,19 +22,23 @@ import (
 
 // SprayRulesRequest asks for the client rules of one inbound lane.
 type SprayRulesRequest struct {
-	LaneId       int    `json:"laneId" form:"laneId" validate:"required" example:"1"`
-	Format       string `json:"format" form:"format" validate:"oneof=openwrt nft iptables" example:"openwrt"`
-	V6           bool   `json:"v6" form:"v6" example:"true"`
-	Pick         string `json:"pick" form:"pick" example:"packet"`
-	IntervalSec  int    `json:"intervalSec" form:"intervalSec" example:"30"`
+	LaneId      int    `json:"laneId" form:"laneId" validate:"required" example:"1"`
+	Format      string `json:"format" form:"format" validate:"oneof=openwrt nft iptables" example:"openwrt"`
+	V6          bool   `json:"v6" form:"v6" example:"true"`
+	Pick        string `json:"pick" form:"pick" example:"packet"`
+	IntervalSec int    `json:"intervalSec" form:"intervalSec" example:"30"`
+	// WanDev is optional: it only adds iifname to the reply rule (several WANs, policy routing).
 	WanDev       string `json:"wanDev" form:"wanDev" example:"wan"`
 	ClientListen int    `json:"clientListen" form:"clientListen" example:"51821"`
-	S4           int    `json:"s4" form:"s4" example:"0"`
-	FetchURL     string `json:"fetchUrl" form:"fetchUrl" example:""`
+	// S4 overrides the S4 of the AWG inbound; 0 takes it from the inbound.
+	S4       int    `json:"s4" form:"s4" example:"0"`
+	FetchURL string `json:"fetchUrl" form:"fetchUrl" example:""`
 	// SubId makes the server build the fetch URL of the subscription from the other fields.
 	SubId string `json:"subId" form:"subId" example:""`
 	// Host is the host the panel was reached on; it is only a fallback for the subscription base URL.
 	Host string `json:"-" form:"-"`
+	// scopeSub names the subscription whose client supplies the default listen port.
+	scopeSub string
 }
 
 // SprayRulesService renders client rule bundles from the stored lanes.
@@ -41,23 +46,50 @@ type SprayRulesService struct{}
 
 // Build renders the bundle for req at time now (unix seconds).
 func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippet.Bundle, error) {
+	p, install, err := s.params(req, now)
+	if err != nil {
+		return spraysnippet.Bundle{}, err
+	}
+	b, err := spraysnippet.Render(p)
+	if err != nil {
+		return b, err
+	}
+	b.Install, b.InstallWget = install.curl, install.wget
+	return b, nil
+}
+
+// BuildInstaller renders the one-file installer (spray.sh) for req.
+func (s *SprayRulesService) BuildInstaller(req SprayRulesRequest, now int64) (string, error) {
+	p, _, err := s.params(req, now)
+	if err != nil {
+		return "", err
+	}
+	return spraysnippet.RenderInstaller(p)
+}
+
+type installCmds struct{ curl, wget string }
+
+func (s *SprayRulesService) params(req SprayRulesRequest, now int64) (spraysnippet.Params, installCmds, error) {
+	var none installCmds
+	var zero spraysnippet.Params
 	if req.SubId != "" {
 		if err := s.checkSubLane(&req); err != nil {
-			return spraysnippet.Bundle{}, err
+			return zero, none, err
 		}
 	}
 	var l model.InboundLane
 	if err := database.GetDB().First(&l, req.LaneId).Error; err != nil {
-		return spraysnippet.Bundle{}, fmt.Errorf("lane %d does not exist", req.LaneId)
+		return zero, none, fmt.Errorf("lane %d does not exist", req.LaneId)
 	}
 	var ib model.Inbound
 	if err := database.GetDB().First(&ib, l.InboundId).Error; err != nil {
-		return spraysnippet.Bundle{}, fmt.Errorf("inbound %d does not exist", l.InboundId)
+		return zero, none, fmt.Errorf("inbound %d does not exist", l.InboundId)
 	}
 	spec, err := (&AddressPoolService{}).Resolve(l.PoolId)
 	if err != nil {
-		return spraysnippet.Bundle{}, err
+		return zero, none, err
 	}
+	explicitS4, explicitListen := req.S4, req.ClientListen
 	mode := addrpool.Mode(req.Pick)
 	if mode == "" {
 		mode = defaultPick(addrpool.Lane(l.Lane))
@@ -65,16 +97,67 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 	if req.IntervalSec == 0 {
 		req.IntervalSec = 30
 	}
-	if req.SubId != "" && req.FetchURL == "" {
-		req.FetchURL = s.fetchURL(req)
+	var install installCmds
+	if req.SubId != "" {
+		fetch := req
+		fetch.ClientListen, fetch.S4 = explicitListen, explicitS4
+		if req.FetchURL == "" {
+			req.FetchURL = s.fetchURL(fetch)
+		}
+		u := s.subURL(fetch, "spray.sh", false)
+		install = installCmds{curl: "curl -fsSL '" + u + "' | sh", wget: "wget -qO- '" + u + "' | sh"}
 	}
-	return spraysnippet.Render(spraysnippet.Params{
+	if req.S4 <= 0 {
+		req.S4 = inboundS4(&ib)
+	}
+	if req.ClientListen <= 0 {
+		req.ClientListen = subClientListen(firstNonEmpty(req.SubId, req.scopeSub), ib.Id, l.Lane != string(addrpool.LaneCanonical))
+	}
+	return spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
 		Spec: spec, Cfg: laneConfig(&l), Plan: lanePlan(&l, spec),
 		Epoch:      addrpool.EffectiveEpoch(l.Epoch, l.EpochStart, l.EpochPeriod, now),
 		ServerPort: ib.Port, ClientListen: req.ClientListen, WanDev: req.WanDev,
 		IntervalSec: req.IntervalSec, S4: req.S4, FetchURL: req.FetchURL,
-	})
+	}, install, nil
+}
+
+// inboundS4 is the S4 pad of an AWG inbound: the client and the server must use the same one.
+func inboundS4(ib *model.Inbound) int {
+	var st struct {
+		S4 int `json:"s4"`
+	}
+	if ib.Protocol != model.AWG || json.Unmarshal([]byte(ib.Settings), &st) != nil || st.S4 < 0 {
+		return 0
+	}
+	return st.S4
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// subClientListen is the listen port of the client of subId on inbound ib (0 when the subscription is unknown); mint stores the default of a client without one.
+func subClientListen(subId string, ibId int, mint bool) int {
+	if subId == "" {
+		return 0
+	}
+	var rec model.ClientRecord
+	if err := database.GetDB().Joins("JOIN client_inbounds ON client_inbounds.client_id = clients.id").
+		Where("clients.sub_id = ? AND client_inbounds.inbound_id = ?", subId, ibId).Order("clients.id").First(&rec).Error; err != nil {
+		return 0
+	}
+	if !mint {
+		return rec.ListenPort
+	}
+	p, err := EffectiveClientListen(&rec)
+	if err != nil {
+		return 0
+	}
+	return p
 }
 
 func defaultPick(l addrpool.Lane) addrpool.Mode {
@@ -125,6 +208,11 @@ func (s *SprayRulesService) checkSubLane(req *SprayRulesRequest) error {
 
 // fetchURL is the address a router refetches its rules from: the subscription of subId with every parameter.
 func (s *SprayRulesService) fetchURL(req SprayRulesRequest) string {
+	return s.subURL(req, "spray.nft", true)
+}
+
+// subURL is the address of a file of the subscription of req.SubId with the parameters of the request.
+func (s *SprayRulesService) subURL(req SprayRulesRequest, file string, withFormat bool) string {
 	ss := &SettingService{}
 	base, _ := ss.GetSubURI()
 	if base == "" {
@@ -135,7 +223,9 @@ func (s *SprayRulesService) fetchURL(req SprayRulesRequest) string {
 		base += "/"
 	}
 	v := url.Values{}
-	v.Set("format", req.Format)
+	if withFormat {
+		v.Set("format", req.Format)
+	}
 	if !req.V6 {
 		v.Set("v6", "0")
 	}
@@ -155,7 +245,7 @@ func (s *SprayRulesService) fetchURL(req SprayRulesRequest) string {
 	if req.S4 > 0 {
 		v.Set("s4", strconv.Itoa(req.S4))
 	}
-	return base + url.PathEscape(req.SubId) + "/spray.nft?" + v.Encode()
+	return base + url.PathEscape(req.SubId) + "/" + file + "?" + v.Encode()
 }
 
 // ForSubId finds the first enabled class B lane (optionally laneId) on the inbounds of the client with subId.
@@ -165,5 +255,6 @@ func (s *SprayRulesService) ForSubId(subId string, laneId int, req SprayRulesReq
 		return spraysnippet.Bundle{}, err
 	}
 	req.LaneId = lanes[0].Id
+	req.scopeSub = subId
 	return s.Build(req, time.Now().Unix())
 }

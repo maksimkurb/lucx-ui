@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "HWID limiti",
       "fieldAdTag": "Reklam etiketi",
       "fieldGroup": "Grup",
-      "changes": "Değişiklikler"
+      "changes": "Değişiklikler",
+      "awgListenPort": "Dinleme portu",
+      "awgListenPortTip": "İstemcinin tünelinin kullandığı UDP portu (ListenPort). Spray veya Mirror şeridi olan bir gelen bağlantıda yönlendirici kurallarında da kullanılır; bir gelen bağlantının portu olamaz ve şerit aralığına düşemez. Boş: sunucu 40000-60000 arasında sabit bir port atar."
     },
     "groups": {
       "name": "İsim",
@@ -3196,7 +3198,17 @@
         "testOk": "Tünel sağlam",
         "deleteConfirm": "Bu AWG outbound silinsin mi?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Profilin yol kurallarını bu makinede outbound için uygular; uç nokta havuzun kanonik adresi olmalıdır."
+        "sprayProfileTip": "Profilin yol kurallarını bu makinede outbound için uygular; uç nokta havuzun kanonik adresi olmalıdır.",
+        "sprayLaneUrl": "Abonelikten şerit URL'si",
+        "sprayLaneUrlTip": "İsteğe bağlı. Sunucu panelindeki aboneliğin spray.json adresi veya abonelik adresinin kendisi. Panel o zaman şeridi, S4'ü ve istemci dinleme portunu her 5 dakikada bir sunucudan alır ve kuralları kendisi uygular; profil gerekmez.",
+        "sprayPick": "Yol seçimi",
+        "sprayPickTip": "Kuralların yolu nasıl seçtiği: spray ve canonical için varsayılan olarak paket başına, mirror için kaynak portuna göre. «Aralıklı» yolu zamanlayıcıyla değiştirir.",
+        "sprayPickDefault": "Şerit varsayılanı",
+        "listenPort": "Dinleme portu (sunucudan)",
+        "listenPortTip": "Sunucu panelindeki istemcinin dinleme portundan alınır. Değiştirmek için istemciyi orada düzenleyin.",
+        "laneStatus": "Şerit",
+        "laneFetched": "Alındı: {{time}}",
+        "laneWaiting": "İlk alma bekleniyor"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Host başına adres",
         "format": "Güvenlik duvarı",
         "v6": "IPv6 kuralları",
-        "wan": "İnternet arayüzü",
-        "clientListen": "WireGuard istemci portu",
+        "wan": "İnternet arayüzü (isteğe bağlı)",
+        "clientListen": "İstemci dinleme portu",
         "s4": "AWG S4 değeri",
         "fetchUrl": "Cron için kural URL'si (isteğe bağlı)",
         "remote4": "Sağlayıcı sunucusunun IPv4'ü",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (saniye)",
         "wgListenPort": "Dinleme portu",
         "defaultEgress": "Bu sunucunun giden IPv6 trafiği için kullan",
-        "target": "AWG çıkışı için şerit (isteğe bağlı)"
+        "target": "AWG çıkışı için şerit (isteğe bağlı)",
+        "overrideS4": "S4'ü geçersiz kıl"
       },
       "tip": {
         "conntrack": "En fazla {{n}} conntrack girdisi.",
@@ -3926,11 +3939,12 @@
         "laneRules": "Kuralları oluşturulacak şerit. Önce Gelen şeritleri sekmesinde şerit oluşturun. Zorunlu; istemci aboneliği için oluştururken boş, istemcinin şeritleri demektir.",
         "format": "Cihazın güvenlik duvarı: OpenWrt yönlendiriciler için OpenWrt (fw4), sıradan Linux için nftables veya iptables. Örnek: OpenWrt.",
         "v6": "IPv6 adresleri için de kural yazar. Yalnızca cihazda IPv6 yoksa kapatın.",
-        "wan": "Yönlendiricinin internete bakan ağ arayüzünün adı, örneğin wan veya eth0. Boş: herhangi bir arayüz; yönlendiricide birden fazla uplink yoksa sorun olmaz.",
-        "clientListen": "Yönlendiricideki WireGuard istemcisinin sabit yerel UDP portu, örneğin 51821 (ListenPort değeri). mirror ve spray kaynak portunu yeniden yazdığı için buna ihtiyaç duyar. 0: kullanılmaz.",
-        "s4": "S4 değerini istemcinin AmneziaWG 2.0 yapılandırmasından kopyalayın; kuralların oturum karmasını okuduğu yeri kaydırır. Yoksa 0.",
+        "wan": "İsteğe bağlı. Yanıt kuralına yalnızca gelen arayüz koşulu ekler. Yönlendiricide birden çok WAN yoksa veya policy routing kullanılmıyorsa boş bırakın; aksi halde tünel trafiğinin geldiği arayüzü, örneğin wan veya eth0, girin.",
+        "clientListen": "Yönlendiricideki AWG istemcisinin dinlediği UDP portu (ListenPort). Bir istemcinin aboneliği için panelde istemcinin ayarlarından doldurulur; yalnızca geçersiz kılmak için değer yazın. Mirror ve spray buna ihtiyaç duyar.",
+        "s4": "Varsayılan olarak S4, şeridin AWG gelen bağlantısından alınır, bu yüzden sunucuyla her zaman aynıdır. Yalnızca «S4'ü geçersiz kıl» açıkken kullanılır.",
         "fetchUrl": "Yönlendiricinin kuralları güncel kalsın diye cron ile indirdiği adres, örneğin https://panel.example.com/sub/<subId>/spray.nft. Boş: kurallar bir kez oluşturulur ve elle kurarsınız.",
-        "target": "Yalnızca bir AWG çıkışı bu profili kullanıyorsa gerekir: çıkışın bağlandığı sunucu şeridini (yerel veya bir düğümde) seçin. Hedef şerit türünü belirler, bu yüzden Şerit alanı gizlenir. Abonelik ana bilgisayarları için boş bırakın: şerit, ana bilgisayarın gelen bağlantısından bulunur."
+        "target": "Yalnızca bir AWG çıkışı bu profili kullanıyorsa gerekir: çıkışın bağlandığı sunucu şeridini (yerel veya bir düğümde) seçin. Hedef şerit türünü belirler, bu yüzden Şerit alanı gizlenir. Abonelik ana bilgisayarları için boş bırakın: şerit, ana bilgisayarın gelen bağlantısından bulunur.",
+        "overrideS4": "Yalnızca değeri elle vermeniz gerekiyorsa açın, örneğin gelen bağlantısı bu panelde olmayan bir sunucu için."
       },
       "state": {
         "up": "Çalışıyor",
@@ -3991,7 +4005,14 @@
         "inbound": "Listeden bir gelen bağlantı seçin",
         "pool": "Bir havuz seçin; önce Havuzlar sekmesinde oluşturun",
         "laneRules": "Bir şerit seçin; önce Gelen şeritleri sekmesinde oluşturun"
-      }
+      },
+      "advanced": "Gelişmiş",
+      "installTitle": "Yönlendiriciye kurulum",
+      "installHint": "Yönlendiricide veya Linux sunucusunda root olarak tek bir komut çalıştırın. Kuralları, otomatik güncellemeyi ve «Aralıklı» seçimi için döndürmeyi kurar. Port doluysa bir iletiyle durur ve hiçbir şeyi değiştirmez.",
+      "installCurl": "curl",
+      "installWget": "curl olmayan OpenWrt (wget)",
+      "installUninstall": "Kuralları kaldır",
+      "filesTitle": "Dosyalar (elle kurulum)"
     }
   },
   "tgbot": {

@@ -117,7 +117,12 @@ uci commit firewall
 ### /etc/lucx/refresh.sh
 #!/bin/sh
 tmp=/etc/lucx/.spray.nft.new
-wget -qO "$tmp" 'https://example.com/sub/abc/spray.nft' || { rm -f "$tmp"; exit 1; }
+url='https://example.com/sub/abc/spray.nft'
+if command -v curl >/dev/null 2>&1; then
+    printf 'url = "%s"\n' "$url" | curl -fsS -K - -o "$tmp"
+else
+    wget -qO "$tmp" "$url"
+fi || { rm -f "$tmp"; exit 1; }
 nft -c -f "$tmp" || { rm -f "$tmp"; exit 1; }
 mv "$tmp" /etc/lucx/spray.nft && nft -f /etc/lucx/spray.nft
 ### notes

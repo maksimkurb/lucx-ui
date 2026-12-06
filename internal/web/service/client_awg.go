@@ -899,6 +899,9 @@ func BuildAwgClientConf(inbound *model.Inbound, client *model.Client, endpointHo
 	fmt.Fprintf(&b, "Address = %s\n", address)
 	fmt.Fprintf(&b, "DNS = %s\n", dns)
 	fmt.Fprintf(&b, "MTU = %d\n", mtu)
+	if lp := AwgClientListenPort(inbound, client.Email, client.ListenPort); lp > 0 {
+		fmt.Fprintf(&b, "ListenPort = %d\n", lp)
+	}
 	if obf = strings.TrimSpace(obf); obf != "" {
 		b.WriteString(obf)
 		if !strings.HasSuffix(obf, "\n") {

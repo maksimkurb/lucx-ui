@@ -1673,7 +1673,9 @@
       "fieldLimitHwid": "Limit HWID",
       "fieldAdTag": "Reklamný štítok",
       "fieldGroup": "Skupina",
-      "changes": "Zmeny"
+      "changes": "Zmeny",
+      "awgListenPort": "Port počúvania",
+      "awgListenPortTip": "UDP port, ktorý obsadí tunel klienta (ListenPort). Pri prichádzajúcom pripojení s pruhom Spray alebo Mirror sa používa aj v pravidlách routera; nesmie byť portom prichádzajúceho pripojenia ani ležať v rozsahu pruhu. Prázdne: server pridelí pevný port z rozsahu 40000-60000."
     },
     "groups": {
       "name": "Názov",
@@ -3322,7 +3324,17 @@
         "testOk": "Tunnel OK",
         "deleteConfirm": "Delete this AWG outbound?",
         "sectionTitle": "AmneziaWG (LucX)",
-        "sprayProfileTip": "Použije pravidlá ciest profilu na tomto stroji pre outbound; koncový bod musí byť kanonická adresa poolu."
+        "sprayProfileTip": "Použije pravidlá ciest profilu na tomto stroji pre outbound; koncový bod musí byť kanonická adresa poolu.",
+        "sprayLaneUrl": "URL pruhu z predplatného",
+        "sprayLaneUrlTip": "Voliteľné. Adresa spray.json predplatného v paneli servera alebo samotná adresa predplatného. Panel potom každých 5 minút získa zo servera pruh, S4 a port klienta a pravidlá použije sám; profil netreba.",
+        "sprayPick": "Výber cesty",
+        "sprayPickTip": "Ako pravidlá vyberajú cestu: predvolene na každý paket pri spray a canonical, podľa zdrojového portu pri mirror. «Podľa intervalu» mení cestu časovačom.",
+        "sprayPickDefault": "Predvolené pre pruh",
+        "listenPort": "Port počúvania (zo servera)",
+        "listenPortTip": "Preberá sa z portu počúvania klienta v paneli servera. Ak ho chcete zmeniť, upravte tam klienta.",
+        "laneStatus": "Pruh",
+        "laneFetched": "Získané: {{time}}",
+        "laneWaiting": "Čaká sa na prvé získanie"
       },
       "sidecarOutbound": {
         "add": "Add sidecar outbound",
@@ -3856,8 +3868,8 @@
         "n": "Adries na hosta",
         "format": "Firewall",
         "v6": "Pravidlá IPv6",
-        "wan": "Rozhranie do internetu",
-        "clientListen": "Port klienta WireGuard",
+        "wan": "Rozhranie do internetu (voliteľné)",
+        "clientListen": "Port počúvania klienta",
         "s4": "Hodnota S4 v AWG",
         "fetchUrl": "URL pravidiel pre cron (voliteľné)",
         "remote4": "IPv4 servera sprostredkovateľa",
@@ -3874,7 +3886,8 @@
         "wgKeepalive": "Keepalive (sekundy)",
         "wgListenPort": "Port počúvania",
         "defaultEgress": "Použiť pre odchádzajúce IPv6 tohto servera",
-        "target": "Pruh pre AWG výstup (nepovinné)"
+        "target": "Pruh pre AWG výstup (nepovinné)",
+        "overrideS4": "Prepísať S4"
       },
       "tip": {
         "conntrack": "Najviac {{n}} záznamov conntrack.",
@@ -3926,11 +3939,12 @@
         "laneRules": "Pruh, pre ktorý sa majú vytvoriť pravidlá. Najprv vytvorte pruhy na karte Pruhy príchodzích. Povinné, okrem generovania pre predplatné klienta: prázdne potom znamená pruhy klienta.",
         "format": "Firewall zariadenia: OpenWrt (fw4) pre smerovače s OpenWrt, nftables alebo iptables pre bežný Linux. Príklad: OpenWrt.",
         "v6": "Zapíše pravidlá aj pre adresy IPv6. Vypnite, len ak zariadenie nemá IPv6.",
-        "wan": "Názov sieťového rozhrania smerovača smerujúceho do internetu, napríklad wan alebo eth0. Prázdne: ľubovoľné rozhranie, čo je v poriadku, ak smerovač nemá viac uplinkov.",
-        "clientListen": "Pevný lokálny UDP port klienta WireGuard na smerovači, napríklad 51821 (jeho ListenPort). Mirror a spray prepisujú zdrojový port, preto ho potrebujú. 0: nepoužíva sa.",
-        "s4": "Skopírujte hodnotu S4 z konfigurácie klienta AmneziaWG 2.0; posúva miesto, odkiaľ pravidlá čítajú hash relácie. 0, ak žiadna nie je.",
+        "wan": "Voliteľné. Len pridá do pravidla odpovede podmienku podľa vstupného rozhrania. Nechajte prázdne, ak router nemá viac WAN ani nepoužíva policy routing; inak zadajte rozhranie, na ktoré prichádza prevádzka tunela, napríklad wan alebo eth0.",
+        "clientListen": "UDP port, na ktorom počúva AWG klient na routeri (jeho ListenPort). Pre predplatné klienta sa dopĺňa z nastavení klienta v paneli; hodnotu zadávajte iba na prepísanie. Mirror a spray ho potrebujú.",
+        "s4": "Predvolene sa S4 berie z AWG prichádzajúceho pripojenia pruhu, takže vždy zodpovedá serveru. Použije sa iba pri zapnutom «Prepísať S4».",
         "fetchUrl": "Adresa, z ktorej smerovač cez cron sťahuje pravidlá, aby boli aktuálne, napríklad https://panel.example.com/sub/<subId>/spray.nft. Prázdne: pravidlá sa vygenerujú raz a nainštalujete ich ručne.",
-        "target": "Potrebné len vtedy, ak tento profil používa AWG výstup: vyberte pruh servera (lokálny alebo na uzle), ku ktorému sa pripája. Cieľ určuje typ pruhu, preto je pole Pruh skryté. Pri hostiteľoch predplatného nechajte prázdne: pruh sa nájde podľa vstupu hostiteľa."
+        "target": "Potrebné len vtedy, ak tento profil používa AWG výstup: vyberte pruh servera (lokálny alebo na uzle), ku ktorému sa pripája. Cieľ určuje typ pruhu, preto je pole Pruh skryté. Pri hostiteľoch predplatného nechajte prázdne: pruh sa nájde podľa vstupu hostiteľa.",
+        "overrideS4": "Zapnite iba vtedy, ak musíte hodnotu zadať ručne, napríklad pre server, ktorého prichádzajúce pripojenie nie je v tomto paneli."
       },
       "state": {
         "up": "Beží",
@@ -3991,7 +4005,14 @@
         "inbound": "Vyberte vstup zo zoznamu",
         "pool": "Vyberte pool; najprv ho vytvorte na karte Pooly",
         "laneRules": "Vyberte pruh; najprv ho vytvorte na karte Pruhy príchodzích"
-      }
+      },
+      "advanced": "Rozšírené",
+      "installTitle": "Inštalácia na router",
+      "installHint": "Spustite jeden príkaz ako root na routeri alebo linuxovom hostiteľovi. Nainštaluje pravidlá, automatickú aktualizáciu a pre voľbu «Podľa intervalu» aj rotáciu. Ak je port obsadený, skončí s hlásením a nič nezmení.",
+      "installCurl": "curl",
+      "installWget": "OpenWrt bez curl (wget)",
+      "installUninstall": "Odstrániť pravidlá",
+      "filesTitle": "Súbory (ručná inštalácia)"
     }
   },
   "tgbot": {

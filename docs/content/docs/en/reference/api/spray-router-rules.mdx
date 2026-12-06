@@ -1,10 +1,21 @@
 ---
 title: Spray router rules
-description: Renders the client-side firewall rules of an inbound lane for a
+description: 'Renders the client-side firewall rules of an inbound lane for a
   router or host that has no spray logic of its own (OpenWrt fw4, plain
   nftables, iptables). The tables are derived from the same pool, lane and epoch
-  as the server, so both sides agree. The subscription server also serves the
-  plain nft text at <subscription path>/<subId>/spray.nft. LucX-UI only.
+  as the server, so both sides agree. The subscription server serves, under
+  <subscription path>/<subId>/ with the subId as the only credential: spray.nft
+  (the plain nft text), spray.sh (a POSIX sh installer: curl -fsSL URL | sh
+  installs the rules, the automatic update and the interval rotation on OpenWrt
+  or a plain nftables host, checks that the client listen port is free and never
+  changes it, and sh -s -- --uninstall removes everything) and spray.json
+  (version 1 document with the pool, lane config, sizing, epoch, server port,
+  the S4 of the AWG inbound, the client listen port and a digest of the derived
+  tables for every spray, mirror or canonical lane of the subscription;
+  ?inbound=<id> keeps one inbound; an AWG outbound of another panel reads it).
+  S4 is taken from the AWG inbound of the lane and the client listen port from
+  the client of the subscription; s4, listen and wan in the query are optional
+  overrides. LucX-UI only.'
 full: true
 _openapi:
   preload:
@@ -12,22 +23,30 @@ _openapi:
   toc:
     - depth: 2
       title: 'Render the rules bundle of one lane: the nft text, an optional fallback
-        for session pick, helper files (uci, procd, cron or systemd) and
-        operator notes. iptables supports lane hop only and states that it picks
-        a path per connection, never per packet. With subId the server picks the
-        lane of the inbounds of that subscription (laneId optional) and builds
-        the fetch URL of the router with every parameter. LucX-UI only.'
-      url: '#render-the-rules-bundle-of-one-lane-the-nft-text-an-optional-fallback-for-session-pick-helper-files-uci-procd-cron-or-systemd-and-operator-notes-iptables-supports-lane-hop-only-and-states-that-it-picks-a-path-per-connection-never-per-packet-with-subid-the-server-picks-the-lane-of-the-inbounds-of-that-subscription-laneid-optional-and-builds-the-fetch-url-of-the-router-with-every-parameter-lucx-ui-only'
+        for session pick, helper files (uci, procd, cron or systemd), operator
+        notes and, with subId, the one-line installer commands (install,
+        installWget). s4 empty or 0 takes the S4 of the AWG inbound; wanDev is
+        optional and only adds an incoming-interface match to the reply rule;
+        clientListen 0 takes the listen port of the client of the subscription.
+        iptables supports lane hop only and states that it picks a path per
+        connection, never per packet. With subId the server picks the lane of
+        the inbounds of that subscription (laneId optional) and builds the fetch
+        URL of the router with every parameter. LucX-UI only.'
+      url: '#render-the-rules-bundle-of-one-lane-the-nft-text-an-optional-fallback-for-session-pick-helper-files-uci-procd-cron-or-systemd-operator-notes-and-with-subid-the-one-line-installer-commands-install-installwget-s4-empty-or-0-takes-the-s4-of-the-awg-inbound-wandev-is-optional-and-only-adds-an-incoming-interface-match-to-the-reply-rule-clientlisten-0-takes-the-listen-port-of-the-client-of-the-subscription-iptables-supports-lane-hop-only-and-states-that-it-picks-a-path-per-connection-never-per-packet-with-subid-the-server-picks-the-lane-of-the-inbounds-of-that-subscription-laneid-optional-and-builds-the-fetch-url-of-the-router-with-every-parameter-lucx-ui-only'
   structuredData:
     headings:
       - content: 'Render the rules bundle of one lane: the nft text, an optional
-          fallback for session pick, helper files (uci, procd, cron or systemd)
-          and operator notes. iptables supports lane hop only and states that it
-          picks a path per connection, never per packet. With subId the server
-          picks the lane of the inbounds of that subscription (laneId optional)
-          and builds the fetch URL of the router with every parameter. LucX-UI
+          fallback for session pick, helper files (uci, procd, cron or systemd),
+          operator notes and, with subId, the one-line installer commands
+          (install, installWget). s4 empty or 0 takes the S4 of the AWG inbound;
+          wanDev is optional and only adds an incoming-interface match to the
+          reply rule; clientListen 0 takes the listen port of the client of the
+          subscription. iptables supports lane hop only and states that it picks
+          a path per connection, never per packet. With subId the server picks
+          the lane of the inbounds of that subscription (laneId optional) and
+          builds the fetch URL of the router with every parameter. LucX-UI
           only.'
-        id: render-the-rules-bundle-of-one-lane-the-nft-text-an-optional-fallback-for-session-pick-helper-files-uci-procd-cron-or-systemd-and-operator-notes-iptables-supports-lane-hop-only-and-states-that-it-picks-a-path-per-connection-never-per-packet-with-subid-the-server-picks-the-lane-of-the-inbounds-of-that-subscription-laneid-optional-and-builds-the-fetch-url-of-the-router-with-every-parameter-lucx-ui-only
+        id: render-the-rules-bundle-of-one-lane-the-nft-text-an-optional-fallback-for-session-pick-helper-files-uci-procd-cron-or-systemd-operator-notes-and-with-subid-the-one-line-installer-commands-install-installwget-s4-empty-or-0-takes-the-s4-of-the-awg-inbound-wandev-is-optional-and-only-adds-an-incoming-interface-match-to-the-reply-rule-clientlisten-0-takes-the-listen-port-of-the-client-of-the-subscription-iptables-supports-lane-hop-only-and-states-that-it-picks-a-path-per-connection-never-per-packet-with-subid-the-server-picks-the-lane-of-the-inbounds-of-that-subscription-laneid-optional-and-builds-the-fetch-url-of-the-router-with-every-parameter-lucx-ui-only
     contents: []
 ---
 
