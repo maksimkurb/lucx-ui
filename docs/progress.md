@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.397 - Pools labels match the docs (2026-12-06)
+
+- Inbound lanes: the field is "Inbound" (a list now), not "Inbound ID", in all 14 locales.
+- Router rules: the lane select is labelled "Lane" (it picks one lane, not a mode) and shows the inbound name.
+- Docs: the pools pages (en, ru) use the panel's wording for every tab, field and option.
+- Tests: the AWG outbound injection tests no longer depend on the amneziawg module of the build host.
+
+**lucxVersion:** lucx.397
+
+---
+
 ## lucx.396 - Pools: inbound and lane selects, default hop profile (2026-12-06)
 
 - Inbound lanes: the inbound is picked from a list of this panel's inbounds instead of typing its ID; the table shows the inbound name.
