@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.400 - Spray endpoint is the pool main address, AWG links in outbound subscriptions (2026-12-06)
+
+- AWG inbounds with a spray, mirror or canonical lane export the pool main address (IPv6 first, in brackets) as `Endpoint` in `/awg/<subId>`, legacy and INCY `amneziawg://` and `vpn://`; an explicit host address or custom share address is kept.
+- The client card and its QR fetch that same server-rendered `.conf` (`GET /panel/api/clients/awgConf`) with `ListenPort` and the lane line; the browser link builders use the main address too.
+- An AWG outbound with a lane URL dials the lane's main address when its endpoint is a domain or another IP, and says so in the lane status.
+- Outbound subscriptions parse `amneziawg://` (legacy and INCY) instead of dropping it, skip a `vpn://` duplicate of the same tunnel, name the entry in errors, and warn that spray rules come only from an AWG outbound.
+
+**lucxVersion:** lucx.400
+
+---
+
 ## lucx.399 - Spray without manual steps: lane from the subscription, client listen port, one-command installer (2026-12-06)
 
 - Router rules take S4 from the lane's AWG inbound (the field is an optional override); the internet interface is optional and empty by default.
