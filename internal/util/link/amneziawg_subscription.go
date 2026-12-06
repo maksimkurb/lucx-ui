@@ -25,6 +25,10 @@ type SubscriptionResult struct {
 	Identities []string
 	// LaneIdentities are the identities of AWG entries that carry a spray lane, which a subscription cannot apply.
 	LaneIdentities map[string]bool
+	// Lanes maps an AWG identity to the spray lane URL its entry carries.
+	Lanes map[string]string
+	// Confs maps an AWG identity to the .conf text of its entry (a legacy link is rendered into one).
+	Confs map[string]string
 	// Skipped names the AWG entries (amneziawg://, vpn://) that could not be read, with the reason.
 	Skipped []string
 }
@@ -32,7 +36,7 @@ type SubscriptionResult struct {
 // ParseSubscription reads a subscription body like ParseSubscriptionBody and also reports the AWG
 // entries it skipped and those that carry a lane. A vpn:// key of a tunnel an amneziawg:// entry already lists is skipped silently.
 func ParseSubscription(body []byte) SubscriptionResult {
-	res := SubscriptionResult{LaneIdentities: map[string]bool{}}
+	res := SubscriptionResult{LaneIdentities: map[string]bool{}, Lanes: map[string]string{}, Confs: map[string]string{}}
 	text := strings.TrimSpace(string(body))
 	if text == "" {
 		return res
@@ -44,9 +48,10 @@ func ParseSubscription(body []byte) SubscriptionResult {
 		ob       Outbound
 		identity string
 		vpn      bool
+		conf     string
 	}
 	var entries []entry
-	listed, laneTunnel := map[string]bool{}, map[string]bool{}
+	listed, laneTunnel := map[string]bool{}, map[string]string{}
 	seen := map[string]int{}
 	inflateBudget := maxSubscriptionInflatedBytes
 	for n, ln := range splitLines(text) {
@@ -78,9 +83,9 @@ func ParseSubscription(body []byte) SubscriptionResult {
 		if isAwg {
 			listed[r.Identity] = true
 		}
-		entries = append(entries, entry{r.Outbound, r.Identity, isVpn})
-		if r.Lane != "" {
-			laneTunnel[r.Identity] = true
+		entries = append(entries, entry{r.Outbound, r.Identity, isVpn, r.Conf})
+		if r.Lane != "" && laneTunnel[r.Identity] == "" {
+			laneTunnel[r.Identity] = r.Lane
 		}
 	}
 	for _, e := range entries {
@@ -96,8 +101,12 @@ func ParseSubscription(body []byte) SubscriptionResult {
 		res.Outbounds = append(res.Outbounds, e.ob)
 		res.Identities = append(res.Identities, identity)
 		// A skipped duplicate may be the one that carries the lane.
-		if laneTunnel[e.identity] {
+		if lane := laneTunnel[e.identity]; lane != "" {
 			res.LaneIdentities[identity] = true
+			res.Lanes[identity] = lane
+		}
+		if e.conf != "" {
+			res.Confs[identity] = e.conf
 		}
 	}
 	return res
@@ -123,7 +132,7 @@ var amneziaWGShareKeys = []string{
 	"address", "mtu", "dns", "jc", "jmin", "jmax", "s1", "s2", "s3", "s4",
 	"h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5", "headerprotectionkey",
 	"contentpaddingaddition", "rekeyaftertime", "rekeytimeout", "rejectaftertime",
-	"keepalivetimeout", "maxhandshakeattempts",
+	"keepalivetimeout", "maxhandshakeattempts", "listenport",
 }
 
 // parseAmneziaWGShareLink reads the two amneziawg:// forms a lucx subscription emits: the legacy

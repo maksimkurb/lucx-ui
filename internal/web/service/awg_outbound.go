@@ -519,7 +519,7 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 		if !ok {
 			continue
 		}
-		key = strings.TrimSpace(key)
+		key = confKeyCase(strings.TrimSpace(key))
 		val = strings.TrimSpace(val)
 		switch section {
 		case "interface":
@@ -632,6 +632,27 @@ func ParseConf(text string) (awg.ClientSettings, error) {
 		s.AwgVersion = "1.5"
 	}
 	return s, nil
+}
+
+// confKeys are the .conf keys ParseConf reads; the legacy amneziawg:// link of a subscription spells them in lowercase.
+var confKeys = func() map[string]string {
+	m := map[string]string{}
+	for _, k := range []string{
+		"PrivateKey", "Address", "MTU", "ListenPort", "DNS", "Jc", "Jmin", "Jmax", "S1", "S2", "S3", "S4",
+		"H1", "H2", "H3", "H4", "I1", "I2", "I3", "I4", "I5", "HeaderProtectionKey", "ContentPaddingAddition",
+		"RekeyAfterTime", "RekeyTimeout", "RejectAfterTime", "KeepaliveTimeout", "MaxHandshakeAttempts",
+		"RandomTrailers", "DisableCookies", "PublicKey", "PresharedKey", "Endpoint", "AllowedIPs", "PersistentKeepalive",
+	} {
+		m[strings.ToLower(k)] = k
+	}
+	return m
+}()
+
+func confKeyCase(k string) string {
+	if c, ok := confKeys[strings.ToLower(k)]; ok {
+		return c
+	}
+	return k
 }
 
 func parseConfBool(s string) bool {
