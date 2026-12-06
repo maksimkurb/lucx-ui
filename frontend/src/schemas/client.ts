@@ -60,6 +60,7 @@ export const ClientRecordSchema = z
     preSharedKey: z.string().optional(),
     keepAlive: OptionalClientKeepAliveSchema,
     forwardedPorts: z.string().optional(),
+    listenPort: z.number().int().optional(),
     secret: z.string().optional(),
     adTag: z.string().optional(),
     createdAt: z.number().optional(),
