@@ -4699,7 +4699,12 @@ export const sections: readonly Section[] = [
         summary:
           'Save the MASQUE health-check settings. The probe inbounds are added to or removed from the running core without a restart. Zero or empty values mean the defaults; out-of-range values are rejected.',
         params: [
-          { name: 'enabled', in: 'body (form)', type: 'boolean', desc: 'Turn the check on or off.' },
+          {
+            name: 'enabled',
+            in: 'body (form)',
+            type: 'boolean',
+            desc: 'Turn the check on or off.',
+          },
           {
             name: 'intervalSec',
             in: 'body (form)',

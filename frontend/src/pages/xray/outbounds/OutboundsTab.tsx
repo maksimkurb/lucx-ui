@@ -65,6 +65,7 @@ import {
 } from './outbounds-tab-helpers';
 import { useOutboundColumns } from './useOutboundColumns';
 import OutboundCardList from './OutboundCardList';
+import MasqueHealthCard from './MasqueHealthCard'; // LUCX-HOOK
 import SubscriptionOutbounds from './SubscriptionOutbounds';
 
 const defaultOutboundSubscriptionUserAgent = '3x-ui-outbound-sub/1.0';
@@ -653,6 +654,9 @@ export default function OutboundsTab({
           </Col>
         </Row>
 
+        {/* LUCX-HOOK: masque outbound health check */}
+        {rows.some((r) => r.protocol === 'masque') && <MasqueHealthCard />}
+        {/* END LUCX-HOOK */}
         {isMobile ? (
           <OutboundCardList
             rows={rows}
