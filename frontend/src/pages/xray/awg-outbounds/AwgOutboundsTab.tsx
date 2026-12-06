@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Popconfirm, Space, Table, Typography, message } from 'antd';
+import { Button, Popconfirm, Space, Table, Tooltip, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 
@@ -133,7 +133,23 @@ export function AwgOutboundsTab() {
 
   const columns: ColumnsType<AwgOutboundRow> = [
     { title: t('pages.xray.awgOutbound.tag'), dataIndex: 'tag', key: 'tag' },
-    { title: t('pages.xray.awgOutbound.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('pages.xray.awgOutbound.remark'),
+      dataIndex: 'remark',
+      key: 'remark',
+      render: (remark: string, row: AwgOutboundRow) => (
+        <Space direction="vertical" size={0}>
+          {remark && <Typography.Text>{remark}</Typography.Text>}
+          {row.subscriptionId > 0 && (
+            <Typography.Text type="secondary">
+              {t('pages.xray.awgOutbound.managedBy', {
+                name: row.subscriptionRemark || `#${row.subscriptionId}`,
+              })}
+            </Typography.Text>
+          )}
+        </Space>
+      ),
+    },
     {
       title: t('pages.xray.awgOutbound.enable'),
       dataIndex: 'enable',
@@ -194,16 +210,24 @@ export function AwgOutboundsTab() {
           <Button size="small" onClick={() => handleEnable(row, !row.enable)}>
             {row.enable ? t('disable') : t('enable')}
           </Button>
-          <Popconfirm
-            title={t('pages.xray.awgOutbound.deleteConfirm')}
-            okText={t('delete')}
-            cancelText={t('cancel')}
-            onConfirm={() => handleDel(row)}
-          >
-            <Button size="small" danger>
-              {t('delete')}
-            </Button>
-          </Popconfirm>
+          {row.subscriptionId > 0 ? (
+            <Tooltip title={t('pages.xray.awgOutbound.managedDeleteTip')}>
+              <Button size="small" danger disabled>
+                {t('delete')}
+              </Button>
+            </Tooltip>
+          ) : (
+            <Popconfirm
+              title={t('pages.xray.awgOutbound.deleteConfirm')}
+              okText={t('delete')}
+              cancelText={t('cancel')}
+              onConfirm={() => handleDel(row)}
+            >
+              <Button size="small" danger>
+                {t('delete')}
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },

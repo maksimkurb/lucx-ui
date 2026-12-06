@@ -31,6 +31,7 @@ import { poolsApi } from '@/api/pools';
 import { renderOption } from '@/pages/pools/CrudTab';
 import { usePickOptions } from '@/pages/pools/tabs';
 import type { AwgOutbound, AwgOutboundSettings } from '@/schemas/awg-outbound';
+import { OPEN_SUB_MANAGER_EVENT } from '@/pages/xray/outbounds/outbounds-tab-helpers';
 import type { AwgVersion } from '@/lib/xray/inbound-link';
 import { Wireguard } from '@/utils';
 
@@ -38,7 +39,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
-  initial?: AwgOutbound | null;
+  // subscriptionRemark comes with a row of the list; it names the owner of a managed tunnel.
+  initial?: (AwgOutbound & { subscriptionRemark?: string }) | null;
 }
 
 interface AwgOutboundFormValues {
@@ -258,6 +260,8 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [messageApi, messageContextHolder] = message.useMessage();
   const isEdit = !!initial;
+  // An outbound subscription rewrites the tunnel on every refresh: only the lane pick and the switch are the operator's.
+  const managed = (initial?.subscriptionId ?? 0) > 0;
 
   const { data: profilesMsg } = useQuery({
     queryKey: keys.pools('profiles'),
@@ -395,7 +399,30 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
         destroyOnHidden
       >
         <FormProvider {...methods}>
-          <Form layout="vertical" colon={false}>
+          <Form layout="vertical" colon={false} disabled={managed}>
+            {managed && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message={t('pages.xray.awgOutbound.managedTitle', {
+                  name: initial?.subscriptionRemark || `#${initial?.subscriptionId}`,
+                })}
+                description={t('pages.xray.awgOutbound.managedDesc')}
+                action={
+                  <Button
+                    size="small"
+                    disabled={false}
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(new Event(OPEN_SUB_MANAGER_EVENT));
+                    }}
+                  >
+                    {t('pages.xray.awgOutbound.managedGoto')}
+                  </Button>
+                }
+              />
+            )}
             <Row gutter={16}>
               <Col span={12}>
                 <FormField label={t('pages.xray.awgOutbound.tag')} name="tag">
@@ -410,7 +437,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
             </Row>
 
             <FormField label={t('pages.xray.awgOutbound.enable')} name="enable" valueProp="checked">
-              <Switch />
+              <Switch disabled={false} />
             </FormField>
 
             <FormField
@@ -432,6 +459,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                     >
                       <Select
                         allowClear
+                        disabled={false}
                         placeholder={t('pages.xray.awgOutbound.sprayPickDefault')}
                         options={pickOptions}
                         optionLabelProp="label"
@@ -446,7 +474,12 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                         name="sprayIntervalSec"
                         tooltip={t('pages.pools.tip.interval')}
                       >
-                        <InputNumber min={5} placeholder="30" style={{ width: '100%' }} />
+                        <InputNumber
+                          min={5}
+                          placeholder="30"
+                          disabled={false}
+                          style={{ width: '100%' }}
+                        />
                       </FormField>
                     )}
                   </Col>
@@ -512,7 +545,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
                 <FormField label={t('pages.xray.awgOutbound.privateKey')} name="privateKey">
                   <Input placeholder="(auto-generated)" />
                 </FormField>
-                <Button size="small" onClick={regenerateKeys}>
+                <Button size="small" disabled={managed} onClick={regenerateKeys}>
                   {t('pages.inbounds.form.awgRegenerate')}
                 </Button>
               </Col>
@@ -574,7 +607,7 @@ export function AwgOutboundFormModal({ open, onClose, onSaved, initial }: Props)
             {/* END LUCX-HOOK */}
 
             <Space>
-              <Button onClick={() => setPasteOpen(true)}>
+              <Button disabled={managed} onClick={() => setPasteOpen(true)}>
                 {t('pages.xray.awgOutbound.pasteConf')}
               </Button>
               <Button type="link" onClick={() => setShowAdvanced((v) => !v)}>
