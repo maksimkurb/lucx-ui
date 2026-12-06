@@ -35,14 +35,14 @@ the prefix and watches its health. Nothing is hardcoded to one provider.
 | Broker server IPv4 | yes | | | | The broker's "Server IPv4 Address" / "Tunnel endpoint", for example `203.0.113.10`. |
 | Broker server IPv6 | | yes | | | The broker's IPv6 endpoint, for example `2001:db8:ffff::1`. |
 | Broker endpoint (host:port) | | | yes | | The `Endpoint` line of the WireGuard config, for example `vpn.example.com:51820`. |
-| This server's public IPv4 / IPv6 | yes | yes | | | The "Client IPv4 Address" the broker knows. `auto` detects it. |
+| This server's public IPv4 (`sit`, `gre`) / This server's public IPv6 (`ip6gre`) | yes | yes | | | The "Client IPv4 Address" the broker knows. `auto` detects it. |
 | This server's IPv6 inside the tunnel | yes | yes | | | The broker's "Client IPv6 Address" with its length, for example `2001:db8:1::2/64`. |
 | Broker's IPv6 inside the tunnel (gateway) | yes | yes | | | The broker's "Server IPv6 Address", for example `2001:db8:1::1`. A pasted `/64` is dropped. |
 | This server's address on the WireGuard interface | | | yes | | The `Address` line of the config, with prefix length. |
-| Gateway inside the tunnel | | | optional | | Rarely needed; leave empty unless the broker gives one. |
+| Gateway inside the tunnel (optional) | | | optional | | Rarely needed; leave empty unless the broker gives one. |
 | This server's private key | | | yes | | `PrivateKey` of the config. Write-only: never shown again, empty on edit keeps it. |
 | Broker public key | | | yes | | `PublicKey` of the `Peer` section. |
-| Preshared key | | | optional | | `PresharedKey` of the config. Write-only like the private key. |
+| Preshared key (optional) | | | optional | | `PresharedKey` of the config. Write-only like the private key. |
 | Keepalive (seconds) | | | yes | | Default 25; `0` switches it off. |
 | Listen port | | | yes | | `0` is a random port; set one only if the broker or a firewall needs it. |
 | Routed prefixes / Prefixes routed to this server | yes | yes | yes | yes (required) | One IPv6 prefix per line, for example `2001:db8:abcd::/48`. For `none` the prefix is already routed to this server natively, so nothing is configured for it. |
@@ -55,7 +55,7 @@ A WireGuard broker tunnel has exactly one peer, the broker, and `allowed-ips`
 preshared keys are passed to `wg` on standard input, never on the command line.
 Existing WireGuard tunnels keep the 25 second keepalive they always used.
 
-Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` as a member.
+Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` in **Prefixes**.
 
 ## Status
 
@@ -67,7 +67,7 @@ Then use the prefixes in a pool: in **Pools**, list `tunnel:<id>` as a member.
 
 ## Notes
 
-- The pool's main (canonical) IPv6 address is added to the local interface so the host
+- The pool's **Main server address, IPv6** is added to the local interface so the host
   accepts traffic sent to it.
 - A broker that routes you a `/48` or `/64` is enough; you do not need to
   configure each address.

@@ -8,9 +8,9 @@ icon: Wrench
 
 | Layer | How to check |
 | --- | --- |
-| Tunnel | Tab **Tunnels**: state **Up**. Hover the badge for the probe detail. |
-| Pool | The canonical address answers `ping` from outside the machine. |
-| Server lane | `nft list table inet lucx_pool_<inbound id>` on the panel host. Counters grow when clients connect. A load error shows as an error badge on the lane. |
+| Tunnel | Tab **Tunnels**: status **Up**. Hover the badge for the probe detail. |
+| Pool | The **Main server address** answers `ping` from outside the machine. |
+| Server lane | `nft list table inet lucx_pool_<inbound id>` on the panel host. Counters grow when clients connect. A load error shows as an error badge on the lane (tab **Inbound lanes**). |
 | Client rules | `nft list table inet lucx_spray` on the router, counters grow, `wg show` has a recent handshake. |
 | Subscription | A host with a profile lists several addresses; open the link list and check IPv6 comes first for an IPv6 requester. |
 
@@ -34,11 +34,11 @@ and reload them.
 conntrack entry. The generated uci rule must accept UDP from the lane's server
 port on the WAN zone; check `firewall.lucx_spray` and run `fw4 reload`.
 
-**The session pick does not load.** Some `nft` versions cannot hash a raw
-payload offset. Use the generated fallback file (interval pick).
+**Per session does not load.** Some `nft` versions cannot hash a raw
+payload offset. Use the generated fallback file (**By interval**).
 
 **Conntrack table is full with hop.** Every new connection costs an entry. Lower
-the number of addresses and ports, or use `mirror`/`canonical` on a router that
+the number of addresses and ports (**Addresses in use**, **Server ports in use**), or use the `mirror`/`canonical` lane on a router that
 carries many flows.
 
 **Lane refused to save.** Lanes of one inbound cannot overlap in ports, a

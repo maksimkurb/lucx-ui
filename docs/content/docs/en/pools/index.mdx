@@ -15,10 +15,12 @@ Open **Address pools** in the sidebar. The page has five tabs:
 | Tab | What it holds |
 | --- | --- |
 | **Tunnels** | IPv6 tunnels that bring a routed prefix to this machine ([details](/docs/pools/tunnels)). |
-| **Pools** | Sets of prefixes with one canonical address. |
-| **Inbound lanes** | What is open on the server: bind an inbound to a pool and a port range, with a lane type. |
-| **Profiles** | What the client gets: lane type, how to pick the path, how many addresses per host. One profile serves every inbound. |
+| **Pools** | Sets of prefixes with one main server address. |
+| **Inbound lanes** | What is open on the server: bind an inbound to a pool and a port range, with a lane. |
+| **Profiles** | What the client gets: the lane, how it chooses an address, how many addresses per host. One profile serves every inbound. |
 | **Router rules** | The firewall rules a router or server needs for a lane. |
+
+Setup order: tunnel (only if you need one), pool, inbound lane, profile, then a host or router rules.
 
 ## When to use it
 
@@ -32,20 +34,20 @@ You do **not** need it when a single address is enough and nothing blocks it.
 
 ## Class A and class B clients
 
-The lanes split clients in two classes. Pick the class first, then the lane.
+The lanes split clients in two classes. Pick the class first, then the **Lane** value.
 
 | | Class A | Class B |
 | --- | --- | --- |
 | Who | Phones, desktop apps, any client that only imports a subscription link | Routers, servers, anything with its own firewall (nftables) you control |
 | What the client does | Nothing special: it hops between the addresses it was given | Rewrites packets itself with generated rules |
 | Lanes | **hop** | **mirror**, **canonical**, **spray** |
-| How addresses reach the client | The subscription expands a host into several pool addresses (IPv6 first) | You apply the generated **Router rules** |
+| How addresses reach the client | The subscription expands a host into several pool addresses (IPv6 first) | You apply the generated rules (tab **Router rules**) |
 | Typical transport | Hysteria, KCP, XHTTP/HTTP3 with a `udphop` mask; TCP transports get several addresses | WireGuard / AmneziaWG between sites |
 
-Class A is the default: attach a **profile** with lane `hop` to a host (the first `hop` lane creates a ready profile named `hop`). Class B
+Class A is the default: pick an **Address pool profile** with lane `hop` in a host (the first `hop` lane creates a ready profile named `hop`). Class B
 needs a rule set on the client side, see [OpenWrt setup](/docs/pools/openwrt).
 
-## How the lanes differ
+## How the lane values differ
 
 - **hop**: connection NAT on the server. Each new connection lands on a random
   pool address and port. Works with ordinary clients because the server keeps
@@ -54,34 +56,36 @@ needs a rule set on the client side, see [OpenWrt setup](/docs/pools/openwrt).
   packet took, and the server answers from the same pool address. No conntrack
   load, so it suits a router that carries a lot of traffic.
 - **canonical**: stateless fold to one address. The client sends to many pool
-  addresses, replies come back from the canonical address.
+  addresses, replies come back from the main server address.
 - **spray**: stateless. Both directions use random pool addresses and ports.
   It cannot share an inbound with other lanes.
 
-The pick mode decides how the client chooses a path: `packet` (every packet),
-`interval` (on a timer), `session` (once per WireGuard session) or `mirror`
-(the source port). `packet` is refused for `hop` because every packet would
-open a conntrack entry, and `mirror` goes only with the mirror lane.
+The **How the address is chosen** field decides how the client picks an address:
+**Per packet** (`packet`), **By interval** (`interval`), **Per session** (`session`, once
+per WireGuard session) or **By source port** (`mirror`). **Per packet** is refused for
+`hop` because every packet would open a conntrack entry, and **By source port** goes only
+with the mirror lane.
 
 ## Sizing and epochs
 
 Sizes derive from the pool by default: the number of addresses follows the
-number of ban units (see below), server ports follow the lane's port range,
-client ports follow the client count. Override them per lane or per profile
-when you need to. Keep the conntrack budget in mind for `hop`.
+number of blocked subnets (see below), server ports follow the lane's port range,
+client ports follow the expected clients. Override them per lane or per profile
+(**Addresses in use**, **Server ports in use**, **Client ports in use**) when you need to. Keep the conntrack budget in mind for `hop`.
 
 The tables are **deterministic**: the same pool, lane and epoch give the same
 addresses and ports on every machine, so servers and clients never exchange
 them. When the pool or lane changes, the **epoch** advances and everybody
-derives new tables; set an epoch period to rotate on a timer. The previous
+derives new tables; set a **Rotation period (seconds)** to rotate on a timer. The previous
 epoch stays valid for a while so established flows survive the switch.
 
-### Ban units
+### Blocked subnets
 
 Censors ban blocks, not single addresses. The pool picks addresses from
-different **ban units** first (any IPv6 length from `/1` to `/128`, usually `/64`,
-`/56` or `/48`; any IPv4 length from `/1` to `/32`, usually `/32` or `/24`): every
-unit once, then the rest proportionally. Choose the unit that matches how
-aggressively your censor bans. A pool prefix longer than the unit counts as one
-unit, so a `/48` pool with a `/40` unit is one block; a `/128` (or IPv4 `/32`)
-unit makes every address its own unit. The same seed always gives the same picks.
+different blocked subnets first: **Blocked subnet size, IPv6** (any length from `/1`
+to `/128`, usually `/64`, `/56` or `/48`) and **Blocked block size, IPv4** (any length
+from `/1` to `/32`, usually `/32` or `/24`). Every subnet once, then the rest
+proportionally. Choose the size that matches how aggressively your censor bans.
+A pool prefix longer than this size counts as one subnet, so a `/48` pool with a `/40`
+size is one block; a `/128` (or IPv4 `/32`) size makes every address its own subnet.
+The same seed always gives the same picks.
