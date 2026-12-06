@@ -1759,6 +1759,31 @@ func (s *InboundService) DelInbound(id int) (bool, error) {
 // delInbound deletes the central row and returns the node push instead of running
 // it, so a bulk delete can fan the pushes out once every row is gone.
 func (s *InboundService) delInbound(id int) (bool, func(), error) {
+	return s.delInboundOpt(id, false)
+}
+
+// ForgetNodeInbounds drops the panel's rows for a node's inbounds without
+// deleting them on the node, so the node can be removed while it keeps serving.
+func (s *InboundService) ForgetNodeInbounds(nodeID int) (bool, error) {
+	defer InvalidateSubData()
+	defer TriggerCsqttMemberSync()
+	var ids []int
+	if err := database.GetDB().Model(&model.Inbound{}).Where("node_id = ?", nodeID).Pluck("id", &ids).Error; err != nil {
+		return false, err
+	}
+	needRestart := false
+	for _, id := range ids {
+		r, _, err := s.delInboundOpt(id, true)
+		needRestart = needRestart || r
+		if err != nil {
+			return needRestart, err
+		}
+	}
+	return needRestart, nil
+}
+
+// delInboundOpt is delInbound; keepRemote skips the node push and dirty mark.
+func (s *InboundService) delInboundOpt(id int, keepRemote bool) (bool, func(), error) {
 	db := database.GetDB()
 
 	needRestart := false
@@ -1774,7 +1799,9 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 		}
 		// END LUCX-HOOK
 		shouldPushToRuntime := ib.NodeID != nil || ib.Enable
-		if shouldPushToRuntime {
+		if keepRemote && ib.NodeID != nil {
+			logger.Debug("DelInbound: keeping inbound on its node, panel row only:", ib.Tag)
+		} else if shouldPushToRuntime {
 			if ib.NodeID != nil {
 				rt, push, _, perr := s.nodePushPlan(&ib)
 				if perr != nil {
@@ -1816,7 +1843,7 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 		if err := s.deleteInboundRow(tx, id); err != nil {
 			return err
 		}
-		if loadErr == nil && ib.NodeID != nil {
+		if loadErr == nil && ib.NodeID != nil && !keepRemote {
 			return (&NodeService{}).MarkNodeDirtyTx(tx, *ib.NodeID)
 		}
 		return nil

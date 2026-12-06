@@ -3827,8 +3827,10 @@ export const sections: readonly Section[] = [
       {
         method: 'POST',
         path: '/panel/api/nodes/del/:id',
-        summary: 'Delete a node. Inbounds bound to it are not auto-migrated.',
+        summary:
+          'Delete a node. It is refused while inbounds are bound to it, unless keepRemoteInbounds=true: then this panel forgets those inbounds (rows, clients links, hosts) without deleting them on the node, which keeps serving them.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
+        body: '{\n  "keepRemoteInbounds": false\n}',
       },
       {
         method: 'POST',

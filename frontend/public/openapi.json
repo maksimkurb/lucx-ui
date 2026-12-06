@@ -23009,7 +23009,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Delete a node. Inbounds bound to it are not auto-migrated.",
+        "summary": "Delete a node. It is refused while inbounds are bound to it, unless keepRemoteInbounds=true: then this panel forgets those inbounds (rows, clients links, hosts) without deleting them on the node, which keeps serving them.",
         "operationId": "post_panel_api_nodes_del_id",
         "parameters": [
           {
@@ -23022,6 +23022,19 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "keepRemoteInbounds": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful response",

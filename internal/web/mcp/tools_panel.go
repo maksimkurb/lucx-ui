@@ -12,6 +12,11 @@ type nodeIDInput struct {
 	ID int `json:"id" jsonschema:"node id from list_nodes, e.g. 4"`
 }
 
+type nodeDeleteInput struct {
+	ID                 int  `json:"id" jsonschema:"node id from list_nodes, e.g. 4"`
+	KeepRemoteInbounds bool `json:"keepRemoteInbounds,omitempty" jsonschema:"forget the node's inbounds on this panel only; they keep running on the node"`
+}
+
 type nodeSaveInput struct {
 	ID   int            `json:"id,omitempty" jsonschema:"node id to update, e.g. 4; omit to add a new node"`
 	Node map[string]any `json:"node" jsonschema:"node object: name, address, port, apiToken, enable, tlsVerifyMode (verify|skip|pin|mtls), inboundSyncMode (all|selected), inboundTags...; omit apiToken on update to keep the stored one"`
@@ -71,9 +76,13 @@ func addPanelTools(s *sdk.Server, d *dispatcher) {
 
 	sdk.AddTool(s, &sdk.Tool{
 		Name: "delete_node", Annotations: destructive(),
-		Description: "Deletes a node from this panel.",
-	}, func(ctx context.Context, _ *sdk.CallToolRequest, in nodeIDInput) (*sdk.CallToolResult, any, error) {
-		return d.call(ctx, "POST", "/nodes/del/"+strconv.Itoa(in.ID), nil, nil)
+		Description: "Deletes a node from this panel. Refused while inbounds are bound to it, unless keepRemoteInbounds forgets them here and leaves them running on the node.",
+	}, func(ctx context.Context, _ *sdk.CallToolRequest, in nodeDeleteInput) (*sdk.CallToolResult, any, error) {
+		var body any
+		if in.KeepRemoteInbounds {
+			body = map[string]bool{"keepRemoteInbounds": true}
+		}
+		return d.call(ctx, "POST", "/nodes/del/"+strconv.Itoa(in.ID), nil, body)
 	})
 
 	sdk.AddTool(s, &sdk.Tool{

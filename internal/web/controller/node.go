@@ -242,6 +242,23 @@ func (a *NodeController) del(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "get"), err)
 		return
 	}
+	body := struct {
+		KeepRemoteInbounds bool `json:"keepRemoteInbounds" form:"keepRemoteInbounds"`
+	}{}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBind(&body); err != nil {
+			jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.delete"), err)
+			return
+		}
+	}
+	if body.KeepRemoteInbounds {
+		needRestart, err := a.nodeService.DeleteKeepingRemoteInbounds(id)
+		if needRestart {
+			a.xrayService.SetToNeedRestart()
+		}
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.delete"), err)
+		return
+	}
 	if err := a.nodeService.Delete(id); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.delete"), err)
 		return

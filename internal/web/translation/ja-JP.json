@@ -1789,6 +1789,8 @@
       "subNodeTip": "読み取り専用: {parent} を経由して到達する下位ノードです。{parent} 自身のパネルから管理してください。",
       "deleteConfirmTitle": "ノード「{name}」を削除しますか？",
       "deleteConfirmContent": "ノードの監視を停止します。リモートパネル自体には影響しません。",
+      "deleteKeepRemoteInbounds": "インバウンドをノード上で稼働させたままにする",
+      "deleteKeepRemoteInboundsHint": "このパネルはノードのインバウンドとクライアントの紐付け・ホストを忘れますが、ノード上からは削除しません。このオプションがないと、インバウンドが残っているノードは削除できません。",
       "statusValues": {
         "online": "オンライン",
         "offline": "オフライン",

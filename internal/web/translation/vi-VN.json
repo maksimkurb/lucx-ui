@@ -1789,6 +1789,8 @@
       "subNodeTip": "Chỉ đọc: một nút phía dưới được kết nối qua {parent}. Quản lý nó từ bảng điều khiển của chính {parent}.",
       "deleteConfirmTitle": "Xóa nút \"{name}\"?",
       "deleteConfirmContent": "Việc này dừng giám sát nút. Panel từ xa không bị ảnh hưởng.",
+      "deleteKeepRemoteInbounds": "Giữ các inbound tiếp tục chạy trên node",
+      "deleteKeepRemoteInboundsHint": "Bảng điều khiển này sẽ quên các inbound của node cùng liên kết client và host, nhưng không xóa chúng trên node. Nếu không chọn, node vẫn còn inbound sẽ không thể xóa.",
       "statusValues": {
         "online": "Trực tuyến",
         "offline": "Ngoại tuyến",

@@ -49,3 +49,54 @@ func TestNodeDelete_BlocksWhenInboundsAttached(t *testing.T) {
 		t.Fatalf("after delete: node=%d baseline=%d, want 0/0", nodeCnt, baseCnt)
 	}
 }
+
+// TestNodeDeleteKeepingRemoteInbounds covers #5530: the node goes away with its
+// inbound rows here, while another node's inbounds stay untouched.
+func TestNodeDeleteKeepingRemoteInbounds(t *testing.T) {
+	db := initTrafficTestDB(t)
+	svc := &NodeService{}
+
+	gone := &model.Node{Name: "gone"}
+	kept := &model.Node{Name: "kept"}
+	for _, n := range []*model.Node{gone, kept} {
+		if err := db.Create(n).Error; err != nil {
+			t.Fatalf("create node: %v", err)
+		}
+	}
+	createNodeInbound(t, db, gone.Id, "gone-in-443", 443)
+	createNodeInbound(t, db, gone.Id, "gone-in-8443", 8443)
+	createNodeInbound(t, db, kept.Id, "kept-in-443", 1443)
+
+	if _, err := svc.DeleteKeepingRemoteInbounds(gone.Id); err != nil {
+		t.Fatalf("DeleteKeepingRemoteInbounds: %v", err)
+	}
+	var nodeCnt, goneIb, keptIb int64
+	db.Model(&model.Node{}).Where("id = ?", gone.Id).Count(&nodeCnt)
+	db.Model(&model.Inbound{}).Where("node_id = ?", gone.Id).Count(&goneIb)
+	db.Model(&model.Inbound{}).Where("node_id = ?", kept.Id).Count(&keptIb)
+	if nodeCnt != 0 || goneIb != 0 || keptIb != 1 {
+		t.Fatalf("node=%d goneInbounds=%d keptInbounds=%d, want 0/0/1", nodeCnt, goneIb, keptIb)
+	}
+}
+
+// TestForgetNodeInboundsLeavesNodeClean: forgetting rows must not queue a
+// delete for the node, unlike a normal inbound delete.
+func TestForgetNodeInboundsLeavesNodeClean(t *testing.T) {
+	db := initTrafficTestDB(t)
+	node := &model.Node{Name: "n1"}
+	if err := db.Create(node).Error; err != nil {
+		t.Fatalf("create node: %v", err)
+	}
+	createNodeInbound(t, db, node.Id, "n1-in-443", 443)
+
+	if _, err := (&InboundService{}).ForgetNodeInbounds(node.Id); err != nil {
+		t.Fatalf("ForgetNodeInbounds: %v", err)
+	}
+	var got model.Node
+	if err := db.First(&got, node.Id).Error; err != nil {
+		t.Fatalf("reload node: %v", err)
+	}
+	if got.ConfigDirty {
+		t.Fatal("forgetting inbounds marked the node dirty, so a later sync would delete them on the node")
+	}
+}
