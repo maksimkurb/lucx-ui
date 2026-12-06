@@ -3935,7 +3935,9 @@
         "overrideS4": "覆盖 S4",
         "clientPoolMode": "客户端地址池",
         "clientPoolPrefixes": "池前缀",
-        "installDiag": "诊断"
+        "installDiag": "诊断",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "最多 {n} 条 conntrack 记录。",
@@ -3994,7 +3996,9 @@
         "target": "仅当 AWG 出站使用此配置档时才需要：选择它连接的服务器通道（本机或节点上）。目标决定通道类型，因此“通道模式”字段会隐藏。订阅主机请留空：通道由主机的入站确定。",
         "overrideS4": "仅当必须手动设置该值时才开启，例如服务器的入站不在此面板中。",
         "clientPoolMode": "在路由器上，spray.sh 可自动检测委派的 IPv6 前缀（自动）、使用指定前缀，或不改变客户端地址（关闭）。",
-        "clientPool": "路由器通告并使用的源前缀，用逗号或空格分隔。"
+        "clientPool": "路由器通告并使用的源前缀，用逗号或空格分隔。",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "运行中",

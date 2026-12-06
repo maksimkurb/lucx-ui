@@ -65,8 +65,13 @@ type AddressPool struct {
 	Ban4       int        `json:"ban4" form:"ban4" gorm:"default:32" example:"32"`
 	Canonical6 string     `json:"canonical6" form:"canonical6" example:"2001:db8:1::1"`
 	Canonical4 string     `json:"canonical4" form:"canonical4" example:"203.0.113.1"`
-	CreatedAt  int64      `json:"createdAt" gorm:"autoCreateTime:milli"`
-	UpdatedAt  int64      `json:"updatedAt" gorm:"autoUpdateTime:milli"`
+	// NdpProxy makes the kernel answer neighbor solicitations for the IPv6 addresses the lanes and
+	// AWG outbounds of this pool use, for a prefix the provider puts on the link instead of routing it.
+	NdpProxy bool `json:"ndpProxy" form:"ndpProxy" gorm:"default:false" example:"false"`
+	// NdpIface is the interface the provider's router asks on; empty is the interface of the IPv6 default route.
+	NdpIface  string `json:"ndpIface" form:"ndpIface" validate:"max=15" example:""`
+	CreatedAt int64  `json:"createdAt" gorm:"autoCreateTime:milli"`
+	UpdatedAt int64  `json:"updatedAt" gorm:"autoUpdateTime:milli"`
 }
 
 func (AddressPool) TableName() string { return "address_pools" }

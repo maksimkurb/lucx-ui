@@ -18,6 +18,8 @@ export interface AddressPool {
   id: number;
   items: PoolItem[];
   name: string;
+  ndpIface: string;
+  ndpProxy: boolean;
   nodeId?: number | null;
   updatedAt: number;
 }

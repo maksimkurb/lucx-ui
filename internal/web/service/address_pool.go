@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,9 @@ var addrConflict = hostAddrConflict
 
 // AddressPoolService is CRUD for address pools; a change starts a new epoch on the lanes using it.
 type AddressPoolService struct{}
+
+// ndpIfaceRe is a Linux interface name.
+var ndpIfaceRe = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,15}$`)
 
 func validatePool(p *model.AddressPool) error {
 	p.Name = strings.TrimSpace(p.Name)
@@ -55,6 +59,10 @@ func validatePool(p *model.AddressPool) error {
 		default:
 			return fmt.Errorf("pool item %d: unknown source %q", i+1, it.Source)
 		}
+	}
+	p.NdpIface = strings.TrimSpace(p.NdpIface)
+	if p.NdpIface != "" && !ndpIfaceRe.MatchString(p.NdpIface) {
+		return fmt.Errorf("interface name %q is invalid", p.NdpIface)
 	}
 	var err error
 	if p.Ban6, err = addrpool.NormalizeBan(p.Ban6, true); err != nil {
@@ -592,6 +600,10 @@ func (s *InboundLaneService) NftTables(now int64) ([]spraynft.Table, error) {
 		t := byInbound[l.InboundId]
 		if t == nil {
 			t = &spraynft.Table{InboundID: l.InboundId, Listen: ib.Port, Spec: spec, CtTimeout: true}
+			var pool model.AddressPool
+			if database.GetDB().Select("id", "ndp_proxy", "ndp_iface").First(&pool, l.PoolId).Error == nil {
+				t.NdpProxy, t.NdpIface = pool.NdpProxy, pool.NdpIface
+			}
 			byInbound[l.InboundId] = t
 			order = append(order, l.InboundId)
 		}

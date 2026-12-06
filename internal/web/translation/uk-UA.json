@@ -3935,7 +3935,9 @@
         "overrideS4": "Перевизначити S4",
         "clientPoolMode": "Пул адрес клієнта",
         "clientPoolPrefixes": "Префікси пулу",
-        "installDiag": "Діагностика"
+        "installDiag": "Діагностика",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "Щонайбільше {n} записів conntrack.",
@@ -3994,7 +3996,9 @@
         "target": "Потрібна лише якщо цей профіль використовує AWG-вихідний: оберіть смугу сервера (локальну або на вузлі), до якої він підключається. Ціль задає тип смуги, тому поле смуги приховано. Для хостів підписки залиште порожнім: смугу визначає вхідний хоста.",
         "overrideS4": "Вмикайте, лише якщо значення потрібно задати вручну, наприклад для сервера, чийого вхідного немає в цій панелі.",
         "clientPoolMode": "На роутері spray.sh може визначити делегований префікс IPv6 (авто), використати ваші префікси або не змінювати адресу клієнта (викл).",
-        "clientPool": "Префікси, які роутер оголошує й з яких надсилає; через кому або пробіл."
+        "clientPool": "Префікси, які роутер оголошує й з яких надсилає; через кому або пробіл.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Працює",

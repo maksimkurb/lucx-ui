@@ -89,3 +89,22 @@ proportionally. Choose the size that matches how aggressively your censor bans.
 A pool prefix longer than this size counts as one subnet, so a `/48` pool with a `/40`
 size is one block; a `/128` (or IPv4 `/32`) size makes every address its own subnet.
 The same seed always gives the same picks.
+
+## On-link prefix: answering NDP
+
+When the provider puts the pool's IPv6 prefix on the link instead of routing it to the server, its
+router asks for every address with NDP. ndppd answers only multicast solicitations; the unicast
+reachability probes (NUD) the router sends to re-check a known address go unanswered. The router
+then marks the address unreachable and drops packets until it resolves it again, which shows as
+periodic loss.
+
+Turn on **Answer NDP for pool addresses** on the pool. The panel enables `proxy_ndp` and
+`proxy_delay=0` on the interface (**NDP interface**, by default the one of the IPv6 default route)
+and keeps a kernel proxy entry (`ip -6 neigh add proxy`) for every pool address its lanes and AWG
+outbounds use, in the current and the previous epoch. The kernel answers both kinds of solicitation.
+Entries follow epoch changes; entries inside the pool prefixes that are no longer needed are removed,
+other entries are left alone. Turning the option off restores the previous `proxy_ndp` and
+`proxy_delay`.
+
+ndppd can stay: both answer multicast solicitations, which is harmless. A routed prefix or a tunnel
+prefix does not need the option.

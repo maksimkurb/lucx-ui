@@ -3935,7 +3935,9 @@
         "overrideS4": "Ghi đè S4",
         "clientPoolMode": "Nhóm địa chỉ máy khách",
         "clientPoolPrefixes": "Tiền tố nhóm",
-        "installDiag": "Chẩn đoán"
+        "installDiag": "Chẩn đoán",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "Tối đa {n} mục conntrack.",
@@ -3994,7 +3996,9 @@
         "target": "Chỉ cần khi một outbound AWG dùng hồ sơ này: chọn làn của máy chủ (cục bộ hoặc trên nút) mà nó kết nối tới. Đích xác định loại làn nên trường Làn bị ẩn. Với host của gói đăng ký hãy để trống: làn được lấy từ inbound của host.",
         "overrideS4": "Chỉ bật khi bạn phải đặt giá trị thủ công, ví dụ cho máy chủ có inbound không nằm trong bảng điều khiển này.",
         "clientPoolMode": "Trên router, spray.sh có thể tự phát hiện tiền tố IPv6 được cấp (tự động), dùng tiền tố của bạn hoặc không đổi địa chỉ máy khách (tắt).",
-        "clientPool": "Các tiền tố router thông báo và gửi từ đó, cách nhau bởi dấu phẩy hoặc khoảng trắng."
+        "clientPool": "Các tiền tố router thông báo và gửi từ đó, cách nhau bởi dấu phẩy hoặc khoảng trắng.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Hoạt động",

@@ -38,6 +38,16 @@ export const SCHEMAS: Record<string, unknown> = {
         "maxLength": 64,
         "type": "string"
       },
+      "ndpIface": {
+        "description": "NdpIface is the interface the provider's router asks on; empty is the interface of the IPv6 default route.",
+        "maxLength": 15,
+        "type": "string"
+      },
+      "ndpProxy": {
+        "description": "NdpProxy makes the kernel answer neighbor solicitations for the IPv6 addresses the lanes and\nAWG outbounds of this pool use, for a prefix the provider puts on the link instead of routing it.",
+        "example": false,
+        "type": "boolean"
+      },
       "nodeId": {
         "nullable": true,
         "type": "integer"
@@ -56,6 +66,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "id",
       "items",
       "name",
+      "ndpIface",
+      "ndpProxy",
       "updatedAt"
     ],
     "type": "object"

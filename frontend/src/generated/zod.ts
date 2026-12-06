@@ -36,6 +36,8 @@ export const AddressPoolSchema = z.object({
   id: z.number().int(),
   items: z.array(z.lazy(() => PoolItemSchema)),
   name: z.string().max(64),
+  ndpIface: z.string().max(15),
+  ndpProxy: z.boolean(),
   nodeId: z.number().int().nullable().optional(),
   updatedAt: z.number().int(),
 });

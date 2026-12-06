@@ -3935,7 +3935,9 @@
         "overrideS4": "Anular S4",
         "clientPoolMode": "Grupo de direcciones del cliente",
         "clientPoolPrefixes": "Prefijos del grupo",
-        "installDiag": "Diagnóstico"
+        "installDiag": "Diagnóstico",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "Como máximo {n} entradas de conntrack.",
@@ -3994,7 +3996,9 @@
         "target": "Solo hace falta si una salida AWG usa este perfil: elija el carril del servidor (local o de un nodo) al que se conecta. El destino fija el tipo de carril, por eso el campo Carril se oculta. Para los hosts de la suscripción déjelo vacío: el carril se toma de la entrada del host.",
         "overrideS4": "Actívalo solo si debes fijar el valor a mano, por ejemplo para un servidor cuya entrada no está en este panel.",
         "clientPoolMode": "En un router, spray.sh puede detectar el prefijo IPv6 delegado (auto), usar tus prefijos o no cambiar la dirección del cliente (desactivado).",
-        "clientPool": "Prefijos que el router anuncia y desde los que envía, separados por comas o espacios."
+        "clientPool": "Prefijos que el router anuncia y desde los que envía, separados por comas o espacios.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Activo",

@@ -3935,7 +3935,9 @@
         "overrideS4": "S4'ü geçersiz kıl",
         "clientPoolMode": "İstemci adres havuzu",
         "clientPoolPrefixes": "Havuz önekleri",
-        "installDiag": "Tanılama"
+        "installDiag": "Tanılama",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "En fazla {n} conntrack girdisi.",
@@ -3994,7 +3996,9 @@
         "target": "Yalnızca bir AWG çıkışı bu profili kullanıyorsa gerekir: çıkışın bağlandığı sunucu şeridini (yerel veya bir düğümde) seçin. Hedef şerit türünü belirler, bu yüzden Şerit alanı gizlenir. Abonelik ana bilgisayarları için boş bırakın: şerit, ana bilgisayarın gelen bağlantısından bulunur.",
         "overrideS4": "Yalnızca değeri elle vermeniz gerekiyorsa açın, örneğin gelen bağlantısı bu panelde olmayan bir sunucu için.",
         "clientPoolMode": "Yönlendiricide spray.sh devredilen IPv6 önekini algılayabilir (otomatik), öneklerinizi kullanabilir veya istemci adresini değiştirmez (kapalı).",
-        "clientPool": "Yönlendiricinin bildirdiği ve gönderdiği önekler, virgül veya boşlukla ayrılmış."
+        "clientPool": "Yönlendiricinin bildirdiği ve gönderdiği önekler, virgül veya boşlukla ayrılmış.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Çalışıyor",

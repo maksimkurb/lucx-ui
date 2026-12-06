@@ -3935,7 +3935,9 @@
         "overrideS4": "بازنویسی S4",
         "clientPoolMode": "مخزن نشانی‌های کلاینت",
         "clientPoolPrefixes": "پیشوندهای مخزن",
-        "installDiag": "عیب‌یابی"
+        "installDiag": "عیب‌یابی",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "حداکثر {n} ورودی conntrack.",
@@ -3994,7 +3996,9 @@
         "target": "فقط وقتی لازم است که یک خروجی AWG از این پروفایل استفاده کند: مسیر سرور (محلی یا روی یک نود) را که به آن وصل می‌شود انتخاب کنید. هدف نوع مسیر را مشخص می‌کند و به همین دلیل فیلد مسیر پنهان می‌شود. برای میزبان‌های اشتراک خالی بگذارید: مسیر از ورودی میزبان پیدا می‌شود.",
         "overrideS4": "فقط وقتی روشن کنید که باید مقدار را دستی بدهید، مثلاً برای سروری که ورودی آن در این پنل نیست.",
         "clientPoolMode": "روی روتر، spray.sh می‌تواند پیشوند IPv6 واگذارشده را خودکار تشخیص دهد، از پیشوندهای شما استفاده کند یا نشانی کلاینت را تغییر ندهد (خاموش).",
-        "clientPool": "پیشوندهایی که روتر اعلام و از آن‌ها ارسال می‌کند، با کاما یا فاصله."
+        "clientPool": "پیشوندهایی که روتر اعلام و از آن‌ها ارسال می‌کند، با کاما یا فاصله.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "فعال",

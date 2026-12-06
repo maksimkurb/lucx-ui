@@ -1,3 +1,14 @@
+## lucx.416 - kernel NDP proxy entries for on-link pool prefixes (2026-12-07)
+
+- New pool option **Answer NDP for pool addresses** (`ndpProxy`, optional `ndpIface`). For a prefix the provider keeps on the link (ndppd setups), the panel enables `proxy_ndp` and `proxy_delay=0` and keeps a kernel proxy entry (`ip -6 neigh add proxy`) for every IPv6 pool address its lanes put on the wire (`spraynft.WireAddrs6`: lane addresses, mirror addresses and the canonical one, current and previous epoch) and every source address of AWG outbounds that send from such a pool. ndppd 0.2.5 drops unicast solicitations (`!daddr.is_multicast()`), so the provider's NUD probes went unanswered and packets to pool addresses were lost periodically; the kernel answers both kinds.
+- `internal/lucx/ndproxy`: reconciles entries per interface in one `ip -6 -force -batch -`, owns only entries inside the managed prefixes, restores the sysctls it changed when the option is turned off, refuses more than 16384 entries per interface. Called from the pool job after the lane tables.
+- Frontend: switch and interface field in the pool form, 14 locales. Docs EN/RU `pools/index.mdx`.
+- Tests: manager on a fake system (add/remove/no-op/restore, bad interface, limit), `WireAddrs6` covers every address of the rendered tables and the previous epoch, `NdpProxyWants`, interface name validation.
+
+**lucxVersion:** lucx.416
+
+---
+
 ## lucx.415 - client pool announcement reaches a panel without AAAA (2026-12-07)
 
 - `spray.sh` announces the client pool over IPv6, and the server accepts it only from inside the pool. When the panel host name has no AAAA record, the announcement now retries with `curl --resolve` to the IPv6 address of the lane, keeping the host name for TLS.

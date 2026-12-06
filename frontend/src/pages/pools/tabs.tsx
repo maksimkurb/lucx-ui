@@ -484,6 +484,19 @@ export function PoolsTab() {
       kind: 'text',
       placeholder: '198.51.100.2',
     },
+    {
+      name: 'ndpProxy',
+      label: p('f.ndpProxy'),
+      tip: p('tip.ndpProxy'),
+      kind: 'switch',
+    },
+    {
+      name: 'ndpIface',
+      label: p('f.ndpIface'),
+      tip: p('tip.ndpIface'),
+      kind: 'text',
+      placeholder: 'eth0',
+    },
   ];
   return (
     <CrudTab<AddressPool>
@@ -505,6 +518,8 @@ export function PoolsTab() {
         ban4: num(v.ban4) || 32,
         canonical6: String(v.canonical6 ?? ''),
         canonical4: String(v.canonical4 ?? ''),
+        ndpProxy: Boolean(v.ndpProxy),
+        ndpIface: String(v.ndpIface ?? '').trim(),
         items: toLines(v.items).map((l) =>
           l.startsWith('tunnel:')
             ? { source: 'tunnel', tunnelId: Number(l.slice(7)) }

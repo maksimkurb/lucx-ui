@@ -12,6 +12,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ndproxy"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/sprayclient"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
@@ -58,5 +59,7 @@ func (j *PoolJob) Run() {
 	}
 	spraynft.GetManager().Reconcile(tables)
 	service.RefreshSprayLanes(time.Now())
-	sprayclient.GetManager().Reconcile(service.SprayClientEntries(time.Now().Unix()))
+	entries := service.SprayClientEntries(time.Now().Unix())
+	sprayclient.GetManager().Reconcile(entries)
+	ndproxy.GetManager().Reconcile(service.NdpProxyWants(tables, entries))
 }

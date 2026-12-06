@@ -15,6 +15,8 @@ export const EXAMPLES: Record<string, unknown> = {
       }
     ],
     "name": "main-pool",
+    "ndpIface": "",
+    "ndpProxy": false,
     "nodeId": null,
     "updatedAt": 0
   },

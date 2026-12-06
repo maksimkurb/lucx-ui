@@ -3935,7 +3935,9 @@
         "overrideS4": "Override S4",
         "clientPoolMode": "Client address pool",
         "clientPoolPrefixes": "Pool prefixes",
-        "installDiag": "Diagnostics"
+        "installDiag": "Diagnostics",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "About {n} conntrack entries at most.",
@@ -3994,7 +3996,9 @@
         "target": "Only needed when an AWG outbound uses this profile: choose the server lane (local or on a node) the outbound connects to. The target fixes the lane type, so the Lane field is hidden. For subscription hosts leave it empty: the lane is found from the host's inbound.",
         "overrideS4": "Turn this on only if you must set the value by hand, for example for a server whose inbound is not in this panel.",
         "clientPoolMode": "On a router, spray.sh can detect the delegated IPv6 prefix (auto), use your prefixes, or leave the client address unchanged (off).",
-        "clientPool": "Prefixes the router announces and sends from, comma or space separated."
+        "clientPool": "Prefixes the router announces and sends from, comma or space separated.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Up",

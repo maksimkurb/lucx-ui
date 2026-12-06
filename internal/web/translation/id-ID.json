@@ -3935,7 +3935,9 @@
         "overrideS4": "Timpa S4",
         "clientPoolMode": "Kumpulan alamat klien",
         "clientPoolPrefixes": "Prefiks kumpulan",
-        "installDiag": "Diagnostik"
+        "installDiag": "Diagnostik",
+        "ndpProxy": "Answer NDP for pool addresses",
+        "ndpIface": "NDP interface"
       },
       "tip": {
         "conntrack": "Paling banyak {n} entri conntrack.",
@@ -3994,7 +3996,9 @@
         "target": "Hanya perlu jika outbound AWG memakai profil ini: pilih lane server (lokal atau di node) tempat outbound terhubung. Target menetapkan jenis lane, jadi kolom Lane disembunyikan. Untuk host langganan biarkan kosong: lane diambil dari inbound host.",
         "overrideS4": "Aktifkan hanya jika Anda harus mengisi nilainya secara manual, misalnya untuk server yang inbound-nya tidak ada di panel ini.",
         "clientPoolMode": "Di router, spray.sh dapat mendeteksi prefiks IPv6 yang didelegasikan (otomatis), memakai prefiks Anda, atau tidak mengubah alamat klien (mati).",
-        "clientPool": "Prefiks yang diumumkan dan dipakai router, dipisah koma atau spasi."
+        "clientPool": "Prefiks yang diumumkan dan dipakai router, dipisah koma atau spasi.",
+        "ndpProxy": "Turn on when the provider puts this IPv6 prefix on the link instead of routing it to the server (ndppd setups). The panel enables proxy_ndp and keeps a kernel proxy entry (ip -6 neigh add proxy) for every pool address its lanes and AWG outbounds use, current and previous epoch. Unlike ndppd, the kernel then also answers the unicast reachability probes of the provider's router, so it stops dropping packets to pool addresses. Not needed for a routed prefix or a tunnel.",
+        "ndpIface": "Interface the provider's router asks on. Empty: the interface of the IPv6 default route."
       },
       "state": {
         "up": "Aktif",

@@ -58,6 +58,9 @@ type Table struct {
 	// ClientPools are the pools of the clients of this inbound, deterministic order.
 	ClientPools []ClientPool
 	CtTimeout   bool
+	// NdpProxy and NdpIface come from the pool: answer neighbor solicitations for WireAddrs6.
+	NdpProxy bool
+	NdpIface string
 }
 
 // TableName is the nft table of an inbound.
