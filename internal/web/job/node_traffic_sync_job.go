@@ -135,7 +135,7 @@ func (j *NodeTrafficSyncJob) Run() {
 	var activeMu sync.Mutex
 	var activeEmails []string
 	for _, n := range nodes {
-		if !n.Enable || n.Status != "online" {
+		if !n.Enable || n.Status != "online" || !service.NodeSyncsTraffic(n) {
 			continue
 		}
 		wg.Add(1)
@@ -411,7 +411,7 @@ func (j *NodeTrafficSyncJob) maybePushGlobals(mgr *runtime.Manager, nodes []*mod
 	sem := make(chan struct{}, nodeTrafficSyncConcurrency)
 	var wg sync.WaitGroup
 	for _, n := range nodes {
-		if !n.Enable || n.Status != "online" {
+		if !n.Enable || n.Status != "online" || !service.NodeSyncsTraffic(n) {
 			continue
 		}
 		remote, err := mgr.RemoteFor(n)
@@ -605,6 +605,9 @@ func (j *NodeTrafficSyncJob) syncOne(mgr *runtime.Manager, n *model.Node, doIpSy
 // Whether this sync can perform the "first clean adoption" that
 // InboundsAdoptedAt records (#6283).
 func syncCanAdoptInbounds(n *model.Node, adoptedAliases []string) bool {
+	if n != nil && n.InboundSyncMode == "lanes" {
+		return false
+	}
 	if n == nil || n.InboundSyncMode != "selected" {
 		return true
 	}

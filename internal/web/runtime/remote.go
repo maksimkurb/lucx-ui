@@ -312,7 +312,35 @@ func (r *Remote) baseURL() (string, error) {
 	return u.String(), nil
 }
 
+// ErrLanesOnly is returned for any write to a node kept in lanes mode: another master owns it.
+var ErrLanesOnly = errors.New("node is in lanes-only mode: this panel never writes to it")
+
+// lanesReadPosts are POST endpoints that only read; a lanes-only node still answers them.
+var lanesReadPosts = []string{
+	"panel/api/clients/onlinesByGuid", "panel/api/clients/onlines", "panel/api/clients/lastOnline",
+	"panel/api/clients/activeInbounds", "panel/api/clients/clientIpsByGuid", "panel/api/tunnel/hostCheck",
+}
+
+func (r *Remote) lanesOnly() bool { return r.node != nil && r.node.InboundSyncMode == "lanes" }
+
+func (r *Remote) refuseWrite() error {
+	if r.lanesOnly() {
+		return ErrLanesOnly
+	}
+	return nil
+}
+
+func lanesMayCall(method, path string) bool {
+	if method == http.MethodGet || method == http.MethodHead {
+		return true
+	}
+	return slices.Contains(lanesReadPosts, strings.TrimPrefix(path, "/"))
+}
+
 func (r *Remote) do(ctx context.Context, method, path string, body any) (*envelope, error) {
+	if r.lanesOnly() && !lanesMayCall(method, path) {
+		return nil, ErrLanesOnly
+	}
 	// mtls nodes authenticate via the client certificate, so a bearer token is
 	// optional for them; every other mode still requires one.
 	if r.node.ApiToken == "" && r.node.TlsVerifyMode != "mtls" {
@@ -572,6 +600,9 @@ func (r *Remote) refreshRemoteIDs(ctx context.Context) error {
 }
 
 func (r *Remote) AddInbound(ctx context.Context, ib *model.Inbound) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	if err := r.checkInboundCapabilities(ctx, ib); err != nil {
 		return err
 	}
@@ -594,6 +625,9 @@ func (r *Remote) AddInbound(ctx context.Context, ib *model.Inbound) error {
 }
 
 func (r *Remote) DelInbound(ctx context.Context, ib *model.Inbound) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	id, err := r.resolveRemoteID(ctx, ib.Tag)
 	if errors.Is(err, errRemoteInboundNotFound) {
 		return nil
@@ -609,6 +643,9 @@ func (r *Remote) DelInbound(ctx context.Context, ib *model.Inbound) error {
 }
 
 func (r *Remote) UpdateInbound(ctx context.Context, oldIb, newIb *model.Inbound) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	id, err := r.resolveRemoteID(ctx, oldIb.Tag)
 	if errors.Is(err, errRemoteInboundNotFound) {
 		return r.AddInbound(ctx, newIb)
@@ -658,6 +695,9 @@ func (r *Remote) postUpdate(ctx context.Context, id int, tag string, newIb *mode
 }
 
 func (r *Remote) SetInboundSubSortIndex(ctx context.Context, ib *model.Inbound, index int) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	id, err := r.resolveRemoteID(ctx, ib.Tag)
 	if err != nil {
 		return err
@@ -673,6 +713,9 @@ func (r *Remote) SetInboundSubSortIndex(ctx context.Context, ib *model.Inbound, 
 // whether a push actually happened. This turns a full-fleet reconcile from "send
 // every inbound's full settings" into "send only what changed".
 func (r *Remote) ReconcileInbound(ctx context.Context, ib *model.Inbound, existsOnNode bool) (bool, error) {
+	if err := r.refuseWrite(); err != nil {
+		return false, err
+	}
 	fp := wireFingerprint(wireInbound(ib, r.node.Id))
 	if existsOnNode {
 		r.mu.RLock()
@@ -784,6 +827,9 @@ func (r *Remote) RemoveUser(ctx context.Context, ib *model.Inbound, _ string) er
 }
 
 func (r *Remote) AddClient(ctx context.Context, ib *model.Inbound, client model.Client) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	id, err := r.resolveRemoteID(ctx, ib.Tag)
 	if err != nil {
 		return fmt.Errorf("remote AddClient: resolve tag %q: %w", ib.Tag, err)
@@ -799,6 +845,9 @@ func (r *Remote) AddClient(ctx context.Context, ib *model.Inbound, client model.
 }
 
 func (r *Remote) DeleteUser(ctx context.Context, ib *model.Inbound, email string) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	if email == "" {
 		return nil
 	}
@@ -823,6 +872,9 @@ func (r *Remote) DeleteUser(ctx context.Context, ib *model.Inbound, email string
 }
 
 func (r *Remote) DeleteClient(ctx context.Context, email string) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	if email == "" {
 		return nil
 	}
@@ -839,6 +891,9 @@ func (r *Remote) DeleteClient(ctx context.Context, email string) error {
 }
 
 func (r *Remote) UpdateUser(ctx context.Context, ib *model.Inbound, oldEmail string, payload model.Client) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	if oldEmail == "" {
 		oldEmail = payload.Email
 	}
@@ -855,11 +910,17 @@ func (r *Remote) UpdateUser(ctx context.Context, ib *model.Inbound, oldEmail str
 }
 
 func (r *Remote) RestartXray(ctx context.Context) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/server/restartXrayService", nil)
 	return err
 }
 
 func (r *Remote) RestartPanel(ctx context.Context) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/setting/restartPanel", nil)
 	return err
 }
@@ -869,6 +930,9 @@ func (r *Remote) RestartPanel(ctx context.Context) error {
 // launched; the new version surfaces on the next heartbeat. When dev is true the
 // node is moved to the rolling dev channel instead of the latest stable release.
 func (r *Remote) UpdatePanel(ctx context.Context, dev bool) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	var body any
 	if dev {
 		body = url.Values{"dev": {"true"}}
@@ -916,6 +980,9 @@ func (r *Remote) GetDescendants(ctx context.Context) ([]model.NodeSummary, error
 }
 
 func (r *Remote) ResetClientTraffic(ctx context.Context, _ *model.Inbound, email string) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost,
 		"panel/api/clients/resetTraffic/"+url.PathEscape(email), nil)
 	return err
@@ -923,16 +990,25 @@ func (r *Remote) ResetClientTraffic(ctx context.Context, _ *model.Inbound, email
 
 // ResetClientTraffics zeroes many clients on the node in one request.
 func (r *Remote) ResetClientTraffics(ctx context.Context, emails []string) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/clients/bulkResetTraffic", map[string]any{"emails": emails})
 	return err
 }
 
 func (r *Remote) ResetAllTraffics(ctx context.Context) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/inbounds/resetAllTraffics", nil)
 	return err
 }
 
 func (r *Remote) ResetInboundTraffic(ctx context.Context, ib *model.Inbound) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	id, err := r.resolveRemoteID(ctx, ib.Tag)
 	if err != nil {
 		return fmt.Errorf("remote ResetInboundTraffic: resolve tag %q: %w", ib.Tag, err)
@@ -1026,6 +1102,9 @@ func (r *Remote) fetchLegacyTrafficSnapshot(ctx context.Context) (*TrafficSnapsh
 // folds these into the counters it reports back, so this panel's (and any
 // other master's) delta accounting over the node snapshot stays intact.
 func (r *Remote) PushGlobalClientTraffics(ctx context.Context, masterGuid string, traffics []*xray.ClientTraffic) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	payload := map[string]any{
 		"masterGuid": masterGuid,
 		"traffics":   traffics,
@@ -1153,6 +1232,9 @@ func (r *Remote) FetchAllClientIps(ctx context.Context) ([]model.InboundClientIp
 }
 
 func (r *Remote) PushAllClientIps(ctx context.Context, ips []model.InboundClientIps) error {
+	if err := r.refuseWrite(); err != nil {
+		return err
+	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/server/clientIps", ips)
 	return err
 }

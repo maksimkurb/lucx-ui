@@ -989,9 +989,11 @@ func (s *InboundService) propagateResetAllTrafficsToNodes() {
 	if err != nil {
 		return
 	}
-	ids := make([]int, len(nodes))
-	for i, node := range nodes {
-		ids[i] = node.Id
+	ids := make([]int, 0, len(nodes))
+	for _, node := range nodes {
+		if NodeSyncsTraffic(node) {
+			ids = append(ids, node.Id)
+		}
 	}
 	fanoutInboundResults(ids, nodeFanoutConcurrency, func(i int) struct{} {
 		if rt, err := runtime.GetManager().RuntimeFor(&ids[i]); err == nil {
