@@ -188,21 +188,62 @@ func (b *linuxBackend) ensureLink(c Config) (netlink.Link, error) {
 	return link, netlink.LinkSetUp(link)
 }
 
-func configureWireguard(name string, c Config) error {
-	host, port, err := net.SplitHostPort(c.Remote)
+// wgCommand is one `wg` call; secrets travel on stdin so they never show in the process list.
+type wgCommand struct {
+	args  []string
+	stdin string
+}
+
+// wireguardCommands builds the calls that configure the broker as the interface's only peer.
+func wireguardCommands(name string, c Config) ([]wgCommand, error) {
+	endpoint, err := wgEndpoint(c.Remote)
 	if err != nil {
-		return fmt.Errorf("wireguard endpoint %q: %w", c.Remote, err)
+		return nil, err
 	}
-	args := []string{
-		"set", name, "private-key", "/dev/stdin", "peer", c.WgPeerPublicKey,
-		"endpoint", net.JoinHostPort(host, port), "allowed-ips", "::/0,0.0.0.0/0", "persistent-keepalive", "25",
+	base := wgCommand{
+		args: []string{
+			"set", name, "private-key", "/dev/stdin", "listen-port", strconv.Itoa(c.WgListenPort),
+			"peer", c.WgPeerPublicKey, "endpoint", endpoint, "allowed-ips", "::/0,0.0.0.0/0",
+			"persistent-keepalive", strconv.Itoa(c.WgKeepalive),
+		},
+		stdin: c.WgPrivateKey + "\n",
 	}
+	psk := wgCommand{args: []string{"set", name, "peer", c.WgPeerPublicKey, "preshared-key", "/dev/null"}}
+	if c.WgPresharedKey != "" {
+		// /dev/null clears a key left by an earlier config of the same interface.
+		psk = wgCommand{args: []string{"set", name, "peer", c.WgPeerPublicKey, "preshared-key", "/dev/stdin"}, stdin: c.WgPresharedKey + "\n"}
+	}
+	return []wgCommand{base, psk}, nil
+}
+
+func wgEndpoint(remote string) (string, error) {
+	host, port, err := net.SplitHostPort(remote)
+	if err != nil {
+		return "", fmt.Errorf("wireguard endpoint %q: %w", remote, err)
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
+func configureWireguard(name string, c Config) error {
+	cmds, err := wireguardCommands(name, c)
+	if err != nil {
+		return err
+	}
+	for _, w := range cmds {
+		if err := runWg(w); err != nil {
+			return fmt.Errorf("wg set %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func runWg(w wgCommand) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "wg", args...)
-	cmd.Stdin = strings.NewReader(c.WgPrivateKey + "\n")
+	cmd := exec.CommandContext(ctx, "wg", w.args...)
+	cmd.Stdin = strings.NewReader(w.stdin)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("wg set %s: %w: %s", name, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

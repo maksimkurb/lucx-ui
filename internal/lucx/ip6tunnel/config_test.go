@@ -75,3 +75,18 @@ func TestFingerprintIgnoresAddressesAndRoutes(t *testing.T) {
 		t.Fatal("a new broker endpoint must recreate the link")
 	}
 }
+
+func TestFingerprintChangesWithEveryWireguardOption(t *testing.T) {
+	base := Config{Type: "wireguard", Remote: "vpn.example:51820", Mtu: 1420, WgPrivateKey: "a", WgPeerPublicKey: "b", WgKeepalive: 25}
+	for name, mut := range map[string]func(*Config){
+		"preshared key": func(c *Config) { c.WgPresharedKey = "psk" },
+		"keepalive":     func(c *Config) { c.WgKeepalive = 0 },
+		"listen port":   func(c *Config) { c.WgListenPort = 51821 },
+	} {
+		c := base
+		mut(&c)
+		if c.Fingerprint() == base.Fingerprint() {
+			t.Errorf("changing the %s must change the fingerprint, or the interface is never reconfigured", name)
+		}
+	}
+}

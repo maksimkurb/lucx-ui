@@ -1030,7 +1030,7 @@ export const sections: readonly Section[] = [
     id: 'ip6tunnels',
     title: 'IPv6 tunnels',
     description:
-      'Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard key) are write-only: responses carry updateSecretSet and wgKeySet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only.',
+      'Broker-neutral routed-prefix tunnels (6in4 sit, gre, ip6gre, wireguard, or none for natively routed prefixes). The tunnel manager brings the interface up, gives the prefix its own routing table and probes health. Secrets (update token, WireGuard private and preshared keys) are write-only: responses carry updateSecretSet, wgKeySet and wgPskSet flags instead. All endpoints live under /panel/api/ip6tunnels and require a logged-in session or Bearer token. LucX-UI only.',
     endpoints: [
       {
         method: 'GET',
