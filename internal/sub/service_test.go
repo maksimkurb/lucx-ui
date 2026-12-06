@@ -1430,6 +1430,7 @@ func TestGenHysteriaLinkKeepsHopPortsWithExternalProxy(t *testing.T) {
 // TestAwgLinkDropsOversizedIFields pins the same all-or-nothing gate the two
 // .conf renderers already have — see inboundAwgHints's comment.
 func TestAwgLinkDropsOversizedIFields(t *testing.T) {
+	initSubDB(t)
 	huge := strings.Repeat("x", 712) // 5 fields x 712 chars = 3600 IBytes, over the worst-case budget
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2",` +

@@ -75,6 +75,7 @@ const awgLinkClientSettings = `{"privateKey":"serverPrivKeyBase64==","publicKey"
 	`"clients":[{"publicKey":"peerPub","privateKey":"peerPriv","preSharedKey":"peerPsk","email":"user","enable":true}]}`
 
 func TestGenAwgLink_HeaderProtectionKeyOmittedWhenEmpty(t *testing.T) {
+	initSubDB(t)
 	s := &SubService{}
 	link := s.genAwgLink(awgLinkInbound(awgLinkClientSettings), "user")
 	if link == "" {
@@ -86,6 +87,7 @@ func TestGenAwgLink_HeaderProtectionKeyOmittedWhenEmpty(t *testing.T) {
 }
 
 func TestGenAwgLink_HeaderProtectionKeyEmittedWhenSet(t *testing.T) {
+	initSubDB(t)
 	withAwgSupport(t, true)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"3",` +
@@ -101,6 +103,7 @@ func TestGenAwgLink_HeaderProtectionKeyEmittedWhenSet(t *testing.T) {
 }
 
 func TestGenAwgLink_HeaderProtectionKeyEmittedOnV31(t *testing.T) {
+	initSubDB(t)
 	withAwgSupport(t, true)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"3.1",` +
@@ -119,6 +122,7 @@ func TestGenAwgLink_HeaderProtectionKeyEmittedOnV31(t *testing.T) {
 }
 
 func TestGenAwgLink_HeaderProtectionKeyOmittedOnNonV3(t *testing.T) {
+	initSubDB(t)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2",` +
 		`"jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,"s3":20,"s4":15,` +
@@ -133,6 +137,7 @@ func TestGenAwgLink_HeaderProtectionKeyOmittedOnNonV3(t *testing.T) {
 }
 
 func TestGenAwgLink_DeviceFieldsGatedToV3(t *testing.T) {
+	initSubDB(t)
 	withAwgSupport(t, true)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"3",` +
@@ -151,6 +156,7 @@ func TestGenAwgLink_DeviceFieldsGatedToV3(t *testing.T) {
 }
 
 func TestGenAwgLink_PrefersInboundPeerAddress(t *testing.T) {
+	initSubDB(t)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2",` +
 		`"jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,"s3":20,"s4":15,` +
@@ -172,6 +178,7 @@ func TestGenAwgLink_PrefersInboundPeerAddress(t *testing.T) {
 }
 
 func TestGenAwgLink_DeviceFieldsOmittedOnNonV3(t *testing.T) {
+	initSubDB(t)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2",` +
 		`"jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,"s3":20,"s4":15,` +
@@ -195,6 +202,7 @@ func TestGenAwgLink_DeviceFieldsOmittedOnNonV3(t *testing.T) {
 // vpn:// for the same reason). The envelope must round-trip to a .conf that
 // still carries the obfuscation block.
 func TestGenAwgLink_VpnEnvelopeLine(t *testing.T) {
+	initSubDB(t)
 	s := &SubService{}
 	link := s.genAwgLink(awgLinkInbound(awgLinkClientSettings), "user")
 	lines := splitLinkLines(link)
@@ -240,6 +248,7 @@ func withAwgSupport(t *testing.T, supported bool) {
 // that is fatal: the receiver checks the length against its own flag, so the
 // server drops every handshake from a client that padded.
 func TestGenAwgLink_OmitsV3FieldsWhenTheHostCannotApplyThem(t *testing.T) {
+	initSubDB(t)
 	settings := `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"3.1",` +
 		`"jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,"s3":20,"s4":15,` +
@@ -267,6 +276,7 @@ func TestGenAwgLink_OmitsV3FieldsWhenTheHostCannotApplyThem(t *testing.T) {
 // A field of blanks is not a value: the client would write "H1 =  " into its
 // own .conf and awg setconf then rejects the file whole.
 func TestGenAwgLink_BlankFieldsAreNotValues(t *testing.T) {
+	initSubDB(t)
 	withAwgSupport(t, true)
 	const base = `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,"s3":20,"s4":15,`
@@ -293,6 +303,7 @@ func TestGenAwgLink_BlankFieldsAreNotValues(t *testing.T) {
 // A blank I-field is not a value: the client writes the param into its own
 // .conf as "I1 =  ", and awg setconf then rejects that file whole.
 func TestGenAwgLink_BlankIFieldIsNotAValue(t *testing.T) {
+	initSubDB(t)
 	const base = `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2","jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,`
 	const clients = `"clients":[{"publicKey":"peerPub","privateKey":"peerPriv","preSharedKey":"peerPsk","email":"user","enable":true}]}`
@@ -325,6 +336,7 @@ func TestGenAwgLink_BlankIFieldIsNotAValue(t *testing.T) {
 }
 
 func TestGenAwgLink_HostDestPortAndRemark(t *testing.T) {
+	initSubDB(t)
 	ib := awgLinkInbound(awgLinkClientSettings)
 	ib.StreamSettings = `{"externalProxy":[{"dest":"test.com","port":443,"remark":"cdn","isHost":true,"remarkFinal":true}]}`
 	s := &SubService{}
@@ -358,6 +370,7 @@ func TestGenAwgLink_HostDestPortAndRemark(t *testing.T) {
 // One field the client's engine cannot read must not cost it the other four:
 // grammar is a property of the value, unlike the netlink budget above it.
 func TestGenAwgLink_UnportableIFieldIsDroppedAlone(t *testing.T) {
+	initSubDB(t)
 	const base = `{"privateKey":"serverPrivKeyBase64==","publicKey":"serverPubKeyBase64==",` +
 		`"address":"10.8.0.1/24","mtu":1320,"awgVersion":"2","jc":8,"jmin":50,"jmax":200,"s1":30,"s2":40,`
 	const clients = `"clients":[{"publicKey":"peerPub","privateKey":"peerPriv","preSharedKey":"peerPsk","email":"user","enable":true}]}`
@@ -410,6 +423,7 @@ func incyAwgLine(t *testing.T, line string) (conf, name string) {
 // takes the whole stamped .conf as url-safe base64 in the URI body. In that
 // mode the legacy amneziawg:// pair and vpn:// must not appear.
 func TestGenAwgLink_IncyExport_Base64UrlConf(t *testing.T) {
+	initSubDB(t)
 	s := &SubService{}
 	s.incyAwgExport = true
 	lines := splitLinkLines(s.genAwgLink(awgLinkInbound(awgLinkClientSettings), "user"))
@@ -434,6 +448,7 @@ func TestGenAwgLink_IncyExport_Base64UrlConf(t *testing.T) {
 // Every Host becomes its own INCY entry, keeping that host's Endpoint and
 // name — the whole .conf is per host, not one shared payload.
 func TestGenAwgLink_IncyExport_PerHostEntries(t *testing.T) {
+	initSubDB(t)
 	ib := awgLinkInbound(awgLinkClientSettings)
 	ib.StreamSettings = `{"externalProxy":[` +
 		`{"dest":"test.com","port":443,"remark":"cdn","isHost":true,"remarkFinal":true},` +
@@ -465,6 +480,7 @@ func TestGenAwgLink_IncyExport_PerHostEntries(t *testing.T) {
 // The export mode must ride the per-request copy only: the shared base
 // service keeps the legacy amneziawg:// + vpn:// export untouched.
 func TestIncyAwgExport_StaysOnRequestCopy(t *testing.T) {
+	initSubDB(t)
 	seedSubDB(t) // PrepareForRequest loads nodes/remark settings from the DB
 	base := &SubService{}
 	req := base.ForRequest("req.example.com")

@@ -104,9 +104,11 @@ func TestEditMessageCallbackTgBotSkipsNotModified(t *testing.T) {
 	tb.editMessageCallbackTgBot(123, 456, kb)
 
 	after := logger.GetLogs(100, "warning")
-	if len(after) > len(before) {
-		t.Errorf("editMessageCallbackTgBot logged %d new warnings, want 0; new entries: %v",
-			len(after)-len(before), after[len(before):])
+	// Other goroutines share the log; only a "not modified" warning from this call counts.
+	for _, e := range after[min(len(before), len(after)):] {
+		if strings.Contains(strings.ToLower(e), "not modified") {
+			t.Errorf("editMessageCallbackTgBot must not log the not-modified reply, got: %v", e)
+		}
 	}
 }
 
