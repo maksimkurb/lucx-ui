@@ -17,6 +17,7 @@ import {
   Select,
   Space,
   Switch,
+  Typography,
   message,
 } from 'antd';
 import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
@@ -27,6 +28,11 @@ import { poolsApi, type SprayRulesBundle, type SprayRulesRequest } from '@/api/p
 import { PoolsIntro, renderOption } from './CrudTab';
 import { useLocalInboundOptions, usePickOptions, usePoolsText } from './tabs';
 
+// uninstallOf turns the install one-liner into the one that removes the rules again.
+export function uninstallOf(cmd: string): string {
+  return cmd.endsWith('| sh') ? `${cmd} -s -- --uninstall` : '';
+}
+
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   const a = document.createElement('a');
@@ -36,12 +42,14 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
+type FormValues = SprayRulesRequest & { overrideS4?: boolean };
+
 // RulesTab renders the client firewall rules of one lane, with copy and download per file.
 export default function RulesTab({ subId }: { subId?: string }) {
   const { t } = useTranslation();
   const p = usePoolsText();
   const [msg, holder] = message.useMessage();
-  const [form] = Form.useForm<SprayRulesRequest>();
+  const [form] = Form.useForm<FormValues>();
   const [bundle, setBundle] = useState<SprayRulesBundle | null>(null);
   const pickOptions = usePickOptions();
   const { data } = useQuery({
@@ -53,12 +61,13 @@ export default function RulesTab({ subId }: { subId?: string }) {
   // With a subscription the server picks the lane of its inbounds and builds the fetch URL itself.
   const bySub = Boolean(subId);
 
-  const generate = async (v: SprayRulesRequest) => {
+  const generate = async ({ overrideS4, ...v }: FormValues) => {
     const res = await poolsApi.rules({
       ...v,
       intervalSec: Number(v.intervalSec ?? 30),
       clientListen: Number(v.clientListen ?? 0),
-      s4: Number(v.s4 ?? 0),
+      // Empty override: the server takes S4 from the AWG inbound of the lane.
+      s4: overrideS4 ? Number(v.s4 ?? 0) : 0,
       wanDev: v.wanDev ?? '',
       fetchUrl: bySub ? '' : (v.fetchUrl ?? ''),
       subId: subId ?? '',
@@ -87,7 +96,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
     <div>
       {holder}
       <PoolsIntro text={p('intro.rules')} doc="openwrt" />
-      <Form<SprayRulesRequest>
+      <Form<FormValues>
         form={form}
         layout="vertical"
         initialValues={{
@@ -96,6 +105,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
           pick: 'packet',
           intervalSec: 30,
           s4: 0,
+          overrideS4: false,
         }}
         onFinish={(v) => void generate(v)}
       >
@@ -131,15 +141,48 @@ export default function RulesTab({ subId }: { subId?: string }) {
         <Form.Item name="intervalSec" label={p('f.interval')} tooltip={p('tip.interval')}>
           <InputNumber min={5} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="wanDev" label={p('f.wan')} tooltip={p('tip.wan')}>
-          <Input placeholder="wan" />
-        </Form.Item>
-        <Form.Item name="clientListen" label={p('f.clientListen')} tooltip={p('tip.clientListen')}>
-          <InputNumber min={0} max={65535} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item name="s4" label={p('f.s4')} tooltip={p('tip.s4')}>
-          <InputNumber min={0} style={{ width: '100%' }} />
-        </Form.Item>
+        <Collapse
+          ghost
+          style={{ marginBottom: 12 }}
+          items={[
+            {
+              key: 'advanced',
+              label: p('advanced'),
+              forceRender: true,
+              children: (
+                <>
+                  <Form.Item name="wanDev" label={p('f.wan')} tooltip={p('tip.wan')}>
+                    <Input placeholder="wan" />
+                  </Form.Item>
+                  <Form.Item
+                    name="clientListen"
+                    label={p('f.clientListen')}
+                    tooltip={p('tip.clientListen')}
+                  >
+                    <InputNumber min={0} max={65535} style={{ width: '100%' }} />
+                  </Form.Item>
+                  <Form.Item
+                    name="overrideS4"
+                    label={p('f.overrideS4')}
+                    tooltip={p('tip.overrideS4')}
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                  <Form.Item noStyle shouldUpdate={(a, b) => a.overrideS4 !== b.overrideS4}>
+                    {({ getFieldValue }) =>
+                      getFieldValue('overrideS4') ? (
+                        <Form.Item name="s4" label={p('f.s4')} tooltip={p('tip.s4')}>
+                          <InputNumber min={0} style={{ width: '100%' }} />
+                        </Form.Item>
+                      ) : null
+                    }
+                  </Form.Item>
+                </>
+              ),
+            },
+          ]}
+        />
         {!bySub && (
           <Form.Item name="fetchUrl" label={p('f.fetchUrl')} tooltip={p('tip.fetchUrl')}>
             <Input placeholder="https://panel.example.com/sub/<subId>/spray.nft" />
@@ -151,6 +194,38 @@ export default function RulesTab({ subId }: { subId?: string }) {
       </Form>
       {bundle && (
         <div style={{ marginTop: 16 }}>
+          {bundle.install && (
+            <div style={{ marginBottom: 16 }}>
+              <Typography.Title level={5}>{p('installTitle')}</Typography.Title>
+              <Typography.Paragraph type="secondary">{p('installHint')}</Typography.Paragraph>
+              {[
+                { key: 'curl', label: p('installCurl'), cmd: bundle.install },
+                { key: 'wget', label: p('installWget'), cmd: bundle.installWget ?? '' },
+                {
+                  key: 'uninstall',
+                  label: p('installUninstall'),
+                  cmd: uninstallOf(bundle.install),
+                },
+              ]
+                .filter((c) => c.cmd)
+                .map((c) => (
+                  <div key={c.key} style={{ marginBottom: 8 }}>
+                    <Typography.Text type="secondary">{c.label}</Typography.Text>
+                    <Space.Compact style={{ width: '100%' }}>
+                      <Input readOnly value={c.cmd} aria-label={c.label} />
+                      <Button
+                        icon={<CopyOutlined aria-hidden />}
+                        aria-label={`${t('copy')}: ${c.label}`}
+                        onClick={() => copy(c.cmd)}
+                      >
+                        {t('copy')}
+                      </Button>
+                    </Space.Compact>
+                  </div>
+                ))}
+              <Typography.Title level={5}>{p('filesTitle')}</Typography.Title>
+            </div>
+          )}
           {bundle.notes.map((n) => (
             <Alert key={n} type="warning" showIcon style={{ marginBottom: 8 }} message={n} />
           ))}

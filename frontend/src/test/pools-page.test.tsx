@@ -112,4 +112,50 @@ describe('address pool UI', () => {
     expect(body.subId).toBe('abc123');
     expect(body.fetchUrl).toBe('');
   });
+
+  it('keeps S4 behind an override and sends 0 so the server reads it from the inbound', async () => {
+    const post = mockApi({
+      '/panel/api/inbound-lanes/list': [{ id: 9, inboundId: 3, lane: 'spray', poolId: 4 }],
+    });
+    post.mockResolvedValue({
+      success: true,
+      obj: { nft: 'x', fallback: '', files: [], notes: [] },
+    } as never);
+    renderWithProviders(<RulesTab subId="abc123" />);
+    expect(screen.queryByLabelText('AWG S4 value')).toBeNull();
+    fireEvent.click(screen.getByText('Generate rules'));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    const [, body] = post.mock.calls[0] as [string, { s4: number; wanDev: string }];
+    expect(body.s4).toBe(0);
+    expect(body.wanDev).toBe('');
+  });
+
+  it('shows the one-line installer first, with copy buttons, and the files as a fallback', async () => {
+    const post = mockApi({
+      '/panel/api/inbound-lanes/list': [{ id: 9, inboundId: 3, lane: 'spray', poolId: 4 }],
+    });
+    const cmd = "curl -fsSL 'https://p.example.com/sub/abc123/spray.sh?lane=9' | sh";
+    post.mockResolvedValue({
+      success: true,
+      obj: {
+        nft: 'table inet lucx_spray {}',
+        fallback: '',
+        files: [],
+        notes: [],
+        install: cmd,
+        installWget: "wget -qO- 'https://p.example.com/sub/abc123/spray.sh?lane=9' | sh",
+      },
+    } as never);
+    renderWithProviders(<RulesTab subId="abc123" />);
+    fireEvent.click(screen.getByText('Generate rules'));
+    const field = (await screen.findByDisplayValue(cmd)) as HTMLInputElement;
+    expect(field.readOnly).toBe(true);
+    expect(screen.getByDisplayValue(`${cmd} -s -- --uninstall`)).toBeTruthy();
+    const files = screen.getByText('Files (manual installation)');
+    expect(field.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: /Copy: curl/ }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(cmd));
+  });
 });
