@@ -1177,6 +1177,14 @@ export const sections: readonly Section[] = [
         response:
           '{\n  "success": true,\n  "obj": { "7": { "state": "up", "packets": 120, "bytes": 18000, "epoch": 3, "conntrackEstimate": 200, "conntrackMax": 262144 } }\n}',
       },
+      {
+        method: 'GET',
+        path: '/panel/api/inbound-lanes/targets',
+        summary:
+          'Enabled lanes a spray profile can point an AWG outbound at: local ones (nodeId null, with the inbound remark) and the lanes every node published in its hello. Each entry carries nodeId, nodeName, inboundId, port, remark, lane, poolId and poolName. LucX-UI only.',
+        response:
+          '{\n  "success": true,\n  "obj": [ { "nodeId": null, "nodeName": "", "inboundId": 3, "port": 51820, "remark": "awg-main", "lane": "mirror", "poolId": 1, "poolName": "he-tunnel" } ]\n}',
+      },
     ],
   },
   {

@@ -166,6 +166,10 @@ func TestHostPlansListHopLanesOfLocalInbounds(t *testing.T) {
 	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40999}); err != nil {
 		t.Fatal(err)
 	}
+	// The hop lane already seeded the default "hop" profile: replace it with a fixed one.
+	if err := (&SprayProfileService{}).Del(1); err != nil {
+		t.Fatal(err)
+	}
 	prof, err := (&SprayProfileService{}).Add(&model.SprayProfile{Name: "h", Lane: "hop", Pick: "session", N: 4})
 	if err != nil {
 		t.Fatal(err)

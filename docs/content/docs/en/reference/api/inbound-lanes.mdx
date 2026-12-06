@@ -39,6 +39,12 @@ _openapi:
         force, and for hop lanes the conntrack estimate with the host limit when
         known. LucX-UI only.'
       url: '#status-of-every-lane-keyed-by-lane-id-state-up-error-off-the-apply-error-packets-and-bytes-matched-by-its-nftables-rules-the-epoch-in-force-and-for-hop-lanes-the-conntrack-estimate-with-the-host-limit-when-known-lucx-ui-only'
+    - depth: 2
+      title: 'Enabled lanes a spray profile can point an AWG outbound at: local ones
+        (nodeId null, with the inbound remark) and the lanes every node
+        published in its hello. Each entry carries nodeId, nodeName, inboundId,
+        port, remark, lane, poolId and poolName. LucX-UI only.'
+      url: '#enabled-lanes-a-spray-profile-can-point-an-awg-outbound-at-local-ones-nodeid-null-with-the-inbound-remark-and-the-lanes-every-node-published-in-its-hello-each-entry-carries-nodeid-nodename-inboundid-port-remark-lane-poolid-and-poolname-lucx-ui-only'
   structuredData:
     headings:
       - content: List lanes, optionally only those of one inbound. LucX-UI only.
@@ -63,6 +69,11 @@ _openapi:
           epoch in force, and for hop lanes the conntrack estimate with the host
           limit when known. LucX-UI only.'
         id: status-of-every-lane-keyed-by-lane-id-state-up-error-off-the-apply-error-packets-and-bytes-matched-by-its-nftables-rules-the-epoch-in-force-and-for-hop-lanes-the-conntrack-estimate-with-the-host-limit-when-known-lucx-ui-only
+      - content: 'Enabled lanes a spray profile can point an AWG outbound at: local ones
+          (nodeId null, with the inbound remark) and the lanes every node
+          published in its hello. Each entry carries nodeId, nodeName,
+          inboundId, port, remark, lane, poolId and poolName. LucX-UI only.'
+        id: enabled-lanes-a-spray-profile-can-point-an-awg-outbound-at-local-ones-nodeid-null-with-the-inbound-remark-and-the-lanes-every-node-published-in-its-hello-each-entry-carries-nodeid-nodename-inboundid-port-remark-lane-poolid-and-poolname-lucx-ui-only
     contents: []
 ---
 
@@ -73,7 +84,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/status","method":"get"},{"path":"/panel/api/inbound-lanes/stats","method":"get"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbound-lanes/list","method":"get"},{"path":"/panel/api/inbound-lanes/add","method":"post"},{"path":"/panel/api/inbound-lanes/update/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/del/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/rotate/{id}","method":"post"},{"path":"/panel/api/inbound-lanes/status","method":"get"},{"path":"/panel/api/inbound-lanes/stats","method":"get"},{"path":"/panel/api/inbound-lanes/targets","method":"get"}]} showTitle />
     </>
   );
 }

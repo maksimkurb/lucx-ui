@@ -232,3 +232,56 @@ func awgSprayEntry(o *model.AwgOutbound, now int64) (sprayclient.Entry, error) {
 		ServerPort: port, ClientListen: st.ListenPort, IntervalSec: interval, S4: st.S4,
 	}}, nil
 }
+
+// LaneTarget is a lane a profile can point an AWG outbound at, local (NodeId nil) or on a node.
+type LaneTarget struct {
+	NodeId    *int   `json:"nodeId"`
+	NodeName  string `json:"nodeName"`
+	InboundId int    `json:"inboundId"`
+	Port      int    `json:"port"`
+	Remark    string `json:"remark"`
+	Lane      string `json:"lane"`
+	PoolId    int    `json:"poolId"`
+	PoolName  string `json:"poolName"`
+}
+
+// Targets lists the enabled lanes of this panel and those its nodes published in their hello.
+func (s *InboundLaneService) Targets() ([]LaneTarget, error) {
+	db := database.GetDB()
+	lanes, err := s.List(0)
+	if err != nil {
+		return nil, err
+	}
+	poolNames := map[int]string{}
+	var pools []model.AddressPool
+	if err := db.Find(&pools).Error; err != nil {
+		return nil, err
+	}
+	for _, p := range pools {
+		poolNames[p.Id] = p.Name
+	}
+	out := []LaneTarget{}
+	for _, l := range lanes {
+		var ib model.Inbound
+		if !l.Enable || db.First(&ib, l.InboundId).Error != nil || ib.NodeID != nil {
+			continue
+		}
+		out = append(out, LaneTarget{InboundId: l.InboundId, Port: ib.Port, Remark: ib.Remark, Lane: l.Lane, PoolId: l.PoolId, PoolName: poolNames[l.PoolId]})
+	}
+	var nodes []model.Node
+	if err := db.Order("id").Find(&nodes).Error; err != nil {
+		return nil, err
+	}
+	for _, n := range nodes {
+		info := nodetype.FromJSON(n.Features)
+		names := map[int]string{}
+		for _, p := range info.Pools {
+			names[p.Id] = p.Name
+		}
+		for _, l := range info.Lanes {
+			id := n.Id
+			out = append(out, LaneTarget{NodeId: &id, NodeName: n.Name, InboundId: l.InboundId, Port: l.Port, Lane: l.Lane, PoolId: l.PoolId, PoolName: names[l.PoolId]})
+		}
+	}
+	return out, nil
+}

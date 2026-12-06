@@ -11722,6 +11722,51 @@
         }
       }
     },
+    "/panel/api/inbound-lanes/targets": {
+      "get": {
+        "tags": [
+          "Inbound lanes"
+        ],
+        "summary": "Enabled lanes a spray profile can point an AWG outbound at: local ones (nodeId null, with the inbound remark) and the lanes every node published in its hello. Each entry carries nodeId, nodeName, inboundId, port, remark, lane, poolId and poolName. LucX-UI only.",
+        "operationId": "get_panel_api_inbound_lanes_targets",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "nodeId": null,
+                      "nodeName": "",
+                      "inboundId": 3,
+                      "port": 51820,
+                      "remark": "awg-main",
+                      "lane": "mirror",
+                      "poolId": 1,
+                      "poolName": "he-tunnel"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/spray-profiles/host-plans": {
       "get": {
         "tags": [
