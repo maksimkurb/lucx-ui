@@ -115,6 +115,9 @@ func (s *OutboundSubscriptionService) List() ([]*model.OutboundSubscription, err
 	}
 	for _, sub := range subs {
 		sub.OutboundCount = countOutbounds(sub.LastFetchedOutbounds)
+		var kernel int64
+		db.Model(&model.AwgOutbound{}).Where("subscription_id = ?", sub.Id).Count(&kernel)
+		sub.OutboundCount += int(kernel)
 		// Don't ship the heavy raw blobs to the list view.
 		sub.LastFetchedOutbounds = ""
 		sub.LinkIdentities = ""
@@ -291,7 +294,20 @@ func (s *OutboundSubscriptionService) Update(id int, remark, rawURL, tagPrefix, 
 	if oldEffective != newEffective {
 		s.rewriteStoredPrefix(sub, oldEffective, newEffective, updates)
 	}
-	return database.GetDB().Model(&model.OutboundSubscription{}).Where("id = ?", sub.Id).Updates(updates).Error
+	if err := database.GetDB().Model(&model.OutboundSubscription{}).Where("id = ?", sub.Id).Updates(updates).Error; err != nil {
+		return err
+	}
+	if raw, ok := updates["link_identities"].(string); ok {
+		var tags map[string]string
+		if json.Unmarshal([]byte(raw), &tags) == nil {
+			renameManagedAwgTags(sub.Id, tags)
+		}
+	}
+	if sub.Enabled != enabled {
+		// A disabled subscription injects nothing; its tunnels follow, a blackhole keeps their tags.
+		database.GetDB().Model(&model.AwgOutbound{}).Where("subscription_id = ?", sub.Id).Update("enable", enabled)
+	}
+	return nil
 }
 
 // rewriteStoredPrefix moves the stored tags and identities to the new prefix at edit time,
@@ -359,7 +375,11 @@ func (s *OutboundSubscriptionService) rewriteStoredPrefix(sub *model.OutboundSub
 
 // Delete removes a subscription.
 func (s *OutboundSubscriptionService) Delete(id int) error {
-	return database.GetDB().Delete(&model.OutboundSubscription{}, id).Error
+	if err := database.GetDB().Delete(&model.OutboundSubscription{}, id).Error; err != nil {
+		return err
+	}
+	deleteManagedAwgOf(id)
+	return nil
 }
 
 // GetLastOutbounds returns the last successfully fetched outbounds for a subscription
@@ -451,6 +471,10 @@ type subscriptionFetch struct {
 	outbounds  []any
 	identities string
 	lastError  string
+	// kernel are the AWG entries that run as kernel AWG outbounds, so they are not in outbounds.
+	kernel []kernelAwgEntry
+	// preview is outbounds plus the kernel entries, as the add dialog lists them.
+	preview []any
 }
 
 // fetchAndStore downloads a subscription and stores the result on its row.
@@ -479,6 +503,10 @@ func (s *OutboundSubscriptionService) fetchAndStore(sub *model.OutboundSubscript
 	if res.RowsAffected == 0 {
 		return nil, common.NewError("subscription was deleted or pointed at another URL during the fetch")
 	}
+	if problems := s.syncKernelAwg(sub, fetched.kernel); len(problems) > 0 {
+		status := common.TruncateStatusText(strings.TrimPrefix(fetched.lastError+"; ", "; ") + strings.Join(problems, "; "))
+		_ = database.GetDB().Model(&model.OutboundSubscription{}).Where("id = ?", sub.Id).Update("last_error", status).Error
+	}
 	return fetched.outbounds, nil
 }
 
@@ -494,7 +522,7 @@ func (s *OutboundSubscriptionService) Preview(rawURL, userAgent string, allowPri
 	if err != nil {
 		return nil, err
 	}
-	return fetched.outbounds, nil
+	return fetched.preview, nil
 }
 
 // fetchOutbounds does the network, parse, filter and tag-stability work for sub.
@@ -586,7 +614,6 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 	// Drop refused and core-rejected links before tagging: prevTagByIndex indexes the
 	// persisted (filtered) list, so positions must be counted in that same list.
 	dropped := slices.Clone(subscription.Skipped)
-	laneIgnored := false
 	ownPorts := xrayOwnPorts()
 	xmcBudget := maxSubscriptionXMCMasks
 	keptLinks, keptIdentities := parsed[:0], identities[:0]
@@ -607,10 +634,11 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 		}
 		keptLinks = append(keptLinks, ob)
 		keptIdentities = append(keptIdentities, identities[i])
-		if subscription.LaneIdentities[identities[i]] {
-			laneIgnored = true
-		}
 	}
+
+	// An AWG tunnel with a lane runs as a kernel AWG outbound: replies to the client port range of a spray
+	// or mirror lane need a fixed local port, which the userspace outbound does not have.
+	lanes, kernelMissing := detectKernelAwg(cleanURL, subscription, keptIdentities)
 
 	// Identity reuse, positional fallback, then a fresh allocation; tags stay unique in the
 	// batch and against the template and the other subscriptions.
@@ -618,25 +646,68 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 	if sub.Id > 0 {
 		externalUsed = s.reservedExternalTags(sub.Id)
 	}
-	assigned := assignStableTagsWithExternal(keptLinks, keptIdentities, prev, prevTagByIndex, sub.Id, sub.TagPrefix, externalUsed)
+	var xrayLinks, kernelLinks []link.Outbound
+	var xrayIds, kernelIds, kernelNames []string
+	kernelPrev := map[string]bool{}
+	for i, ob := range keptLinks {
+		id := keptIdentities[i]
+		if lanes[id] == "" {
+			xrayLinks, xrayIds = append(xrayLinks, ob), append(xrayIds, id)
+			continue
+		}
+		name, _ := ob["tag"].(string)
+		kernelLinks, kernelIds, kernelNames = append(kernelLinks, ob), append(kernelIds, id), append(kernelNames, name)
+		if t := prev[id]; t != "" {
+			kernelPrev[t] = true
+		}
+	}
+	// Both batches share one tag space: the tag a tunnel had as an Xray outbound stays its tag as a kernel one.
+	reserved := func(extra map[string]bool) map[string]bool {
+		out := map[string]bool{}
+		for _, m := range []map[string]bool{externalUsed, extra} {
+			for t := range m {
+				out[t] = true
+			}
+		}
+		return out
+	}
+	assignedX := assignStableTagsWithExternal(xrayLinks, xrayIds, prev, prevTagByIndex, sub.Id, sub.TagPrefix, reserved(kernelPrev))
+	taken := map[string]bool{}
+	for _, t := range assignedX {
+		taken[t] = true
+	}
+	assignedK := assignStableTagsWithExternal(kernelLinks, kernelIds, prev, nil, sub.Id, sub.TagPrefix, reserved(taken))
 
 	// Persist identities for next time
 	newIdent := map[string]string{}
-	for i, id := range keptIdentities {
-		newIdent[id] = assigned[i]
+	for i, id := range xrayIds {
+		newIdent[id] = assignedX[i]
+	}
+	for i, id := range kernelIds {
+		newIdent[id] = assignedK[i]
 	}
 	identJSON, _ := json.Marshal(newIdent)
 
-	kept := make([]any, len(keptLinks))
-	for i := range keptLinks {
-		kept[i] = map[string]any(keptLinks[i])
+	kept := make([]any, len(xrayLinks))
+	preview := make([]any, 0, len(keptLinks))
+	for i := range xrayLinks {
+		kept[i] = map[string]any(xrayLinks[i])
+		preview = append(preview, kept[i])
+	}
+	var kernel []kernelAwgEntry
+	for i := range kernelLinks {
+		preview = append(preview, map[string]any(kernelLinks[i]))
+		kernel = append(kernel, kernelAwgEntry{
+			identity: kernelIds[i], tag: assignedK[i], name: kernelNames[i],
+			conf: subscription.Confs[kernelIds[i]], laneURL: lanes[kernelIds[i]],
+		})
 	}
 
-	fetched := &subscriptionFetch{url: cleanURL, outbounds: kept, identities: string(identJSON)}
+	fetched := &subscriptionFetch{url: cleanURL, outbounds: kept, identities: string(identJSON), kernel: kernel, preview: preview}
 	if len(dropped) > 0 {
 		fetched.lastError = fmt.Sprintf("dropped %d outbound(s): %s", len(dropped), dropped[0])
 	}
-	if laneIgnored {
+	if kernelMissing {
 		fetched.lastError = strings.TrimPrefix(fetched.lastError+"; ", "; ") + link.LaneWarningText
 	}
 	if len(parsed) >= link.MaxSubscriptionOutbounds {
@@ -807,6 +878,9 @@ func (s *OutboundSubscriptionService) reservedExternalTags(excludeSubID int) map
 	db := database.GetDB()
 	if db == nil {
 		return used
+	}
+	for tag := range managedAwgTags(excludeSubID) {
+		used[tag] = true
 	}
 	var subs []*model.OutboundSubscription
 	if err := db.Where("id <> ?", excludeSubID).Order("priority asc, id asc").Find(&subs).Error; err != nil {

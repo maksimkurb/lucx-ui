@@ -12,12 +12,12 @@ import (
 	"strings"
 )
 
-// LaneWarning marks the status line that says an AWG entry of a subscription carries a spray lane no subscription applies;
-// the panel translates it, the text after it is the English fallback.
+// LaneWarning marks the status line that says an AWG entry of a subscription carries a spray lane, but this host
+// has no AmneziaWG kernel module to run it as a kernel outbound; the panel translates it, the text after it is the English fallback.
 const LaneWarning = "[spray-lane-ignored]"
 
 // LaneWarningText is the status line itself.
-const LaneWarningText = LaneWarning + " spray rules are applied only by an AWG outbound (Xray > AWG outbounds > Paste .conf), not by an outbound subscription"
+const LaneWarningText = LaneWarning + " spray needs the AmneziaWG kernel module, which this host lacks: the tunnel runs in userspace and its replies on the spray ports are lost"
 
 // SubscriptionResult is what an outbound subscription body yields.
 type SubscriptionResult struct {

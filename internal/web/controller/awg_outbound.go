@@ -83,6 +83,8 @@ type awgOutboundRow struct {
 	Status string `json:"status"`
 	// SprayLane is the fetch state of a lane taken from a subscription URL.
 	SprayLane *service.SprayLaneStatus `json:"sprayLane,omitempty"`
+	// SubscriptionRemark names the outbound subscription that manages this tunnel (see AwgOutbound.SubscriptionId).
+	SubscriptionRemark string `json:"subscriptionRemark,omitempty"`
 }
 
 // list returns every AWG outbound row, augmented with a live status string.
@@ -94,9 +96,10 @@ func (a *AwgOutboundController) list(c *gin.Context) {
 	}
 	rows := make([]awgOutboundRow, 0, len(outbounds))
 	lanes := service.SprayLaneStatuses(outbounds, time.Now().Unix())
+	subNames := service.SubscriptionRemarks(outbounds)
 	m := awg.GetManager()
 	for _, o := range outbounds {
-		r := awgOutboundRow{AwgOutbound: o}
+		r := awgOutboundRow{AwgOutbound: o, SubscriptionRemark: subNames[o.SubscriptionId]}
 		if st, ok := lanes[o.Id]; ok {
 			r.SprayLane = &st
 		}

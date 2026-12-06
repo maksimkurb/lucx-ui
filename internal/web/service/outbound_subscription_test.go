@@ -953,6 +953,7 @@ func TestOutboundSubscriptionLoadsAnAwgTunnelOnce(t *testing.T) {
 
 func TestOutboundSubscriptionWarnsThatALaneIsNotApplied(t *testing.T) {
 	setupSettingTestDB(t)
+	setKernelAwg(t, false)
 	legacy, vpn := awgSubscriptionLines(t, "https://d.example.com/sub/abc/spray.json?inbound=3")
 	subID := serveOutboundSubscription(t, "p-", func(int) string { return legacy + "\n" + vpn })
 	tags, _ := refreshOutboundTags(t, subID)

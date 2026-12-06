@@ -213,6 +213,7 @@ func checkOutboundSourceIP(o *model.AwgOutbound) error {
 // auto-generated as "awgo-{Id}" after the row is created (the Id isn't known
 // until after Create) and persisted with an Update.
 func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbound, error) {
+	o.SubscriptionId, o.SubscriptionKey = 0, "" // only a subscription refresh makes a managed tunnel
 	tag := strings.TrimSpace(o.Tag)
 	if tag == "" {
 		// Defer tag uniqueness check until after auto-generation, since the
@@ -265,8 +266,15 @@ func (s *AwgOutboundService) AddOutbound(o *model.AwgOutbound) (*model.AwgOutbou
 	return o, nil
 }
 
+// ErrManagedOutbound is returned for a change by hand to what an outbound subscription owns.
+var ErrManagedOutbound = errors.New("awg-outbound: this tunnel is managed by an outbound subscription: remove its entry or the subscription instead")
+
 func (s *AwgOutboundService) DelOutbound(id int) error {
 	db := database.GetDB()
+	var cur model.AwgOutbound
+	if db.First(&cur, id).Error == nil && cur.SubscriptionId > 0 {
+		return ErrManagedOutbound
+	}
 	if err := db.Delete(&model.AwgOutboundLane{}, id).Error; err != nil {
 		return err
 	}
@@ -274,6 +282,14 @@ func (s *AwgOutboundService) DelOutbound(id int) error {
 }
 
 func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
+	var cur model.AwgOutbound
+	if database.GetDB().First(&cur, o.Id).Error == nil && cur.SubscriptionId > 0 {
+		// A refresh rewrites these; only the pick of the lane and the enable switch are the operator's.
+		o.Tag, o.Remark, o.Settings, o.SprayLaneUrl, o.SprayProfileId = cur.Tag, cur.Remark, cur.Settings, cur.SprayLaneUrl, 0
+		o.SubscriptionId, o.SubscriptionKey = cur.SubscriptionId, cur.SubscriptionKey
+	} else {
+		o.SubscriptionId, o.SubscriptionKey = 0, ""
+	}
 	if err := checkTagUnique(o.Tag, o.Id, 0); err != nil {
 		return err
 	}
@@ -299,6 +315,41 @@ func (s *AwgOutboundService) UpdateOutbound(o *model.AwgOutbound) error {
 	var prev model.AwgOutbound
 	if db.First(&prev, o.Id).Error == nil && prev.SprayLaneUrl != o.SprayLaneUrl {
 		// A copy of another subscription must not keep applying.
+		if err := db.Delete(&model.AwgOutboundLane{}, o.Id).Error; err != nil {
+			return err
+		}
+	}
+	return db.Save(o).Error
+}
+
+// saveManaged writes an outbound an outbound subscription owns: the same checks as a hand-made one,
+// without the read-only guard of UpdateOutbound. Id 0 creates the row.
+func (s *AwgOutboundService) saveManaged(o *model.AwgOutbound) error {
+	if err := checkTagUnique(o.Tag, o.Id, 0); err != nil {
+		return err
+	}
+	for _, check := range []func(*model.AwgOutbound) error{
+		checkOutboundIFields, checkOutboundHeaderProtectionKey, checkOutboundSourceIP, s.checkSubnetConflict, checkOutboundSprayLane,
+	} {
+		if err := check(o); err != nil {
+			return err
+		}
+	}
+	db := database.GetDB()
+	if o.Id == 0 {
+		enable := o.Enable
+		if err := db.Create(o).Error; err != nil {
+			return err
+		}
+		// A false Enable would read as unset and take the column default.
+		if !enable {
+			o.Enable = false
+			return db.Model(o).Update("enable", false).Error
+		}
+		return nil
+	}
+	var prev model.AwgOutbound
+	if db.First(&prev, o.Id).Error == nil && prev.SprayLaneUrl != o.SprayLaneUrl {
 		if err := db.Delete(&model.AwgOutboundLane{}, o.Id).Error; err != nil {
 			return err
 		}
