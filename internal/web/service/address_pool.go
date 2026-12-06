@@ -17,6 +17,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/addrpool"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 )
@@ -350,7 +351,30 @@ func (s *InboundLaneService) Add(l *model.InboundLane) (*model.InboundLane, erro
 	if err := database.GetDB().Create(l).Error; err != nil {
 		return nil, err
 	}
+	s.seedHopProfile(l)
 	return l, nil
+}
+
+// seedHopProfile gives the first hop lane a ready client profile; a failure only logs.
+func (s *InboundLaneService) seedHopProfile(l *model.InboundLane) {
+	if l.Lane != string(addrpool.LaneHop) {
+		return
+	}
+	var n int64
+	db := database.GetDB()
+	if err := db.Model(&model.SprayProfile{}).Where("lane = ?", l.Lane).Count(&n).Error; err != nil || n > 0 {
+		return
+	}
+	name := "hop"
+	if err := db.Model(&model.SprayProfile{}).Where("name = ?", name).Count(&n).Error; err == nil && n > 0 {
+		name = "hop-default"
+	}
+	p := &model.SprayProfile{Name: name, Lane: l.Lane, Pick: string(addrpool.PickInterval), IntervalSec: "20-40", N: 8}
+	if _, err := (&SprayProfileService{}).Add(p); err != nil {
+		logger.Warningf("default hop profile %q was not created: %v", name, err)
+		return
+	}
+	logger.Infof("created the default hop profile %q for the first hop lane", name)
 }
 
 // Update overwrites a lane; a changed config starts a new epoch.

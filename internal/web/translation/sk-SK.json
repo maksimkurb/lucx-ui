@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Tunel privedie na tento server sieť IPv6 (prefix), ktorú vám smeruje sprostredkovateľ tunelov alebo hosting. Ak prefix už na server prichádza natívne, použite typ none. Toto je krok 1.",
         "pools": "Pool je množina adries, na ktorých tento server odpovedá. Klienti z neho dostávajú veľa rôznych adries, takže zablokovanie jednej adresy službu nepreruší. Toto je krok 2.",
-        "lanes": "Pruh prinúti jeden z vašich príchodzích odpovedať na celom poole v rozsahu portov v jednom zo štyroch režimov (pozrite pole Režim pruhu). Toto je krok 3.",
-        "profiles": "Profil je pravidlo, ktorým sa klient riadi: aký režim, ako vyberá adresu a koľko adries dostane. Priraďuje sa k hostovi alebo odchádzajúcemu AWG. Toto je krok 4.",
+        "lanes": "Pruh je to, čo je otvorené na serveri: jeden z vašich vstupov odpovedá na celom poole v rozsahu portov v jednom zo štyroch režimov. Toto je krok 3.",
+        "profiles": "Profil je to, čo dostane klient: typ pruhu, ako volí cestu a koľko adries dostane na hostiteľa. Jeden profil obslúži hostiteľov každého vstupu; cieľový pruh treba len pre AWG výstup. Toto je krok 4.",
         "rules": "Vygenerujte pravidlá firewallu, ktoré smerovač alebo linuxový server potrebuje pre pruh. Smerovač si ich môže sťahovať aj cez cron zo servera predplatného na <cesta predplatného>/<subId>/spray.nft. Toto je krok 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Ako sa vyberá adresa",
         "interval": "Interval zmeny (sekundy)",
         "n": "Adries na hosta",
-        "node": "ID uzla",
         "format": "Firewall",
         "v6": "Pravidlá IPv6",
         "wan": "Rozhranie do internetu",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Vopred zdieľaný kľúč (voliteľné)",
         "wgKeepalive": "Keepalive (sekundy)",
-        "wgListenPort": "Port počúvania"
+        "wgListenPort": "Port počúvania",
+        "target": "Pruh pre AWG výstup (nepovinné)"
       },
       "tip": {
         "conntrack": "Najviac {{n}} záznamov conntrack.",
@@ -3904,10 +3904,8 @@
         "ban4": "To isté pre IPv4: veľkosť bloku, ktorý možno zakázať naraz. 32 je jedna adresa, 24 celá /24. Hodí sa ľubovoľná hodnota 1-32; prefix poolu dlhší ako táto hodnota sa počíta ako jeden blok. Prázdne znamená 32.",
         "canonical6": "Adresa, na ktorej služba počúva; vedú na ňu všetky adresy poolu. Prázdne: prvá adresa prefixu tunela. Povinná pre vlastné (statické) prefixy. Musí byť smerovaná na tento server a nesmie byť bránou ani už použitou adresou. Príklad: 2001:db8:abcd::1.",
         "canonical4": "To isté pre IPv4. Povinná pre vlastné prefixy IPv4; nesmie byť bránou ani už použitou adresou. Príklad: 198.51.100.2.",
-        "inbound": "Číslo (ID) príchodzieho zo stránky Vstupy, ktorý má odpovedať na tomto poole. Musí to byť príchodzí tohto panela, nie uzla. Povinné.",
-        "inboundOpt": "Voliteľné. Obmedzí profil na jeden príchodzí podľa jeho ID zo stránky Vstupy. 0 alebo prázdne: ľubovoľný príchodzí so zodpovedajúcim pruhom.",
+        "inbound": "Vstup tohto panela, ktorý odpovedá na poole. Vyberte ho zo zoznamu; vstupy uzlov sa nezobrazujú. Povinné.",
         "pool": "Pool adries, ktorý tento pruh používa. Najprv vytvorte pooly na karte Pooly. Povinné.",
-        "poolOpt": "Voliteľné. Obmedzí profil na jeden pool. Prázdne: ľubovoľný pool.",
         "lane": "Ako príchodzí používa pool. Hop je jednoduchý, pre aplikácie a telefóny; ostatné tri potrebujú pravidlá firewallu na smerovači alebo serveri (karta Pravidlá smerovača). Ak si nie ste istí, zvoľte Hop.",
         "portStart": "Prvý port rozsahu, na ktorom pruh odpovedá, napríklad 40000. Povinné. Pruhy jedného príchodzieho sa nesmú prekrývať.",
         "portEnd": "Posledný port rozsahu, napríklad 49999. Širší rozsah dáva klientom viac ciest. Nesmie byť pod prvým portom.",
@@ -3921,14 +3919,14 @@
         "pick": "Ako klient vyberá spomedzi svojich adries. Ak si nie ste istí, zvoľte Podľa relácie.",
         "interval": "Sekundy medzi zmenami adresy, najmenej 5, napríklad 30. Rozsah ako 20-40 vyberie náhodný čas v ňom (iba pruhy hop). Používa sa len s Podľa intervalu.",
         "n": "Koľko adries klient dostane na jeden záznam hosta v predplatnom. Príklad: 3. Povolené 0-64.",
-        "node": "ID uzla (stránka Servery), ak pruh žije na inom uzle; ID príchodzieho je potom vlastné tomu uzlu. Prázdne alebo 0: tento panel.",
         "laneRules": "Pruh, pre ktorý sa majú vytvoriť pravidlá. Najprv vytvorte pruhy na karte Pruhy príchodzích. Povinné, okrem generovania pre predplatné klienta: prázdne potom znamená pruhy klienta.",
         "format": "Firewall zariadenia: OpenWrt (fw4) pre smerovače s OpenWrt, nftables alebo iptables pre bežný Linux. Príklad: OpenWrt.",
         "v6": "Zapíše pravidlá aj pre adresy IPv6. Vypnite, len ak zariadenie nemá IPv6.",
         "wan": "Názov sieťového rozhrania smerovača smerujúceho do internetu, napríklad wan alebo eth0. Prázdne: ľubovoľné rozhranie, čo je v poriadku, ak smerovač nemá viac uplinkov.",
         "clientListen": "Pevný lokálny UDP port klienta WireGuard na smerovači, napríklad 51821 (jeho ListenPort). Mirror a spray prepisujú zdrojový port, preto ho potrebujú. 0: nepoužíva sa.",
         "s4": "Skopírujte hodnotu S4 z konfigurácie klienta AmneziaWG 2.0; posúva miesto, odkiaľ pravidlá čítajú hash relácie. 0, ak žiadna nie je.",
-        "fetchUrl": "Adresa, z ktorej smerovač cez cron sťahuje pravidlá, aby boli aktuálne, napríklad https://panel.example.com/sub/<subId>/spray.nft. Prázdne: pravidlá sa vygenerujú raz a nainštalujete ich ručne."
+        "fetchUrl": "Adresa, z ktorej smerovač cez cron sťahuje pravidlá, aby boli aktuálne, napríklad https://panel.example.com/sub/<subId>/spray.nft. Prázdne: pravidlá sa vygenerujú raz a nainštalujete ich ručne.",
+        "target": "Potrebné len vtedy, ak tento profil používa AWG výstup: vyberte pruh servera (lokálny alebo na uzle), ku ktorému sa pripája. Cieľ určuje typ pruhu, preto je pole Pruh skryté. Pri hostiteľoch predplatného nechajte prázdne: pruh sa nájde podľa vstupu hostiteľa."
       },
       "state": {
         "up": "Beží",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Zadajte host:port, napríklad vpn.example.com:51820",
         "prefixes": "Zadajte aspoň jeden prefix, napríklad 2001:db8:1::/48",
         "items": "Pridajte aspoň jeden prefix, napríklad 2001:db8:1::/48, alebo tunnel:1",
-        "inbound": "Zadajte ID príchodzieho zo stránky Vstupy, napríklad 3",
+        "inbound": "Vyberte vstup zo zoznamu",
         "pool": "Vyberte pool; najprv ho vytvorte na karte Pooly",
         "laneRules": "Vyberte pruh; najprv ho vytvorte na karte Pruhy príchodzích"
       }

@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Un túnel trae a este servidor una red IPv6 (un prefijo) que le enruta un proveedor de túneles o su hosting. Si el prefijo ya llega al servidor de forma nativa, use el tipo none. Este es el paso 1.",
         "pools": "Un pool es el conjunto de direcciones en las que responde este servidor. Los clientes reciben muchas direcciones distintas, así que bloquear una no corta el servicio. Este es el paso 2.",
-        "lanes": "Un carril hace que una de sus entradas responda en todo el pool sobre un rango de puertos, en uno de cuatro modos (vea el campo Modo del carril). Este es el paso 3.",
-        "profiles": "Un perfil es la regla que sigue el cliente: qué modo, cómo elige la dirección y cuántas direcciones recibe. Se asocia a un host o a una salida AWG. Este es el paso 4.",
+        "lanes": "Un carril es lo que está abierto en el servidor: una de sus entradas responde en todo el pool en un rango de puertos, en uno de cuatro modos. Es el paso 3.",
+        "profiles": "Un perfil es lo que recibe el cliente: el tipo de carril, cómo elige la ruta y cuántas direcciones recibe por host. Un perfil sirve a los hosts de cualquier entrada; el carril de destino solo hace falta para una salida AWG. Es el paso 4.",
         "rules": "Genere las reglas de cortafuegos que un router o servidor Linux necesita para un carril. El router también puede descargarlas por cron desde el servidor de suscripciones en <ruta de suscripción>/<subId>/spray.nft. Este es el paso 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Cómo se elige la dirección",
         "interval": "Intervalo de cambio (segundos)",
         "n": "Direcciones por host",
-        "node": "ID del nodo",
         "format": "Cortafuegos",
         "v6": "Reglas IPv6",
         "wan": "Interfaz de Internet",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Clave precompartida (opcional)",
         "wgKeepalive": "Keepalive (segundos)",
-        "wgListenPort": "Puerto de escucha"
+        "wgListenPort": "Puerto de escucha",
+        "target": "Carril para una salida AWG (opcional)"
       },
       "tip": {
         "conntrack": "Como máximo {{n}} entradas de conntrack.",
@@ -3904,10 +3904,8 @@
         "ban4": "Lo mismo para IPv4: el tamaño del bloque que puede vetarse junto. 32 es una dirección, 24 una /24 entera. Vale cualquier valor 1-32; un prefijo del pool más largo que este valor cuenta como un solo bloque. Vacío equivale a 32.",
         "canonical6": "La dirección en la que escucha el servicio; todas las del pool conducen a ella. Vacío: la primera dirección del prefijo del túnel. Obligatoria para prefijos propios (estáticos). Debe enrutarse a este servidor y no ser una puerta de enlace ni una dirección ya en uso. Ejemplo: 2001:db8:abcd::1.",
         "canonical4": "Lo mismo para IPv4. Obligatoria para prefijos IPv4 propios; no puede ser una puerta de enlace ni una dirección ya en uso. Ejemplo: 198.51.100.2.",
-        "inbound": "El número (ID) de una entrada de la página Entradas que debe responder en este pool. Debe ser una entrada de este panel, no de un nodo. Obligatorio.",
-        "inboundOpt": "Opcional. Limita el perfil a una entrada por su ID de la página Entradas. 0 o vacío: cualquier entrada cuyo carril coincida.",
+        "inbound": "La entrada de este panel que responde en el pool. Elíjala de la lista; las entradas de nodos no se muestran. Obligatorio.",
         "pool": "El pool de direcciones que usa este carril. Cree antes los pools en la pestaña Pools. Obligatorio.",
-        "poolOpt": "Opcional. Limita el perfil a un pool. Vacío: cualquier pool.",
         "lane": "Cómo usa la entrada el pool. Hop es el sencillo para apps y móviles; los otros tres necesitan reglas de cortafuegos en un router o servidor (pestaña Reglas del router). Si duda, elija Hop.",
         "portStart": "El primer puerto del rango en el que responde este carril, por ejemplo 40000. Obligatorio. Los carriles de una misma entrada no deben solaparse.",
         "portEnd": "El último puerto del rango, por ejemplo 49999. Un rango más ancho da más caminos a los clientes. No puede ser menor que el primer puerto.",
@@ -3921,14 +3919,14 @@
         "pick": "Cómo elige el cliente entre sus direcciones. Si duda, elija Por sesión.",
         "interval": "Segundos entre cambios de dirección, mínimo 5, por ejemplo 30. Un rango como 20-40 elige un tiempo aleatorio dentro de él (solo carriles hop). Solo se usa con Por intervalo.",
         "n": "Cuántas direcciones recibe el cliente por cada entrada de host de la suscripción. Ejemplo: 3. Permitido 0-64.",
-        "node": "El ID del nodo (página Nodos) si el carril vive en otro nodo; el ID de entrada es entonces el propio de ese nodo. Vacío o 0: este panel.",
         "laneRules": "El carril para el que se generan las reglas. Cree antes los carriles en la pestaña Carriles de entrada. Obligatorio, salvo al generar para la suscripción de un cliente: vacío significa entonces los carriles del cliente.",
         "format": "El cortafuegos del dispositivo: OpenWrt (fw4) para routers OpenWrt, nftables o iptables para Linux normal. Ejemplo: OpenWrt.",
         "v6": "Escribe también las reglas para direcciones IPv6. Desactívelo solo si el dispositivo no tiene IPv6.",
         "wan": "El nombre de la interfaz de red del router que da a Internet, por ejemplo wan o eth0. Vacío: cualquier interfaz, correcto salvo que el router tenga varias salidas.",
         "clientListen": "El puerto UDP local fijo del cliente WireGuard en el router, por ejemplo 51821 (su ListenPort). Mirror y spray reescriben el puerto de origen, por eso lo necesitan. 0: no se usa.",
         "s4": "Copie el valor S4 de la configuración AmneziaWG 2.0 del cliente; desplaza el punto donde las reglas leen el hash de sesión. 0 si no hay.",
-        "fetchUrl": "Una dirección desde la que el router descarga las reglas por cron para mantenerlas al día, por ejemplo https://panel.example.com/sub/<subId>/spray.nft. Vacío: las reglas se generan una vez y las instala a mano."
+        "fetchUrl": "Una dirección desde la que el router descarga las reglas por cron para mantenerlas al día, por ejemplo https://panel.example.com/sub/<subId>/spray.nft. Vacío: las reglas se generan una vez y las instala a mano.",
+        "target": "Solo hace falta si una salida AWG usa este perfil: elija el carril del servidor (local o de un nodo) al que se conecta. El destino fija el tipo de carril, por eso el campo Carril se oculta. Para los hosts de la suscripción déjelo vacío: el carril se toma de la entrada del host."
       },
       "state": {
         "up": "Activo",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Introduzca host:puerto, por ejemplo vpn.example.com:51820",
         "prefixes": "Indique al menos un prefijo, por ejemplo 2001:db8:1::/48",
         "items": "Añada al menos un prefijo, por ejemplo 2001:db8:1::/48, o tunnel:1",
-        "inbound": "Introduzca el ID de entrada de la página Entradas, por ejemplo 3",
+        "inbound": "Elija una entrada de la lista",
         "pool": "Elija un pool; cree uno antes en la pestaña Pools",
         "laneRules": "Elija un carril; cree uno antes en la pestaña Carriles de entrada"
       }

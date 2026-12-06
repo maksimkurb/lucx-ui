@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Tunnel membawa jaringan IPv6 (sebuah prefiks) yang dirutekan broker tunnel atau penyedia hosting Anda ke server ini. Jika prefiks sudah sampai ke server secara native, gunakan tipe none. Ini langkah 1.",
         "pools": "Pool adalah kumpulan alamat tempat server ini menjawab. Klien mendapat banyak alamat berbeda darinya, sehingga memblokir satu alamat tidak memutus layanan. Ini langkah 2.",
-        "lanes": "Lane membuat salah satu inbound Anda menjawab di seluruh pool pada rentang port, dalam salah satu dari empat mode (lihat kolom Mode lane). Ini langkah 3.",
-        "profiles": "Profil adalah aturan yang diikuti klien: mode apa, cara memilih alamat, dan berapa banyak alamat. Kaitkan ke host atau outbound AWG. Ini langkah 4.",
+        "lanes": "Lane adalah apa yang terbuka di server: salah satu inbound Anda menjawab di seluruh pool pada rentang port, dalam salah satu dari empat mode. Ini langkah 3.",
+        "profiles": "Profil adalah apa yang diterima klien: jenis lane, cara memilih jalur, dan berapa alamat per host. Satu profil bisa melayani host dari inbound mana pun; target lane hanya perlu untuk outbound AWG. Ini langkah 4.",
         "rules": "Buat aturan firewall yang dibutuhkan router atau server Linux untuk sebuah lane. Router juga bisa mengambilnya lewat cron dari server langganan di <jalur langganan>/<subId>/spray.nft. Ini langkah 5."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Cara alamat dipilih",
         "interval": "Interval pergantian (detik)",
         "n": "Alamat per host",
-        "node": "ID node",
         "format": "Firewall",
         "v6": "Aturan IPv6",
         "wan": "Antarmuka internet",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Kunci pra-bagi (opsional)",
         "wgKeepalive": "Keepalive (detik)",
-        "wgListenPort": "Port mendengarkan"
+        "wgListenPort": "Port mendengarkan",
+        "target": "Lane untuk outbound AWG (opsional)"
       },
       "tip": {
         "conntrack": "Paling banyak {{n}} entri conntrack.",
@@ -3904,10 +3904,8 @@
         "ban4": "Sama untuk IPv4: ukuran blok yang bisa diblokir sekaligus. 32 satu alamat, 24 satu /24 penuh. Nilai 1-32 apa pun boleh; prefiks pool yang lebih panjang dari nilai ini dihitung sebagai satu blok. Kosong berarti 32.",
         "canonical6": "Alamat tempat layanan mendengarkan; semua alamat pool mengarah ke sana. Kosong: alamat pertama prefiks tunnel. Wajib untuk prefiks sendiri (statis). Harus dirutekan ke server ini dan bukan gateway atau alamat yang sudah dipakai. Contoh: 2001:db8:abcd::1.",
         "canonical4": "Sama untuk IPv4. Wajib untuk prefiks IPv4 sendiri; tidak boleh gateway atau alamat yang sudah dipakai. Contoh: 198.51.100.2.",
-        "inbound": "Nomor (ID) inbound dari halaman Inbound yang harus menjawab di pool ini. Harus inbound panel ini, bukan milik node. Wajib.",
-        "inboundOpt": "Opsional. Membatasi profil pada satu inbound lewat ID-nya di halaman Inbound. 0 atau kosong: inbound mana pun yang lane-nya cocok.",
+        "inbound": "Inbound panel ini yang menjawab di pool. Pilih dari daftar; inbound node tidak ditampilkan. Wajib.",
         "pool": "Pool alamat yang dipakai lane ini. Buat pool lebih dulu di tab Pool. Wajib.",
-        "poolOpt": "Opsional. Membatasi profil pada satu pool. Kosong: pool mana pun.",
         "lane": "Cara inbound memakai pool. Hop yang sederhana, untuk aplikasi dan ponsel; tiga lainnya butuh aturan firewall di router atau server (tab Aturan router). Jika ragu, pilih Hop.",
         "portStart": "Port pertama rentang tempat lane ini menjawab, misalnya 40000. Wajib. Lane pada satu inbound tidak boleh tumpang tindih.",
         "portEnd": "Port terakhir rentang, misalnya 49999. Rentang lebih lebar memberi klien lebih banyak jalur. Tidak boleh di bawah port pertama.",
@@ -3921,14 +3919,14 @@
         "pick": "Cara klien memilih di antara alamatnya. Jika ragu, pilih Per sesi.",
         "interval": "Detik antar pergantian alamat, minimal 5, misalnya 30. Rentang seperti 20-40 memilih waktu acak di dalamnya (hanya lane hop). Hanya dipakai dengan Menurut interval.",
         "n": "Berapa banyak alamat yang diterima klien untuk satu entri host dalam langganan. Contoh: 3. Boleh 0-64.",
-        "node": "ID node (halaman Node) jika lane berada di node lain; ID inbound lalu milik node itu sendiri. Kosong atau 0: panel ini.",
         "laneRules": "Lane yang akan dibuatkan aturannya. Buat lane lebih dulu di tab Lane inbound. Wajib, kecuali saat membuat untuk langganan klien: kosong berarti lane milik klien.",
         "format": "Firewall perangkat: OpenWrt (fw4) untuk router OpenWrt, nftables atau iptables untuk Linux biasa. Contoh: OpenWrt.",
         "v6": "Tulis juga aturan untuk alamat IPv6. Matikan hanya jika perangkat tidak punya IPv6.",
         "wan": "Nama antarmuka jaringan router yang menghadap internet, misalnya wan atau eth0. Kosong: antarmuka mana pun, tidak masalah kecuali router punya beberapa uplink.",
         "clientListen": "Port UDP lokal tetap klien WireGuard pada router, misalnya 51821 (ListenPort-nya). Mirror dan spray menulis ulang port sumber, jadi memerlukannya. 0: tidak dipakai.",
         "s4": "Salin nilai S4 dari konfigurasi AmneziaWG 2.0 klien; nilainya menggeser tempat aturan membaca hash sesi. 0 jika tidak ada.",
-        "fetchUrl": "Alamat tempat router mengunduh aturan lewat cron agar tetap mutakhir, misalnya https://panel.example.com/sub/<subId>/spray.nft. Kosong: aturan dibuat sekali dan Anda memasangnya manual."
+        "fetchUrl": "Alamat tempat router mengunduh aturan lewat cron agar tetap mutakhir, misalnya https://panel.example.com/sub/<subId>/spray.nft. Kosong: aturan dibuat sekali dan Anda memasangnya manual.",
+        "target": "Hanya perlu jika outbound AWG memakai profil ini: pilih lane server (lokal atau di node) tempat outbound terhubung. Target menetapkan jenis lane, jadi kolom Lane disembunyikan. Untuk host langganan biarkan kosong: lane diambil dari inbound host."
       },
       "state": {
         "up": "Aktif",
@@ -3986,7 +3984,7 @@
         "remoteWg": "Masukkan host:port, misalnya vpn.example.com:51820",
         "prefixes": "Masukkan setidaknya satu prefiks, misalnya 2001:db8:1::/48",
         "items": "Tambahkan setidaknya satu prefiks, misalnya 2001:db8:1::/48, atau tunnel:1",
-        "inbound": "Masukkan ID inbound dari halaman Inbound, misalnya 3",
+        "inbound": "Pilih inbound dari daftar",
         "pool": "Pilih pool; buat dulu di tab Pool",
         "laneRules": "Pilih lane; buat dulu di tab Lane inbound"
       }

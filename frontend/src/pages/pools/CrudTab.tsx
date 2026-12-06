@@ -44,6 +44,8 @@ export interface FieldDef {
   tip: string;
   kind: 'text' | 'number' | 'switch' | 'select' | 'lines' | 'secret';
   options?: Option[];
+  // A select that may stay empty: shows a clear button.
+  optional?: boolean;
   // Several defs may share a name when their show conditions never overlap (per-type labels).
   show?: (v: Values) => boolean;
   required?: boolean;
@@ -159,6 +161,13 @@ function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected
           id={id}
           aria-label={f.label}
           options={f.options}
+          showSearch
+          allowClear={f.optional}
+          filterOption={(input, o) =>
+            String(o?.label ?? '')
+              .toLowerCase()
+              .includes(input.toLowerCase())
+          }
           optionLabelProp="label"
           optionRender={renderOption}
           value={value as string | number | undefined}

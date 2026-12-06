@@ -530,3 +530,76 @@ func TestInboundLaneIsUniquePerInboundAndLane(t *testing.T) {
 		t.Fatalf("a different lane on the same inbound must be allowed: %v", err)
 	}
 }
+
+func TestHopLaneCreatesDefaultHopProfile(t *testing.T) {
+	poolTestDB(t)
+	pool, err := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addTestInbound(t, 1)
+	addTestInbound(t, 2)
+	ls, ps := &InboundLaneService{}, &SprayProfileService{}
+	if _, err := ls.Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40100}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := ps.List()
+	if len(rows) != 1 || rows[0].Name != "hop" || rows[0].Lane != "hop" || rows[0].Pick != "interval" || rows[0].IntervalSec != "20-40" || rows[0].N != 8 || rows[0].NodeId != nil || rows[0].InboundId != 0 {
+		t.Fatalf("default hop profile: %+v", rows)
+	}
+	if _, err := ls.Add(&model.InboundLane{InboundId: 2, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 41000, PortEnd: 41100}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ = ps.List(); len(rows) != 1 {
+		t.Fatalf("a second hop lane must not add another profile: %d", len(rows))
+	}
+}
+
+func TestDefaultHopProfileAvoidsTakenName(t *testing.T) {
+	poolTestDB(t)
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
+	addTestInbound(t, 1)
+	ps := &SprayProfileService{}
+	if _, err := ps.Add(&model.SprayProfile{Name: "hop", Lane: "mirror", Pick: "mirror"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "hop", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40100}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := ps.List()
+	if len(rows) != 2 || rows[1].Name != "hop-default" {
+		t.Fatalf("expected hop-default, got %+v", rows)
+	}
+}
+
+func TestMirrorLaneCreatesNoProfile(t *testing.T) {
+	poolTestDB(t)
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
+	addTestInbound(t, 1)
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "mirror", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40100, ClientPortStart: 20000, ClientPortEnd: 20100}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := (&SprayProfileService{}).List(); len(rows) != 0 {
+		t.Fatalf("only a hop lane seeds a profile: %+v", rows)
+	}
+}
+
+func TestLaneTargetsListLocalLanes(t *testing.T) {
+	poolTestDB(t)
+	pool, _ := (&AddressPoolService{}).Add(&model.AddressPool{Name: "p", Items: []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, Canonical6: "2001:db8::1"})
+	ib := &model.Inbound{Id: 1, Enable: true, Port: 51820, Protocol: model.AWG, Tag: "in-1", Remark: "awg-main"}
+	if err := database.GetDB().Create(ib).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&InboundLaneService{}).Add(&model.InboundLane{InboundId: 1, Lane: "mirror", PoolId: pool.Id, Enable: true, PortStart: 40000, PortEnd: 40100, ClientPortStart: 20000, ClientPortEnd: 20100}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := (&InboundLaneService{}).Targets()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("targets: %v %+v", err, got)
+	}
+	g := got[0]
+	if g.NodeId != nil || g.InboundId != 1 || g.Port != 51820 || g.Remark != "awg-main" || g.Lane != "mirror" || g.PoolId != pool.Id || g.PoolName != "p" {
+		t.Fatalf("target: %+v", g)
+	}
+}

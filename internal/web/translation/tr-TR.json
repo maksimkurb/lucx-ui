@@ -3817,8 +3817,8 @@
       "intro": {
         "tunnels": "Bir tünel, tünel sağlayıcısının veya barındırma firmanızın size yönlendirdiği IPv6 ağını (öneki) bu sunucuya getirir. Önek sunucuya zaten doğrudan ulaşıyorsa none türünü kullanın. Bu 1. adımdır.",
         "pools": "Havuz, bu sunucunun yanıt verdiği adresler kümesidir. İstemciler ondan birçok farklı adres alır, böylece tek bir adresin engellenmesi hizmeti kesmez. Bu 2. adımdır.",
-        "lanes": "Şerit, gelen bağlantılarınızdan birinin tüm havuzda, bir port aralığında, dört moddan biriyle yanıt vermesini sağlar (Şerit modu alanına bakın). Bu 3. adımdır.",
-        "profiles": "Profil, istemcinin izlediği kuraldır: hangi mod, adresi nasıl seçeceği ve kaç adres alacağı. Bir host'a veya AWG giden bağlantısına bağlanır. Bu 4. adımdır.",
+        "lanes": "Şerit, sunucuda açık olandır: gelen bağlantılarınızdan biri tüm havuz üzerinde bir port aralığında dört moddan biriyle yanıt verir. Bu 3. adımdır.",
+        "profiles": "Profil, istemcinin aldığıdır: şerit türü, yolu nasıl seçtiği ve ana bilgisayar başına kaç adres aldığı. Bir profil her gelen bağlantının ana bilgisayarlarına hizmet edebilir; hedef şerit yalnızca AWG çıkışı için gerekir. Bu 4. adımdır.",
         "rules": "Bir şerit için yönlendiricinin veya Linux sunucunun ihtiyaç duyduğu güvenlik duvarı kurallarını oluşturun. Yönlendirici bunları abonelik sunucusundan cron ile de alabilir: <abonelik yolu>/<subId>/spray.nft. Bu 5. adımdır."
       },
       "f": {
@@ -3852,7 +3852,6 @@
         "pick": "Adres nasıl seçilir",
         "interval": "Değişim aralığı (saniye)",
         "n": "Host başına adres",
-        "node": "Düğüm ID'si",
         "format": "Güvenlik duvarı",
         "v6": "IPv6 kuralları",
         "wan": "İnternet arayüzü",
@@ -3871,7 +3870,8 @@
         "ttl": "TTL",
         "wgPresharedKey": "Önceden paylaşılan anahtar (isteğe bağlı)",
         "wgKeepalive": "Keepalive (saniye)",
-        "wgListenPort": "Dinleme portu"
+        "wgListenPort": "Dinleme portu",
+        "target": "AWG çıkışı için şerit (isteğe bağlı)"
       },
       "tip": {
         "conntrack": "En fazla {{n}} conntrack girdisi.",
@@ -3904,10 +3904,8 @@
         "ban4": "IPv4 için aynısı: birlikte yasaklanabilecek blok boyutu. 32 tek adres, 24 bütün bir /24'tür. 1-32 arası her değer olur; bu değerden uzun bir havuz öneki tek blok sayılır. Boş 32 demektir.",
         "canonical6": "Hizmetin dinlediği adres; havuzun tüm adresleri ona çıkar. Boş: tünel önekinin ilk adresi. Kendi (statik) önekleriniz için zorunlu. Bu sunucuya yönlendirilmiş olmalı, ağ geçidi veya kullanımdaki bir adres olmamalıdır. Örnek: 2001:db8:abcd::1.",
         "canonical4": "IPv4 için aynısı. Kendi IPv4 önekleriniz için zorunlu; ağ geçidi veya kullanımdaki bir adres olamaz. Örnek: 198.51.100.2.",
-        "inbound": "Bu havuzda yanıt verecek, Gelen Bağlantılar sayfasındaki bir gelen bağlantının numarası (ID). Bu panelin gelen bağlantısı olmalı, düğümünki değil. Zorunlu.",
-        "inboundOpt": "İsteğe bağlı. Profili, Gelen Bağlantılar sayfasındaki ID'siyle tek bir gelen bağlantıya sınırlar. 0 veya boş: şeridi uyan herhangi bir gelen bağlantı.",
+        "inbound": "Havuzda yanıt veren bu panelin gelen bağlantısı. Listeden seçin; düğümlerin gelen bağlantıları gösterilmez. Zorunlu.",
         "pool": "Bu şeridin kullandığı adres havuzu. Önce Havuzlar sekmesinde havuz oluşturun. Zorunlu.",
-        "poolOpt": "İsteğe bağlı. Profili tek bir havuza sınırlar. Boş: herhangi bir havuz.",
         "lane": "Gelen bağlantının havuzu nasıl kullandığı. Hop, uygulamalar ve telefonlar için basit olandır; diğer üçü yönlendirici veya sunucuda güvenlik duvarı kuralları gerektirir (Yönlendirici kuralları sekmesi). Emin değilseniz Hop seçin.",
         "portStart": "Bu şeridin yanıt verdiği aralığın ilk portu, örneğin 40000. Zorunlu. Aynı gelen bağlantının şeritleri çakışmamalıdır.",
         "portEnd": "Aralığın son portu, örneğin 49999. Daha geniş aralık istemcilere daha çok yol verir. İlk porttan küçük olamaz.",
@@ -3921,14 +3919,14 @@
         "pick": "İstemcinin adresleri arasından nasıl seçtiği. Emin değilseniz Oturum başına seçin.",
         "interval": "Adres değişimleri arasındaki saniye, en az 5, örneğin 30. 20-40 gibi bir aralık, içinden rastgele bir süre seçer (yalnızca hop şeritleri). Yalnızca Aralığa göre ile kullanılır.",
         "n": "İstemcinin aboneliğin bir host kaydı için aldığı adres sayısı. Örnek: 3. İzin verilen 0-64.",
-        "node": "Şerit başka bir düğümdeyse o düğümün ID'si (Düğümler sayfası); gelen bağlantı ID'si o zaman düğümün kendisine aittir. Boş veya 0: bu panel.",
         "laneRules": "Kuralları oluşturulacak şerit. Önce Gelen şeritleri sekmesinde şerit oluşturun. Zorunlu; istemci aboneliği için oluştururken boş, istemcinin şeritleri demektir.",
         "format": "Cihazın güvenlik duvarı: OpenWrt yönlendiriciler için OpenWrt (fw4), sıradan Linux için nftables veya iptables. Örnek: OpenWrt.",
         "v6": "IPv6 adresleri için de kural yazar. Yalnızca cihazda IPv6 yoksa kapatın.",
         "wan": "Yönlendiricinin internete bakan ağ arayüzünün adı, örneğin wan veya eth0. Boş: herhangi bir arayüz; yönlendiricide birden fazla uplink yoksa sorun olmaz.",
         "clientListen": "Yönlendiricideki WireGuard istemcisinin sabit yerel UDP portu, örneğin 51821 (ListenPort değeri). mirror ve spray kaynak portunu yeniden yazdığı için buna ihtiyaç duyar. 0: kullanılmaz.",
         "s4": "S4 değerini istemcinin AmneziaWG 2.0 yapılandırmasından kopyalayın; kuralların oturum karmasını okuduğu yeri kaydırır. Yoksa 0.",
-        "fetchUrl": "Yönlendiricinin kuralları güncel kalsın diye cron ile indirdiği adres, örneğin https://panel.example.com/sub/<subId>/spray.nft. Boş: kurallar bir kez oluşturulur ve elle kurarsınız."
+        "fetchUrl": "Yönlendiricinin kuralları güncel kalsın diye cron ile indirdiği adres, örneğin https://panel.example.com/sub/<subId>/spray.nft. Boş: kurallar bir kez oluşturulur ve elle kurarsınız.",
+        "target": "Yalnızca bir AWG çıkışı bu profili kullanıyorsa gerekir: çıkışın bağlandığı sunucu şeridini (yerel veya bir düğümde) seçin. Hedef şerit türünü belirler, bu yüzden Şerit alanı gizlenir. Abonelik ana bilgisayarları için boş bırakın: şerit, ana bilgisayarın gelen bağlantısından bulunur."
       },
       "state": {
         "up": "Çalışıyor",
@@ -3986,7 +3984,7 @@
         "remoteWg": "host:port girin, örneğin vpn.example.com:51820",
         "prefixes": "En az bir önek girin, örneğin 2001:db8:1::/48",
         "items": "En az bir önek ekleyin, örneğin 2001:db8:1::/48 veya tunnel:1",
-        "inbound": "Gelen Bağlantılar sayfasındaki gelen bağlantı ID'sini girin, örneğin 3",
+        "inbound": "Listeden bir gelen bağlantı seçin",
         "pool": "Bir havuz seçin; önce Havuzlar sekmesinde oluşturun",
         "laneRules": "Bir şerit seçin; önce Gelen şeritleri sekmesinde oluşturun"
       }

@@ -90,7 +90,21 @@ export interface HostPlanRow {
   n: number;
 }
 
+// LaneTarget is a lane an AWG outbound can point at; nodeId null means this panel.
+export interface LaneTarget {
+  nodeId: number | null;
+  nodeName: string;
+  inboundId: number;
+  port: number;
+  remark: string;
+  lane: string;
+  poolId: number;
+  poolName: string;
+}
+
 export const poolsApi = {
+  laneTargets: (): Promise<Msg<LaneTarget[]>> =>
+    HttpUtil.get('/panel/api/inbound-lanes/targets', undefined, { silent: true }),
   hostPlans: (): Promise<Msg<HostPlanRow[]>> =>
     HttpUtil.get('/panel/api/spray-profiles/host-plans', undefined, { silent: true }),
   tunnels: resource<Ipv6Tunnel>('/panel/api/ip6tunnels', Ipv6TunnelSchema),

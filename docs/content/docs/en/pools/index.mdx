@@ -16,8 +16,8 @@ Open **Address pools** in the sidebar. The page has five tabs:
 | --- | --- |
 | **Tunnels** | IPv6 tunnels that bring a routed prefix to this machine ([details](/docs/pools/tunnels)). |
 | **Pools** | Sets of prefixes with one canonical address. |
-| **Inbound lanes** | Bind an inbound to a pool and a port range, with a lane type. |
-| **Profiles** | The client policy: lane, how to pick the path, how many addresses. |
+| **Inbound lanes** | What is open on the server: bind an inbound to a pool and a port range, with a lane type. |
+| **Profiles** | What the client gets: lane type, how to pick the path, how many addresses per host. One profile serves every inbound. |
 | **Router rules** | The firewall rules a router or server needs for a lane. |
 
 ## When to use it
@@ -42,7 +42,7 @@ The lanes split clients in two classes. Pick the class first, then the lane.
 | How addresses reach the client | The subscription expands a host into several pool addresses (IPv6 first) | You apply the generated **Router rules** |
 | Typical transport | Hysteria, KCP, XHTTP/HTTP3 with a `udphop` mask; TCP transports get several addresses | WireGuard / AmneziaWG between sites |
 
-Class A is the default: attach a **profile** with lane `hop` to a host. Class B
+Class A is the default: attach a **profile** with lane `hop` to a host (the first `hop` lane creates a ready profile named `hop`). Class B
 needs a rule set on the client side, see [OpenWrt setup](/docs/pools/openwrt).
 
 ## How the lanes differ
