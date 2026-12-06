@@ -19,6 +19,8 @@ import {
   Space,
   Switch,
   Table,
+  Tag,
+  Typography,
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -29,20 +31,66 @@ import type { Resource } from '@/api/pools';
 
 export type Values = Record<string, unknown>;
 
+export interface Option {
+  value: string | number;
+  label: string;
+  // Secondary line under the label in the open list.
+  desc?: string;
+}
+
 export interface FieldDef {
   name: string;
   label: string;
-  tip?: string;
+  tip: string;
   kind: 'text' | 'number' | 'switch' | 'select' | 'lines' | 'secret';
-  options?: { value: string | number; label: string }[];
+  options?: Option[];
   // Several defs may share a name when their show conditions never overlap (per-type labels).
   show?: (v: Values) => boolean;
   required?: boolean;
+  // Shown instead of the generic "please enter" text when a required field is empty.
+  requiredMsg?: string;
+  min?: number;
+  max?: number;
+  prefix?: string;
+  // Common values offered as one-click tags under a number input.
+  presets?: number[];
+  placeholder?: string;
+}
+
+const DOCS_ROOT = 'https://github.com/maksimkurb/lucx-ui/blob/main/docs/content/docs';
+
+// Page of the docs "pools" section that explains each tab.
+export type DocPage = 'index' | 'tunnels' | 'lanes' | 'openwrt';
+
+export function poolsDocsUrl(page: DocPage, language: string): string {
+  return `${DOCS_ROOT}/${language.startsWith('ru') ? 'ru' : 'en'}/pools/${page}.mdx`;
+}
+
+// PoolsIntro is the info box on top of each tab: what it is, the setup order, and the guide link.
+export function PoolsIntro({ text, doc }: { text: string; doc: DocPage }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 12 }}
+      message={text}
+      description={
+        <>
+          {t('pages.pools.order')}{' '}
+          <Typography.Link href={poolsDocsUrl(doc, i18n.language)} target="_blank" rel="noreferrer">
+            {t('pages.pools.docsLink')}
+          </Typography.Link>
+        </>
+      }
+    />
+  );
 }
 
 interface Props<T extends { id: number }> {
   kind: string;
   intro: string;
+  doc: DocPage;
   api: Resource<T>;
   fields: FieldDef[];
   columns: ColumnsType<T>;
@@ -61,17 +109,47 @@ interface Injected {
   id?: string;
 }
 
+// renderOption shows an option's label with its description as a secondary line.
+export function renderOption(o: { data: Option }) {
+  return (
+    <div>
+      <div>{o.data.label}</div>
+      {o.data.desc && (
+        <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: 'normal' }}>
+          {o.data.desc}
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
+
 function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected) {
   switch (f.kind) {
     case 'number':
       return (
-        <InputNumber
-          id={id}
-          style={{ width: '100%' }}
-          aria-label={f.label}
-          value={value as number | null | undefined}
-          onChange={onChange}
-        />
+        <>
+          <InputNumber
+            id={id}
+            style={{ width: '100%' }}
+            aria-label={f.label}
+            min={f.min}
+            max={f.max}
+            prefix={f.prefix}
+            placeholder={f.placeholder}
+            value={value as number | null | undefined}
+            onChange={onChange}
+          />
+          {f.presets && (
+            <Space size={4} style={{ marginTop: 4 }}>
+              {f.presets.map((n) => (
+                <Tag key={n} style={{ cursor: 'pointer' }} onClick={() => onChange?.(n)}>
+                  {f.prefix}
+                  {n}
+                </Tag>
+              ))}
+            </Space>
+          )}
+        </>
       );
     case 'switch':
       return <Switch id={id} aria-label={f.label} checked={checked} onChange={onChange} />;
@@ -79,8 +157,10 @@ function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected
       return (
         <Select
           id={id}
-          options={f.options}
           aria-label={f.label}
+          options={f.options}
+          optionLabelProp="label"
+          optionRender={renderOption}
           value={value as string | number | undefined}
           onChange={onChange}
         />
@@ -91,6 +171,7 @@ function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected
           id={id}
           rows={3}
           aria-label={f.label}
+          placeholder={f.placeholder}
           value={value as string | undefined}
           onChange={onChange}
         />
@@ -110,6 +191,7 @@ function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected
         <Input
           id={id}
           aria-label={f.label}
+          placeholder={f.placeholder}
           value={value as string | undefined}
           onChange={onChange}
         />
@@ -184,7 +266,7 @@ export default function CrudTab<T extends { id: number }>(props: Props<T>) {
   return (
     <div>
       {holder}
-      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={props.intro} />
+      <PoolsIntro text={props.intro} doc={props.doc} />
       <Space style={{ marginBottom: 12 }}>
         <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={() => openModal(null)}>
           {t('add')}
@@ -211,7 +293,7 @@ export default function CrudTab<T extends { id: number }>(props: Props<T>) {
                 label={f.label}
                 tooltip={f.tip}
                 valuePropName={f.kind === 'switch' ? 'checked' : 'value'}
-                rules={f.required ? [{ required: true }] : undefined}
+                rules={f.required ? [{ required: true, message: f.requiredMsg }] : undefined}
               >
                 <Control f={f} />
               </Form.Item>

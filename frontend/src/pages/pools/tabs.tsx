@@ -28,13 +28,29 @@ const PICKS = ['packet', 'interval', 'session', 'mirror'] as const;
 
 export function useLaneOptions() {
   const { t } = useTranslation();
-  return LANES.map((l) => ({ value: l, label: t(`pages.pools.lane.${l}`) }));
+  return LANES.map((l) => ({
+    value: l,
+    label: t(`pages.pools.lane.${l}`),
+    desc: t(`pages.pools.laneDesc.${l}`),
+  }));
 }
 
 export function usePickOptions() {
   const { t } = useTranslation();
-  return PICKS.map((p) => ({ value: p, label: t(`pages.pools.pick.${p}`) }));
+  return PICKS.map((p) => ({
+    value: p,
+    label: t(`pages.pools.pick.${p}`),
+    desc: t(`pages.pools.pickDesc.${p}`),
+  }));
 }
+
+// poolsText resolves a pages.pools key; {ip} and {secret} are literal URL placeholders in two tips.
+export function usePoolsText() {
+  const { t } = useTranslation();
+  return (k: string) => t(`pages.pools.${k}`, { ip: '{ip}', secret: '{secret}' });
+}
+
+const TUNNEL_TYPES = ['sit', 'gre', 'ip6gre', 'wireguard', 'none'] as const;
 
 function usePoolOptions() {
   const { data } = useQuery({
@@ -49,93 +65,216 @@ function usePoolOptions() {
 
 export function TunnelsTab() {
   const { t } = useTranslation();
-  const p = (k: string) => t(`pages.pools.${k}`);
+  const p = usePoolsText();
   const { data } = useQuery({
     queryKey: keys.pools('tunnel-status'),
     queryFn: () => poolsApi.tunnelStatus(),
     refetchInterval: 10000,
   });
   const status = data?.success ? (data.obj ?? {}) : {};
-  const wg = (v: Values) => v.type === 'wireguard';
+  const kind = (v: Values) => String(v.type ?? 'sit');
+  const v4 = (v: Values) => kind(v) === 'sit' || kind(v) === 'gre';
+  const v6 = (v: Values) => kind(v) === 'ip6gre';
+  const wg = (v: Values) => kind(v) === 'wireguard';
+  const none = (v: Values) => kind(v) === 'none';
+  const linked = (v: Values) => !none(v);
+  const inner = (v: Values) => v4(v) || v6(v);
   const fields: FieldDef[] = [
-    { name: 'name', label: p('f.name'), kind: 'text', required: true },
+    {
+      name: 'name',
+      label: p('f.name'),
+      tip: p('tip.name'),
+      kind: 'text',
+      required: true,
+      requiredMsg: p('req.name'),
+    },
     {
       name: 'type',
       label: p('f.type'),
       tip: p('tip.type'),
       kind: 'select',
-      options: ['sit', 'gre', 'ip6gre', 'wireguard', 'none'].map((v) => ({
-        value: v,
-        label: v,
-      })),
+      options: TUNNEL_TYPES.map((v) => ({ value: v, label: v, desc: p(`typeDesc.${v}`) })),
     },
-    { name: 'enable', label: t('enable'), kind: 'switch' },
+    { name: 'enable', label: t('enable'), tip: p('tip.enable'), kind: 'switch' },
     {
       name: 'remote',
-      label: p('f.remote'),
-      tip: p('tip.remote'),
+      label: p('f.remote4'),
+      tip: p('tip.remote4'),
       kind: 'text',
+      show: v4,
+      required: true,
+      requiredMsg: p('req.remote4'),
+      placeholder: '203.0.113.10',
     },
-    { name: 'local', label: p('f.local'), kind: 'text' },
-    { name: 'innerLocal', label: p('f.innerLocal'), kind: 'text' },
-    { name: 'innerRemote', label: p('f.innerRemote'), kind: 'text' },
     {
-      name: 'prefixes',
-      label: p('f.prefixes'),
-      tip: p('tip.prefixes'),
-      kind: 'lines',
+      name: 'remote',
+      label: p('f.remote6'),
+      tip: p('tip.remote6'),
+      kind: 'text',
+      show: v6,
+      required: true,
+      requiredMsg: p('req.remote6'),
+      placeholder: '2001:db8:ffff::1',
     },
-    { name: 'mtu', label: 'MTU', kind: 'number' },
-    { name: 'ttl', label: 'TTL', kind: 'number' },
+    {
+      name: 'remote',
+      label: p('f.remoteWg'),
+      tip: p('tip.remoteWg'),
+      kind: 'text',
+      show: wg,
+      required: true,
+      requiredMsg: p('req.remoteWg'),
+      placeholder: 'vpn.example.com:51820',
+    },
+    { name: 'local', label: p('f.local4'), tip: p('tip.local4'), kind: 'text', show: v4 },
+    { name: 'local', label: p('f.local6'), tip: p('tip.local6'), kind: 'text', show: v6 },
+    {
+      name: 'innerLocal',
+      label: p('f.innerLocal'),
+      tip: p('tip.innerLocal'),
+      kind: 'text',
+      show: inner,
+      placeholder: '2001:db8:1::2/64',
+    },
+    {
+      name: 'innerLocal',
+      label: p('f.innerLocalWg'),
+      tip: p('tip.innerLocalWg'),
+      kind: 'text',
+      show: wg,
+      placeholder: '2001:db8:1::2/64',
+    },
+    {
+      name: 'innerRemote',
+      label: p('f.innerRemote'),
+      tip: p('tip.innerRemote'),
+      kind: 'text',
+      show: inner,
+      placeholder: '2001:db8:1::1',
+    },
+    {
+      name: 'innerRemote',
+      label: p('f.innerRemoteWg'),
+      tip: p('tip.innerRemoteWg'),
+      kind: 'text',
+      show: wg,
+    },
     {
       name: 'wgPrivateKey',
       label: p('f.wgPrivateKey'),
+      tip: p('tip.wgPrivateKey'),
       kind: 'secret',
       show: wg,
     },
     {
       name: 'wgPeerPublicKey',
       label: p('f.wgPeerPublicKey'),
+      tip: p('tip.wgPeerPublicKey'),
       kind: 'text',
       show: wg,
+    },
+    {
+      name: 'wgPresharedKey',
+      label: p('f.wgPresharedKey'),
+      tip: p('tip.wgPresharedKey'),
+      kind: 'secret',
+      show: wg,
+    },
+    {
+      name: 'wgKeepalive',
+      label: p('f.wgKeepalive'),
+      tip: p('tip.wgKeepalive'),
+      kind: 'number',
+      show: wg,
+      min: 0,
+      max: 65535,
+      presets: [25, 0],
+    },
+    {
+      name: 'wgListenPort',
+      label: p('f.wgListenPort'),
+      tip: p('tip.wgListenPort'),
+      kind: 'number',
+      show: wg,
+      min: 0,
+      max: 65535,
+    },
+    {
+      name: 'prefixes',
+      label: p('f.prefixes'),
+      tip: p('tip.prefixes'),
+      kind: 'lines',
+      show: linked,
+      placeholder: '2001:db8:abcd::/48',
+    },
+    {
+      name: 'prefixes',
+      label: p('f.prefixesNone'),
+      tip: p('tip.prefixesNone'),
+      kind: 'lines',
+      show: none,
+      required: true,
+      requiredMsg: p('req.prefixes'),
+      placeholder: '2001:db8:abcd::/48',
+    },
+    {
+      name: 'mtu',
+      label: p('f.mtu'),
+      tip: p('tip.mtu'),
+      kind: 'number',
+      show: linked,
+      min: 1280,
+      max: 9000,
+    },
+    {
+      name: 'ttl',
+      label: p('f.ttl'),
+      tip: p('tip.ttl'),
+      kind: 'number',
+      show: inner,
+      min: 1,
+      max: 255,
     },
     {
       name: 'updateUrl',
       label: p('f.updateUrl'),
       tip: p('tip.updateUrl'),
       kind: 'text',
+      show: v4,
+      placeholder: 'https://broker.example/update?ip={ip}&key={secret}',
     },
-    { name: 'updateSecret', label: p('f.updateSecret'), kind: 'secret' },
+    {
+      name: 'updateSecret',
+      label: p('f.updateSecret'),
+      tip: p('tip.updateSecret'),
+      kind: 'secret',
+      show: v4,
+    },
   ];
   return (
     <CrudTab<Ipv6Tunnel>
       kind="tunnels"
       intro={p('intro.tunnels')}
+      doc="tunnels"
       api={poolsApi.tunnels}
       fields={fields}
-      blank={{ type: 'sit', enable: true, local: 'auto', mtu: 1480, ttl: 255 }}
+      blank={{
+        type: 'sit',
+        enable: true,
+        local: 'auto',
+        mtu: 1480,
+        ttl: 255,
+        wgKeepalive: 25,
+        wgListenPort: 0,
+      }}
       toForm={(r) => ({
         ...r,
         prefixes: fromLines(r.prefixes),
         wgPrivateKey: '',
+        wgPresharedKey: '',
         updateSecret: '',
       })}
-      fromForm={(v) => ({
-        name: String(v.name ?? ''),
-        type: String(v.type ?? 'sit'),
-        enable: Boolean(v.enable),
-        remote: String(v.remote ?? ''),
-        local: String(v.local ?? 'auto'),
-        innerLocal: String(v.innerLocal ?? ''),
-        innerRemote: String(v.innerRemote ?? ''),
-        prefixes: toLines(v.prefixes),
-        mtu: num(v.mtu),
-        ttl: num(v.ttl),
-        wgPeerPublicKey: String(v.wgPeerPublicKey ?? ''),
-        updateUrl: String(v.updateUrl ?? ''),
-        ...(v.wgPrivateKey ? { wgPrivateKey: String(v.wgPrivateKey) } : {}),
-        ...(v.updateSecret ? { updateSecret: String(v.updateSecret) } : {}),
-      })}
+      fromForm={tunnelFromForm}
       columns={[
         { title: p('f.name'), dataIndex: 'name' },
         { title: p('f.type'), dataIndex: 'type' },
@@ -159,43 +298,94 @@ export function TunnelsTab() {
   );
 }
 
+// tunnelFromForm sends only what the chosen type uses, so a field hidden after a type
+// change cannot carry a stale value (an http update URL on a WireGuard tunnel) to the server.
+export function tunnelFromForm(v: Values): Partial<Ipv6Tunnel> {
+  const type = String(v.type ?? 'sit');
+  const v4 = type === 'sit' || type === 'gre';
+  const wg = type === 'wireguard';
+  const link = type !== 'none';
+  return {
+    name: String(v.name ?? ''),
+    type,
+    enable: Boolean(v.enable),
+    remote: link ? String(v.remote ?? '') : '',
+    local: v4 || type === 'ip6gre' ? String(v.local || 'auto') : 'auto',
+    innerLocal: link ? String(v.innerLocal ?? '') : '',
+    innerRemote: link ? String(v.innerRemote ?? '') : '',
+    prefixes: toLines(v.prefixes),
+    mtu: link ? num(v.mtu) : 0,
+    ttl: v4 || type === 'ip6gre' ? num(v.ttl) : 0,
+    wgPeerPublicKey: wg ? String(v.wgPeerPublicKey ?? '') : '',
+    wgKeepalive: wg ? num(v.wgKeepalive) : 0,
+    wgListenPort: wg ? num(v.wgListenPort) : 0,
+    updateUrl: v4 ? String(v.updateUrl ?? '') : '',
+    ...(wg && v.wgPrivateKey ? { wgPrivateKey: String(v.wgPrivateKey) } : {}),
+    ...(wg && v.wgPresharedKey ? { wgPresharedKey: String(v.wgPresharedKey) } : {}),
+    ...(v4 && v.updateSecret ? { updateSecret: String(v.updateSecret) } : {}),
+  };
+}
+
 export function PoolsTab() {
-  const { t } = useTranslation();
-  const p = (k: string) => t(`pages.pools.${k}`);
+  const p = usePoolsText();
   const fields: FieldDef[] = [
-    { name: 'name', label: p('f.name'), kind: 'text', required: true },
+    {
+      name: 'name',
+      label: p('f.name'),
+      tip: p('tip.name'),
+      kind: 'text',
+      required: true,
+      requiredMsg: p('req.name'),
+    },
     {
       name: 'items',
       label: p('f.items'),
       tip: p('tip.items'),
       kind: 'lines',
       required: true,
+      requiredMsg: p('req.items'),
+      placeholder: '2001:db8:abcd::/48',
     },
     {
       name: 'ban6',
       label: p('f.ban6'),
-      tip: p('tip.ban'),
-      kind: 'select',
-      options: [64, 56, 48].map((v) => ({ value: v, label: `/${v}` })),
+      tip: p('tip.ban6'),
+      kind: 'number',
+      min: 1,
+      max: 128,
+      prefix: '/',
+      presets: [64, 56, 48],
     },
     {
       name: 'ban4',
       label: p('f.ban4'),
-      kind: 'select',
-      options: [32, 24].map((v) => ({ value: v, label: `/${v}` })),
+      tip: p('tip.ban4'),
+      kind: 'number',
+      min: 1,
+      max: 32,
+      prefix: '/',
+      presets: [32, 24],
     },
     {
       name: 'canonical6',
       label: p('f.canonical6'),
-      tip: p('tip.canonical'),
+      tip: p('tip.canonical6'),
       kind: 'text',
+      placeholder: '2001:db8:abcd::1',
     },
-    { name: 'canonical4', label: p('f.canonical4'), kind: 'text' },
+    {
+      name: 'canonical4',
+      label: p('f.canonical4'),
+      tip: p('tip.canonical4'),
+      kind: 'text',
+      placeholder: '198.51.100.2',
+    },
   ];
   return (
     <CrudTab<AddressPool>
       kind="pools"
       intro={p('intro.pools')}
+      doc="index"
       api={poolsApi.pools}
       fields={fields}
       blank={{ ban6: 64, ban4: 32 }}
@@ -235,7 +425,7 @@ export function PoolsTab() {
 
 export function LanesTab() {
   const { t } = useTranslation();
-  const p = (k: string) => t(`pages.pools.${k}`);
+  const p = usePoolsText();
   const pools = usePoolOptions();
   const laneOptions = useLaneOptions();
   const [msg, holder] = message.useMessage();
@@ -250,8 +440,11 @@ export function LanesTab() {
     {
       name: 'inboundId',
       label: p('f.inbound'),
+      tip: p('tip.inbound'),
       kind: 'number',
       required: true,
+      requiredMsg: p('req.inbound'),
+      min: 1,
     },
     {
       name: 'lane',
@@ -263,50 +456,64 @@ export function LanesTab() {
     {
       name: 'poolId',
       label: p('f.pool'),
+      tip: p('tip.pool'),
       kind: 'select',
       options: pools,
       required: true,
+      requiredMsg: p('req.pool'),
     },
-    { name: 'enable', label: t('enable'), kind: 'switch' },
+    { name: 'enable', label: t('enable'), tip: p('tip.enable'), kind: 'switch' },
     {
       name: 'portStart',
       label: p('f.portStart'),
-      tip: p('tip.portRange'),
+      tip: p('tip.portStart'),
       kind: 'number',
+      min: 1,
+      max: 65535,
     },
-    { name: 'portEnd', label: p('f.portEnd'), kind: 'number' },
+    {
+      name: 'portEnd',
+      label: p('f.portEnd'),
+      tip: p('tip.portEnd'),
+      kind: 'number',
+      min: 1,
+      max: 65535,
+    },
     {
       name: 'clientPortStart',
       label: p('f.clientPortStart'),
-      tip: p('tip.clientPortRange'),
+      tip: p('tip.clientPortStart'),
       kind: 'number',
       show: clientRange,
+      min: 1,
+      max: 65535,
     },
     {
       name: 'clientPortEnd',
       label: p('f.clientPortEnd'),
+      tip: p('tip.clientPortEnd'),
       kind: 'number',
       show: clientRange,
+      min: 1,
+      max: 65535,
     },
-    {
-      name: 'addrs',
-      label: p('f.addrs'),
-      tip: p('tip.sizing'),
-      kind: 'number',
-    },
-    { name: 'ports', label: p('f.ports'), kind: 'number' },
+    { name: 'addrs', label: p('f.addrs'), tip: p('tip.addrs'), kind: 'number', min: 0 },
+    { name: 'ports', label: p('f.ports'), tip: p('tip.ports'), kind: 'number', min: 0 },
     {
       name: 'clientPorts',
       label: p('f.clientPorts'),
+      tip: p('tip.clientPorts'),
       kind: 'number',
       show: clientRange,
+      min: 0,
     },
-    { name: 'clients', label: p('f.clients'), kind: 'number' },
+    { name: 'clients', label: p('f.clients'), tip: p('tip.clients'), kind: 'number', min: 0 },
     {
       name: 'epochPeriod',
       label: p('f.epochPeriod'),
       tip: p('tip.epochPeriod'),
       kind: 'number',
+      min: 0,
     },
   ];
   return (
@@ -315,6 +522,7 @@ export function LanesTab() {
       <CrudTab<InboundLane>
         kind="lanes"
         intro={p('intro.lanes')}
+        doc="lanes"
         api={poolsApi.lanes}
         fields={fields}
         blank={{ lane: 'hop', enable: true }}
@@ -429,13 +637,19 @@ export function LanesTab() {
 }
 
 export function ProfilesTab() {
-  const { t } = useTranslation();
-  const p = (k: string) => t(`pages.pools.${k}`);
+  const p = usePoolsText();
   const pools = usePoolOptions();
   const laneOptions = useLaneOptions();
   const pickOptions = usePickOptions();
   const fields: FieldDef[] = [
-    { name: 'name', label: p('f.name'), kind: 'text', required: true },
+    {
+      name: 'name',
+      label: p('f.name'),
+      tip: p('tip.name'),
+      kind: 'text',
+      required: true,
+      requiredMsg: p('req.name'),
+    },
     {
       name: 'lane',
       label: p('f.lane'),
@@ -455,25 +669,28 @@ export function ProfilesTab() {
       label: p('f.interval'),
       tip: p('tip.interval'),
       kind: 'text',
+      placeholder: '30',
       show: (v) => v.pick === 'interval',
     },
-    { name: 'n', label: p('f.n'), tip: p('tip.n'), kind: 'number' },
-    { name: 'poolId', label: p('f.pool'), kind: 'select', options: pools },
-    { name: 'inboundId', label: p('f.inbound'), kind: 'number' },
-    { name: 'nodeId', label: p('f.node'), tip: p('tip.node'), kind: 'number' },
+    { name: 'n', label: p('f.n'), tip: p('tip.n'), kind: 'number', min: 0, max: 64 },
+    { name: 'poolId', label: p('f.pool'), tip: p('tip.poolOpt'), kind: 'select', options: pools },
+    { name: 'inboundId', label: p('f.inbound'), tip: p('tip.inboundOpt'), kind: 'number', min: 0 },
+    { name: 'nodeId', label: p('f.node'), tip: p('tip.node'), kind: 'number', min: 0 },
+    { name: 'addrs', label: p('f.addrs'), tip: p('tip.addrs'), kind: 'number', min: 0 },
+    { name: 'ports', label: p('f.ports'), tip: p('tip.ports'), kind: 'number', min: 0 },
     {
-      name: 'addrs',
-      label: p('f.addrs'),
-      tip: p('tip.sizing'),
+      name: 'clientPorts',
+      label: p('f.clientPorts'),
+      tip: p('tip.clientPorts'),
       kind: 'number',
+      min: 0,
     },
-    { name: 'ports', label: p('f.ports'), kind: 'number' },
-    { name: 'clientPorts', label: p('f.clientPorts'), kind: 'number' },
   ];
   return (
     <CrudTab<SprayProfile>
       kind="profiles"
       intro={p('intro.profiles')}
+      doc="index"
       api={poolsApi.profiles}
       fields={fields}
       blank={{ lane: 'hop', pick: 'session', n: 3 }}

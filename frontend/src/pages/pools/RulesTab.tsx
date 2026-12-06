@@ -24,7 +24,8 @@ import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 import { keys } from '@/api/queryKeys';
 import { poolsApi, type SprayRulesBundle, type SprayRulesRequest } from '@/api/pools';
 
-import { usePickOptions } from './tabs';
+import { PoolsIntro, renderOption } from './CrudTab';
+import { usePickOptions, usePoolsText } from './tabs';
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -38,7 +39,7 @@ function download(name: string, text: string) {
 // RulesTab renders the client firewall rules of one lane, with copy and download per file.
 export default function RulesTab({ subId }: { subId?: string }) {
   const { t } = useTranslation();
-  const p = (k: string) => t(`pages.pools.${k}`);
+  const p = usePoolsText();
   const [msg, holder] = message.useMessage();
   const [form] = Form.useForm<SprayRulesRequest>();
   const [bundle, setBundle] = useState<SprayRulesBundle | null>(null);
@@ -84,7 +85,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
   return (
     <div>
       {holder}
-      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={p('intro.rules')} />
+      <PoolsIntro text={p('intro.rules')} doc="openwrt" />
       <Form<SprayRulesRequest>
         form={form}
         layout="vertical"
@@ -97,7 +98,12 @@ export default function RulesTab({ subId }: { subId?: string }) {
         }}
         onFinish={(v) => void generate(v)}
       >
-        <Form.Item name="laneId" label={p('f.lane')} rules={[{ required: !bySub }]}>
+        <Form.Item
+          name="laneId"
+          label={p('f.lane')}
+          tooltip={p('tip.laneRules')}
+          rules={[{ required: !bySub, message: p('req.laneRules') }]}
+        >
           <Select
             allowClear={bySub}
             options={lanes.map((l) => ({
@@ -106,7 +112,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
             }))}
           />
         </Form.Item>
-        <Form.Item name="format" label={p('f.format')}>
+        <Form.Item name="format" label={p('f.format')} tooltip={p('tip.format')}>
           <Select
             options={[
               { value: 'openwrt', label: 'OpenWrt (fw4)' },
@@ -116,9 +122,9 @@ export default function RulesTab({ subId }: { subId?: string }) {
           />
         </Form.Item>
         <Form.Item name="pick" label={p('f.pick')} tooltip={p('tip.pick')}>
-          <Select options={pickOptions} />
+          <Select options={pickOptions} optionLabelProp="label" optionRender={renderOption} />
         </Form.Item>
-        <Form.Item name="v6" label={p('f.v6')} valuePropName="checked">
+        <Form.Item name="v6" label={p('f.v6')} tooltip={p('tip.v6')} valuePropName="checked">
           <Switch />
         </Form.Item>
         <Form.Item name="intervalSec" label={p('f.interval')} tooltip={p('tip.interval')}>
@@ -134,7 +140,7 @@ export default function RulesTab({ subId }: { subId?: string }) {
           <InputNumber min={0} style={{ width: '100%' }} />
         </Form.Item>
         {!bySub && (
-          <Form.Item name="fetchUrl" label={p('f.fetchUrl')}>
+          <Form.Item name="fetchUrl" label={p('f.fetchUrl')} tooltip={p('tip.fetchUrl')}>
             <Input placeholder="https://panel.example.com/sub/<subId>/spray.nft" />
           </Form.Item>
         )}

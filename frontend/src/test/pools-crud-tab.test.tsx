@@ -19,8 +19,8 @@ interface Row {
 }
 
 const fields: FieldDef[] = [
-  { name: 'name', label: 'Row name', kind: 'text', required: true },
-  { name: 'enable', label: 'Row enable', kind: 'switch' },
+  { name: 'name', label: 'Row name', tip: 'tip', kind: 'text', required: true },
+  { name: 'enable', label: 'Row enable', tip: 'tip', kind: 'switch' },
 ];
 
 function setup(rows: Row[] = []) {
@@ -39,6 +39,7 @@ function setup(rows: Row[] = []) {
     <CrudTab<Row>
       kind="test"
       intro="intro"
+      doc="index"
       api={api}
       fields={fields}
       columns={[{ title: 'Name', dataIndex: 'name' }]}
