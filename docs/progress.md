@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.396 - Pools: inbound and lane selects, default hop profile (2026-12-06)
+
+- Inbound lanes: the inbound is picked from a list of this panel's inbounds instead of typing its ID; the table shows the inbound name.
+- Profiles: pool / inbound ID / node ID are replaced by one optional "lane for an AWG outbound" select (local lanes and those nodes publish, `GET /panel/api/inbound-lanes/targets`). A profile is the client policy; hosts of any inbound can share one. The node's pool id is no longer stored in a profile.
+- The first `hop` lane creates a ready `hop` profile (interval 20-40 s, 8 addresses).
+- Selects on `/pools` are searchable; texts and docs explain lane (server side) vs profile (client side).
+
+**lucxVersion:** lucx.396
+
+---
+
 ## lucx.395 - Pools forms fixed, node removal that keeps its inbounds (2026-12-06)
 
 - `/pools`: no form saved (CrudTab dropped the Form.Item value/onChange). Tunnel form shows only the fields of the chosen type; every pools field has a plain-language tooltip; specific required messages; setup order and a docs link on every tab.
