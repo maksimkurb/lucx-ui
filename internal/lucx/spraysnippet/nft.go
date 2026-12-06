@@ -183,13 +183,13 @@ func renderNft(p Params, mode addrpool.Mode) string {
 			w.l(1, "}")
 			rule += fmt.Sprintf(" udp sport set numgen random mod %d map @src_ports", len(ports))
 			if addrs := clientPoolAddrs(p); len(addrs) > 0 {
-				rule += fmt.Sprintf(" saddr set numgen random mod %d map @csrc", len(addrs))
+				rule += fmt.Sprintf(" %s saddr set numgen random mod %d map @csrc", ip, len(addrs))
 			}
 			rule += fmt.Sprintf(" update @seen_req { %s daddr . udp dport }", ip)
 			fold := ""
 			if p.ClientPool != nil {
 				// The reply is addressed to an address of the client pool: return it to the address the socket owns.
-				fold = fmt.Sprintf(" daddr set %s", p.ClientPool.Main)
+				fold = fmt.Sprintf(" %s daddr set %s", ip, p.ClientPool.Main)
 			}
 			pre = append(pre, fmt.Sprintf(`%s%s saddr @pool udp sport %d-%d udp dport @sports update @seen_rep { %s saddr . udp sport } notrack %s saddr set %s udp sport set %d%s%s counter comment "lucx spray fold"`,
 				wan, ip, p.Cfg.PortStart, p.Cfg.PortEnd, ip, ip, p.canonical(), p.ServerPort, dportBack(p), fold))

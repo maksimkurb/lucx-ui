@@ -315,11 +315,11 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports ip6 saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 ip6 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
     }
 }
 ### /etc/lucx/spray.nft
@@ -640,11 +640,11 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports ip6 saddr set numgen random mod 256 map @csrc update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
-        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
+        iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 ip6 daddr set 2001:db8:aa::1 counter comment "lucx spray fold"
     }
 }
 ### /etc/lucx/uci.sh

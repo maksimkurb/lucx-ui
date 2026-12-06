@@ -19,6 +19,15 @@
 
 **lucxVersion:** lucx.404
 
+## lucx.408 - Client pool rules load in nftables (2026-12-07)
+
+- The client spray rules for a client address pool lacked the `ip`/`ip6` keyword before `saddr set` and `daddr set`, so nft refused the whole table and the lane carried no spray rules. The rules now load; a test keeps every address rewrite in the goldens qualified.
+- CI: the AWG link tests no longer depend on another test opening the database, the tgbot test counts only its own log line, the `%w` lint finding and the stale API reference are fixed.
+
+**lucxVersion:** lucx.408
+
+---
+
 ## lucx.407 - Enabling IPv6 on an AWG inbound no longer fails for existing clients (2026-12-07)
 
 - Setting `address6` on an AWG inbound that already has clients was refused with "allowedIPs entry ... overlaps ... used by another client": the IPv6 address just handed to a client was checked against itself. Each existing client now gets its own address.
