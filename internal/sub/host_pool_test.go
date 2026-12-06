@@ -38,7 +38,7 @@ func seedPoolHost(t *testing.T, ib *model.Inbound, pick, interval string) *model
 	if _, err := (&service.InboundLaneService{}).Add(&model.InboundLane{InboundId: ib.Id, Lane: "hop", PoolId: pool.Id, PortStart: 40000, PortEnd: 40999, Enable: true}); err != nil {
 		t.Fatal(err)
 	}
-	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "hop", PoolId: pool.Id, Lane: "hop", Pick: pick, IntervalSec: interval, N: 3})
+	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "test-hop", PoolId: pool.Id, Lane: "hop", Pick: pick, IntervalSec: interval, N: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestPoolHostOnANodeInboundUsesTheNodesPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	database.GetDB().Model(&model.Inbound{}).Where("id = ?", ib.Id).Update("node_id", node.Id)
-	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "hop", Lane: "hop", Pick: "session", N: 3})
+	prof, err := (&service.SprayProfileService{}).Add(&model.SprayProfile{Name: "test-hop", Lane: "hop", Pick: "session", N: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
