@@ -35,6 +35,7 @@ export interface FieldDef {
   tip?: string;
   kind: 'text' | 'number' | 'switch' | 'select' | 'lines' | 'secret';
   options?: { value: string | number; label: string }[];
+  // Several defs may share a name when their show conditions never overlap (per-type labels).
   show?: (v: Values) => boolean;
   required?: boolean;
 }
@@ -52,20 +53,67 @@ interface Props<T extends { id: number }> {
   extra?: ReactNode;
 }
 
-function Control({ f }: { f: FieldDef }) {
+// Props that Form.Item injects into its only child; they must reach the antd control.
+interface Injected {
+  value?: unknown;
+  checked?: boolean;
+  onChange?: (arg: unknown) => void;
+  id?: string;
+}
+
+function Control({ f, value, checked, onChange, id }: { f: FieldDef } & Injected) {
   switch (f.kind) {
     case 'number':
-      return <InputNumber style={{ width: '100%' }} aria-label={f.label} />;
+      return (
+        <InputNumber
+          id={id}
+          style={{ width: '100%' }}
+          aria-label={f.label}
+          value={value as number | null | undefined}
+          onChange={onChange}
+        />
+      );
     case 'switch':
-      return <Switch aria-label={f.label} />;
+      return <Switch id={id} aria-label={f.label} checked={checked} onChange={onChange} />;
     case 'select':
-      return <Select options={f.options} aria-label={f.label} />;
+      return (
+        <Select
+          id={id}
+          options={f.options}
+          aria-label={f.label}
+          value={value as string | number | undefined}
+          onChange={onChange}
+        />
+      );
     case 'lines':
-      return <Input.TextArea rows={3} aria-label={f.label} />;
+      return (
+        <Input.TextArea
+          id={id}
+          rows={3}
+          aria-label={f.label}
+          value={value as string | undefined}
+          onChange={onChange}
+        />
+      );
     case 'secret':
-      return <Input.Password autoComplete="new-password" aria-label={f.label} />;
+      return (
+        <Input.Password
+          id={id}
+          autoComplete="new-password"
+          aria-label={f.label}
+          value={value as string | undefined}
+          onChange={onChange}
+        />
+      );
     default:
-      return <Input aria-label={f.label} />;
+      return (
+        <Input
+          id={id}
+          aria-label={f.label}
+          value={value as string | undefined}
+          onChange={onChange}
+        />
+      );
   }
 }
 
@@ -155,11 +203,10 @@ export default function CrudTab<T extends { id: number }>(props: Props<T>) {
         destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
-          {props.fields
-            .filter((f) => !f.show || f.show(values))
-            .map((f) => (
+          {props.fields.map((f, i) =>
+            f.show && !f.show(values) ? null : (
               <Form.Item
-                key={f.name}
+                key={`${f.name}:${i}`}
                 name={f.name}
                 label={f.label}
                 tooltip={f.tip}
@@ -168,7 +215,8 @@ export default function CrudTab<T extends { id: number }>(props: Props<T>) {
               >
                 <Control f={f} />
               </Form.Item>
-            ))}
+            ),
+          )}
         </Form>
       </Modal>
     </div>
