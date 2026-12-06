@@ -35,6 +35,10 @@ jobs:
           - arm64
           # END LUCX-HOOK
     runs-on: ubuntu-latest
+    # A newer push to main supersedes the running dev build; tags always finish.
+    concurrency:
+      group: release-build-${{ github.ref }}-${{ matrix.platform }}
+      cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -44,6 +48,19 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: true
+          # ci.yml saves a near-empty cache under setup-go's shared key; the release keeps its own.
+          cache: false
+
+      # Per-arch: the cgo objects (go-sqlite3) differ between the amd64 and arm64 builds.
+      - name: Restore Go cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: release-go-${{ matrix.platform }}-${{ hashFiles('go.sum') }}
+          restore-keys: release-go-${{ matrix.platform }}-
 
       # Frontend dist must be built BEFORE go build — Go's //go:embed
       # all:dist directive in internal/web/web.go requires internal/web/dist/ to exist
@@ -212,8 +229,53 @@ jobs:
         with:
           tool: cargo-zigbuild
 
+      # Sidecars are built from pinned sources, so a build keyed on the pins and build
+      # scripts is reused. Only main pushes save; tags restore main's entry.
+      - name: Restore sidecar cache
+        id: sidecar-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .sidecars
+          key: sidecars-v1-linux-${{ matrix.platform }}-rust1.97.1-zig0.14.1-${{ hashFiles('bin/pack-sidecars.sh', 'bin/build-trusttunnel.sh', 'third_party/patches/**', 'third_party/sidecars/**', 'caddylucx/**') }}
+
+      - name: Use cached sidecars
+        if: steps.sidecar-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          (cd .sidecars/bin && sha256sum --quiet -c ../SHA256SUMS)
+          # --update=none: the vendored copies unpacked above still win (cp -n exits 1 on coreutils 9.2-9.4).
+          cp -a --update=none .sidecars/bin/. x-ui/bin/
+          ls -l x-ui/bin
+
       - name: Pack tunnel sidecars
+        env:
+          # The script's own wgobfs fallback must target the matrix arch, not the runner.
+          WGOBFS_CC: zig cc -target ${{ matrix.platform == 'arm64' && 'aarch64-linux-musl' || 'x86_64-linux-musl' }}
         run: bash bin/pack-sidecars.sh ${{ matrix.platform }} "$PWD/x-ui/bin"
+
+      # xray and mtg follow release.yml, wgobfs/tproxy/mtproxy are rebuilt by later steps
+      # and qwdtt is always rebuilt by the script, so none of them is cached.
+      - name: Collect sidecars for the cache
+        id: sidecar-collect
+        if: steps.sidecar-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          P="${{ matrix.platform }}"
+          rm -rf .sidecars && mkdir -p .sidecars/bin
+          for f in x-ui/bin/*-linux-"$P"; do
+            n=$(basename "$f")
+            case "$n" in xray-*|mtg-*|wgobfs-*|tproxy-*|mtproxy-*|qwdtt-*) continue ;; esac
+            cp -a "$f" .sidecars/bin/
+          done
+          (cd .sidecars/bin && sha256sum -- * > ../SHA256SUMS)
+          cat .sidecars/SHA256SUMS
+
+      - name: Save sidecar cache
+        if: steps.sidecar-collect.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: .sidecars
+          key: ${{ steps.sidecar-cache.outputs.cache-primary-key }}
 
       # LUCX-HOOK: pack-sidecars.sh builds anytls only when the file is absent,
       # so a stale copy would ship without the -fallback overlay (probes on the
@@ -360,6 +422,15 @@ jobs:
             fi
           done
 
+      - name: Save Go cache
+        if: steps.go-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
       - name: Package
         run: |
           tar -zcvf x-ui-linux-${{ matrix.platform }}.tar.gz x-ui
@@ -412,6 +483,8 @@ jobs:
   # =================================
   build-windows:
     name: Build for Windows
+    # The dev channel (main) publishes only the Linux tarballs.
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
     strategy:
