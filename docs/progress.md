@@ -1,5 +1,16 @@
 # LucX-UI — Прогресс
 
+## lucx.402 - AWG tunnels with a lane from outbound subscriptions become kernel AWG outbounds (2026-12-06)
+
+- An outbound-subscription entry that is an AWG tunnel with a lane (`# lucx-lane` in the conf, `lane=` on a legacy `amneziawg://` link, or the subscription's `spray.json`) becomes a kernel AWG outbound with the lane URL, `ListenPort`, endpoint and obfuscation, instead of a userspace Xray outbound that lost the spray replies. It keeps the subscription tag, so routing and balancers still point at it.
+- Refresh updates it, removing the entry or the subscription deletes it; the outbound shows its subscription and its tunnel fields are read-only (enable and path pick stay editable).
+- Without the AmneziaWG kernel module the entry stays a Xray outbound with a warning; a taken listen port is an error in the subscription status.
+- Server links carry `lane=` and `listenport=`; INCY and `vpn://` confs carry the lane line.
+
+**lucxVersion:** lucx.402
+
+---
+
 ## lucx.401 - Translation placeholders (2026-12-06)
 
 - Eight strings in all 14 locales used `{{name}}` while the panel interpolates `{name}`, so the AWG outbound lane status showed "Fetched: {{time}}" (also the endpoint replacement note, conntrack estimates, the router rules title, the AWG subnet conflict hint, the client disable confirmation and the node inbounds toast). A test rejects double-brace parameters.
