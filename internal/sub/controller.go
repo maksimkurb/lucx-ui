@@ -414,6 +414,7 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 	gLink.HEAD(":subid/hwid-status", a.hwidStatus)
 	// LUCX-HOOK: router rules of a subscription
 	gLink.GET(":subid/spray.nft", a.sprayNft)
+	gLink.GET(":subid/spray.json", a.sprayJSON)
 	// END LUCX-HOOK
 	if a.jsonEnabled {
 		gJson := g.Group(a.subJsonPath, setNoCacheHeaders)

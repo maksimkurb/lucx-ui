@@ -45,17 +45,22 @@ func HelloSpray() ([]nodetype.HelloPool, []nodetype.HelloLane) {
 			seen[l.PoolId] = true
 			pools = append(pools, helloPool(l.PoolId, spec))
 		}
-		plan := lanePlan(l, spec)
-		out = append(out, nodetype.HelloLane{
-			InboundId: l.InboundId, Port: ib.Port, Lane: l.Lane, PoolId: l.PoolId,
-			PortStart: l.PortStart, PortEnd: l.PortEnd, ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
-			Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
-			PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
-			Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
-			Digest: addrpool.Digest(spec, laneConfig(l), plan, l.Epoch),
-		})
+		out = append(out, helloLane(l, &ib, spec))
 	}
 	return pools, out
+}
+
+// helloLane is the hello form of lane l of inbound ib.
+func helloLane(l *model.InboundLane, ib *model.Inbound, spec addrpool.Spec) nodetype.HelloLane {
+	plan := lanePlan(l, spec)
+	return nodetype.HelloLane{
+		InboundId: l.InboundId, Port: ib.Port, Lane: l.Lane, PoolId: l.PoolId,
+		PortStart: l.PortStart, PortEnd: l.PortEnd, ClientPortStart: l.ClientPortStart, ClientPortEnd: l.ClientPortEnd,
+		Addrs: l.Addrs, Ports: l.Ports, ClientPorts: l.ClientPorts, Clients: l.Clients,
+		PlanAddrs: plan.Addrs, PlanPorts: plan.Ports, PlanClientPorts: plan.ClientPorts,
+		Epoch: l.Epoch, EpochStart: l.EpochStart, EpochPeriod: l.EpochPeriod,
+		Digest: addrpool.Digest(spec, laneConfig(l), plan, l.Epoch),
+	}
 }
 
 func helloPool(id int, spec addrpool.Spec) nodetype.HelloPool {

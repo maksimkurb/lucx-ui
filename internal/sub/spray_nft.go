@@ -9,6 +9,7 @@ package sub
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -38,4 +39,14 @@ func (a *SUBController) sprayNft(c *gin.Context) {
 	}
 	c.Header("Content-Type", "text/plain; charset=utf-8")
 	c.String(http.StatusOK, body)
+}
+
+// sprayJSON serves the lanes of a subscription as spray.json, which an AWG outbound of another panel reads.
+func (a *SUBController) sprayJSON(c *gin.Context) {
+	doc, err := service.SprayDocForSub(c.Param("subid"), time.Now().Unix())
+	if err != nil {
+		c.String(http.StatusNotFound, "not found")
+		return
+	}
+	c.JSON(http.StatusOK, doc)
 }

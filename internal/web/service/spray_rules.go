@@ -80,7 +80,7 @@ func (s *SprayRulesService) Build(req SprayRulesRequest, now int64) (spraysnippe
 		req.S4 = inboundS4(&ib)
 	}
 	if req.ClientListen <= 0 {
-		req.ClientListen = subClientListen(firstNonEmpty(req.SubId, req.scopeSub), ib.Id)
+		req.ClientListen = subClientListen(firstNonEmpty(req.SubId, req.scopeSub), ib.Id, l.Lane != string(addrpool.LaneCanonical))
 	}
 	return spraysnippet.Render(spraysnippet.Params{
 		Format: spraysnippet.Format(req.Format), Lane: addrpool.Lane(l.Lane), Pick: mode, V6: req.V6,
@@ -109,8 +109,8 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-// subClientListen is the listen port of the client of subId on inbound ib (0 when the subscription is unknown).
-func subClientListen(subId string, ibId int) int {
+// subClientListen is the listen port of the client of subId on inbound ib (0 when the subscription is unknown); mint stores the default of a client without one.
+func subClientListen(subId string, ibId int, mint bool) int {
 	if subId == "" {
 		return 0
 	}
@@ -118,6 +118,9 @@ func subClientListen(subId string, ibId int) int {
 	if err := database.GetDB().Joins("JOIN client_inbounds ON client_inbounds.client_id = clients.id").
 		Where("clients.sub_id = ? AND client_inbounds.inbound_id = ?", subId, ibId).Order("clients.id").First(&rec).Error; err != nil {
 		return 0
+	}
+	if !mint {
+		return rec.ListenPort
 	}
 	p, err := EffectiveClientListen(&rec)
 	if err != nil {
