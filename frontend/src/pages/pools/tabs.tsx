@@ -68,25 +68,19 @@ export function useLocalInboundOptions() {
     .map((o) => ({ value: o.id, label: inboundLabel(o) }));
 }
 
-// A lane target is stored as the profile's nodeId/inboundId/poolId plus its lane; the select
-// value joins them so one choice fixes all four.
-export function targetKey(
-  nodeId: number | null | undefined,
-  inboundId: number,
-  lane: string,
-  poolId: number,
-) {
-  return `${nodeId || 0}:${inboundId}:${lane}:${poolId}`;
+// A lane target is the profile's nodeId/inboundId plus its lane; poolId is left 0 because a
+// node's pool ids are not this panel's and the lane already names its pool.
+export function targetKey(nodeId: number | null | undefined, inboundId: number, lane: string) {
+  return `${nodeId || 0}:${inboundId}:${lane}`;
 }
 
 export function parseTargetKey(key: unknown) {
-  const [node, inbound, lane, pool] = String(key ?? '').split(':');
+  const [node, inbound, lane] = String(key ?? '').split(':');
   if (!inbound || !lane) return null;
   return {
     nodeId: Number(node) || null,
     inboundId: Number(inbound),
     lane,
-    poolId: Number(pool) || 0,
   };
 }
 
@@ -111,7 +105,7 @@ export function profileHasTarget(p: Pick<SprayProfile, 'inboundId'>): boolean {
 export function profileToForm(r: SprayProfile): Values {
   return {
     ...r,
-    target: profileHasTarget(r) ? targetKey(r.nodeId, r.inboundId, r.lane, r.poolId) : undefined,
+    target: profileHasTarget(r) ? targetKey(r.nodeId, r.inboundId, r.lane) : undefined,
   };
 }
 
@@ -123,7 +117,7 @@ export function profileFromForm(v: Values): Partial<SprayProfile> {
     pick: String(v.pick ?? 'session'),
     intervalSec: String(v.intervalSec ?? ''),
     n: num(v.n),
-    poolId: t?.poolId ?? 0,
+    poolId: 0,
     inboundId: t?.inboundId ?? 0,
     nodeId: t?.nodeId ?? null,
     addrs: num(v.addrs),
@@ -139,12 +133,12 @@ function useTargetOptions(extra: SprayProfile[]) {
   });
   const targets = data?.success ? (data.obj ?? []) : [];
   const opts = targets.map((t) => ({
-    value: targetKey(t.nodeId, t.inboundId, t.lane, t.poolId),
+    value: targetKey(t.nodeId, t.inboundId, t.lane),
     label: targetLabel(t),
   }));
   for (const r of extra) {
     if (!profileHasTarget(r)) continue;
-    const value = targetKey(r.nodeId, r.inboundId, r.lane, r.poolId);
+    const value = targetKey(r.nodeId, r.inboundId, r.lane);
     if (!opts.some((o) => o.value === value)) opts.push({ value, label: storedTargetLabel(r) });
   }
   return opts;
@@ -820,7 +814,7 @@ export function ProfilesTab() {
           key: 'target',
           render: (_: unknown, r: SprayProfile) => {
             if (!profileHasTarget(r)) return '—';
-            const value = targetKey(r.nodeId, r.inboundId, r.lane, r.poolId);
+            const value = targetKey(r.nodeId, r.inboundId, r.lane);
             return targets.find((o) => o.value === value)?.label ?? storedTargetLabel(r);
           },
         },

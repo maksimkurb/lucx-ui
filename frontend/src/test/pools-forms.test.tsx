@@ -273,28 +273,28 @@ describe('lane target of a profile', () => {
   it('round-trips a node target through the select value', () => {
     const row = { ...base, lane: 'mirror', nodeId: 3, inboundId: 7, poolId: 5 };
     const form = profileToForm(row);
-    expect(form.target).toBe('3:7:mirror:5');
+    expect(form.target).toBe('3:7:mirror');
     expect(parseTargetKey(form.target)).toEqual({
       nodeId: 3,
       inboundId: 7,
       lane: 'mirror',
-      poolId: 5,
     });
+    // The node's pool id means nothing here, so it is never stored.
     expect(profileFromForm({ ...form, lane: 'hop' })).toMatchObject({
       lane: 'mirror',
       nodeId: 3,
       inboundId: 7,
-      poolId: 5,
+      poolId: 0,
     });
   });
 
   it('keeps a local target local and an empty selection untargeted', () => {
-    expect(targetKey(null, 1, 'mirror', 4)).toBe('0:1:mirror:4');
-    expect(profileFromForm({ name: 'a', target: '0:1:mirror:4' })).toMatchObject({
+    expect(targetKey(null, 1, 'mirror')).toBe('0:1:mirror');
+    expect(profileFromForm({ name: 'a', target: '0:1:mirror' })).toMatchObject({
       lane: 'mirror',
       nodeId: null,
       inboundId: 1,
-      poolId: 4,
+      poolId: 0,
     });
     const none = profileFromForm({ name: 'a', lane: 'canonical', target: undefined });
     expect(none).toMatchObject({ lane: 'canonical', nodeId: null, inboundId: 0, poolId: 0 });
@@ -323,7 +323,7 @@ describe('lane target of a profile', () => {
       lane: 'hop',
       nodeId: 3,
       inboundId: 7,
-      poolId: 5,
+      poolId: 0,
     });
   });
 });
