@@ -219,7 +219,7 @@ func replaceOutbound(api outboundHandlerAPI, tag string, raw []byte) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%w [%s]: %v", errOutboundLost, tag, addErr)
+	return fmt.Errorf("%w [%s]: %w", errOutboundLost, tag, addErr)
 }
 
 // masqueReconnector replaces a masque handler of the running core through the gRPC API, which
