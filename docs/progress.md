@@ -1,5 +1,13 @@
 # LucX-UI — Прогресс
 
+## lucx.401 - Translation placeholders (2026-12-06)
+
+- Eight strings in all 14 locales used `{{name}}` while the panel interpolates `{name}`, so the AWG outbound lane status showed "Fetched: {{time}}" (also the endpoint replacement note, conntrack estimates, the router rules title, the AWG subnet conflict hint, the client disable confirmation and the node inbounds toast). A test rejects double-brace parameters.
+
+**lucxVersion:** lucx.401
+
+---
+
 ## lucx.400 - Spray endpoint is the pool main address, AWG links in outbound subscriptions (2026-12-06)
 
 - AWG inbounds with a spray, mirror or canonical lane export the pool main address (IPv6 first, in brackets) as `Endpoint` in `/awg/<subId>`, legacy and INCY `amneziawg://` and `vpn://`; an explicit host address or custom share address is kept.
