@@ -79,3 +79,43 @@ ping() {
 		t.Fatalf("no ICMP: %q", a)
 	}
 }
+
+// TestReinstallKeepsClientPoolMode: an install without --client-pool keeps the mode of the earlier
+// install instead of the default the panel rendered.
+func TestReinstallKeepsClientPoolMode(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	p := params(addrpool.LaneSpray, addrpool.PickPacket, FormatOpenWrt)
+	s, err := RenderScript(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(conf, arg string) string {
+		dir := t.TempDir()
+		c := filepath.Join(dir, "spray.conf")
+		if conf != "" {
+			if err := os.WriteFile(c, []byte(conf), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		prog := shellFunc(t, s, "pool_keep") + "CONF=" + c + " POOLMODE=off POOLFIXED='' POOLARG='" + arg + "'\npool_keep\necho \"$POOLMODE $POOLFIXED\"\n"
+		out, err := exec.Command("sh", "-c", prog).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if got := run("POOLMODE='auto'\nPOOLFIXED=''\n", ""); got != "auto" {
+		t.Fatalf("auto is kept: %q", got)
+	}
+	if got := run("POOLMODE='fixed'\nPOOLFIXED='2001:db8::/64'\n", ""); got != "fixed 2001:db8::/64" {
+		t.Fatalf("a fixed list is kept: %q", got)
+	}
+	if got := run("POOLMODE='auto'\n", "off"); got != "off" {
+		t.Fatalf("an explicit flag wins: %q", got)
+	}
+	if got := run("", ""); got != "off" {
+		t.Fatalf("a first install takes the rendered default: %q", got)
+	}
+}

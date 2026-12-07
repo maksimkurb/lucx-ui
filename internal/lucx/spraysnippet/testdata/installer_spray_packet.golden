@@ -237,6 +237,7 @@ usage: /etc/lucx/spray.sh [subcommand] [options]
   install       install or update the rules, the callers and the firewall rule (default);
                 replaces the files of older installers
                 --client-pool auto|PREFIX[,PREFIX]|off  client address pool mode
+                (omitted: the mode of the earlier install is kept)
   refresh       fetch the rules from the panel into /tmp, check them with nft -c and load them;
                 /etc/lucx/spray.nft is rewritten only when the rules changed
   rotate        move the interval pick to the path of the current time slot (nft only)
@@ -254,6 +255,21 @@ USAGE
 
 need_root() {
     [ -n "$ROOT" ] || [ "$(id -u 2>/dev/null)" = 0 ] || die "run this as root (for example: curl ... | sudo sh)"
+}
+
+# pool_keep takes the client pool mode of an earlier install when no --client-pool is given, so
+# re-running the install command from the panel does not turn a chosen pool off.
+pool_keep() {
+    [ -z "$POOLARG" ] && [ -r "$CONF" ] || return 0
+    # shellcheck source=/dev/null
+    om=$(. "$CONF"; printf '%s' "$POOLMODE")
+    # shellcheck source=/dev/null
+    of=$(. "$CONF"; printf '%s' "$POOLFIXED")
+    case "$om" in
+        off | auto) POOLMODE=$om; POOLFIXED='' ;;
+        fixed) [ -z "$of" ] || { POOLMODE=fixed; POOLFIXED=$of; } ;;
+    esac
+    return 0
 }
 
 load_conf() {
@@ -611,6 +627,7 @@ do_install() {
     need_root
     detect
     have nft || die "nft not found: install nftables"
+    pool_keep
     case "$POOLARG" in
         '') POOLARG=$POOLMODE; [ "$POOLMODE" = fixed ] && POOLARG=$POOLFIXED ;;
     esac

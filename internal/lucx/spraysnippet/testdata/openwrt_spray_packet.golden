@@ -115,7 +115,7 @@ table inet lucx_spray {
         iifname "wan" ip6 saddr @pool udp sport 42000-42003 udp dport @sports update @seen_rep { ip6 saddr . udp sport } notrack ip6 saddr set 2001:db8:1::1 udp sport set 51820 udp dport set 51821 counter comment "lucx spray fold"
     }
 }
-### /etc/lucx/spray.sh (device script, 771 lines)
+### /etc/lucx/spray.sh (device script, 788 lines)
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Copy both files and run sh /etc/lucx/spray.sh install (or use the one-line installer): it sets up the firewall include or the systemd units, the refresh and rotation callers and the host firewall rule, and replaces the files of older installers. /etc/lucx/spray.sh --help lists its subcommands.

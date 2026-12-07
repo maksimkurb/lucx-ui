@@ -1,3 +1,12 @@
+## lucx.419 - re-running the install keeps the client pool mode (2026-12-07)
+
+- `spray.sh install` without `--client-pool` took the mode the panel rendered (`off` when the panel had no fixed pool), so re-running the install command from the panel turned an `auto` pool off; the server kept spraying replies to the pool addresses and the router no longer folded them. The mode and the fixed list of the earlier install are now kept unless the flag is given. Help text says so.
+- Test: `pool_keep` with auto, fixed, an explicit flag and a first install.
+
+**lucxVersion:** lucx.419
+
+---
+
 ## lucx.418 - the panel's interval pick probes the next address too (2026-12-07)
 
 - Same as lucx.417 for AWG outbounds that run on the panel (`sprayclient`): when the time slot moves on, the manager pings the next candidates in the background (up to 4, then the current address) and loads the first that answers; the loaded table stays until the probe is done. The 3 addresses after the chosen one are pinged right away so the provider resolves them in advance. Without `ping` on the host the pick follows the time slot as before.

@@ -43,7 +43,7 @@ table inet lucx_spray {
         ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 counter dnat ip6 addr . port to jhash @th,96,32 mod 3 map @targets comment "lucx hop output"
     }
 }
-### /etc/lucx/spray.sh (device script, 735 lines)
+### /etc/lucx/spray.sh (device script, 752 lines)
 ### notes
 The rules live in their own nft table and never touch the router's firewall chains.
 Copy both files and run sh /etc/lucx/spray.sh install (or use the one-line installer): it sets up the firewall include or the systemd units, the refresh and rotation callers and the host firewall rule, and replaces the files of older installers. /etc/lucx/spray.sh --help lists its subcommands.
