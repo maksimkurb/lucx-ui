@@ -1,3 +1,13 @@
+## lucx.417 - interval rotation skips pool addresses the provider has not resolved (2026-12-07)
+
+- A provider that keeps the server prefix on the link resolves each address with neighbor discovery and leaves some fresh addresses unresolved for a minute or more (measured: 8 of 20 random addresses dead, no solicitation sent for them, half alive a minute later). An interval pick that landed on such an address killed the path until the next rotation.
+- `spray.sh` rotation pings the next candidates (up to 4) before switching and takes the first that answers; when none answers it keeps the current address if that one answers, otherwise the plain time slot pick (a server that drops ICMP behaves as before). After switching it pings the following 3 addresses in the background so the provider resolves them before they are picked. A ranged interval stores the slot actually used.
+- Tests: `rotate_run` against a fake nft and ping (live candidate, dead candidates skipped, live current kept, no ICMP at all).
+
+**lucxVersion:** lucx.417
+
+---
+
 ## lucx.416 - kernel NDP proxy entries for on-link pool prefixes (2026-12-07)
 
 - New pool option **Answer NDP for pool addresses** (`ndpProxy`, optional `ndpIface`). For a prefix the provider keeps on the link (ndppd setups), the panel enables `proxy_ndp` and `proxy_delay=0` and keeps a kernel proxy entry (`ip -6 neigh add proxy`) for every IPv6 pool address its lanes put on the wire (`spraynft.WireAddrs6`: lane addresses, mirror addresses and the canonical one, current and previous epoch) and every source address of AWG outbounds that send from such a pool. ndppd 0.2.5 drops unicast solicitations (`!daddr.is_multicast()`), so the provider's NUD probes went unanswered and packets to pool addresses were lost periodically; the kernel answers both kinds.

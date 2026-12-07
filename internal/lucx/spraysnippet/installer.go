@@ -163,18 +163,40 @@ func rotateScript(p Params) string {
 	var w strings.Builder
 	fmt.Fprintf(&w, "# lucx-ui: rotate the path every %d seconds.\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.IntervalSec)
 	// A ranged interval has no time slot: each rotation takes the next index, kept in RAM (/tmp).
-	w.WriteString("if [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ]; then\n    sf=\"${TMPD:-/tmp}/lucx-spray.slot\"\n    prev=$(cat \"$sf\" 2>/dev/null)\n    case \"$prev\" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac\n    echo \"$slot\" > \"$sf\"\nfi\n")
+	w.WriteString("sf=''\nif [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ]; then\n    sf=\"${TMPD:-/tmp}/lucx-spray.slot\"\n    prev=$(cat \"$sf\" 2>/dev/null)\n    case \"$prev\" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac\nfi\n")
 	// -n keeps ports numeric; the output is joined to one line so both the one-line and the wrapped
 	// forms of nft 1.0.x and 1.1.x parse the same way.
 	fmt.Fprintf(&w, "get() { nft -n get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | tr '\\n\\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\\([^[:space:],}]*\\).*/\\1/p'; }\n", t)
 	w.WriteString("na=$(get rot_n 0); np=$(get rot_n 1)\n[ -n \"$na\" ] && [ -n \"$np\" ] || exit 1\n")
-	w.WriteString("a=$(get rot_a $(( slot % na ))); p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\n")
+	// A provider that puts the server prefix on the link resolves each address with neighbor
+	// discovery and may leave some of them unresolved for a minute or more; the path is dead until
+	// the next rotation if one of those is picked. So the next candidates are probed with one ping
+	// and a dead one is skipped; when none answers, a live current address is kept. A server that
+	// drops ICMP fails every probe and gets the plain time slot pick.
+	w.WriteString(rotateProbe)
+	w.WriteString("p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\n[ -z \"$sf\" ] || echo \"$slot\" > \"$sf\"\n")
 	w.WriteString("nft -f - <<EOF\n")
 	fmt.Fprintf(&w, "flush map inet %s dst_addrs\nadd element inet %s dst_addrs { 0 : $a }\n", t, t)
 	fmt.Fprintf(&w, "flush map inet %s dst_ports\nadd element inet %s dst_ports { 0 : $p }\n", t, t)
 	w.WriteString("EOF\n")
+	// Probing the next addresses now makes the provider resolve them before they are picked.
+	w.WriteString("j=1; while [ $j -le 3 ]; do c=$(get rot_a $(( (slot + j) % na ))); [ -z \"$c\" ] || alive \"$c\" & j=$(( j + 1 )); done\n")
 	return w.String()
 }
+
+const rotateProbe = `alive() { case "$1" in *:*) ping -6 -q -c 1 -W 2 "$1" ;; *) ping -q -c 1 -W 2 "$1" ;; esac >/dev/null 2>&1; }
+a=''; i=0
+while [ $i -lt 4 ]; do
+    c=$(get rot_a $(( (slot + i) % na )))
+    [ -n "$c" ] || break
+    if alive "$c"; then a=$c; slot=$(( slot + i )); break; fi
+    i=$(( i + 1 ))
+done
+if [ -z "$a" ]; then
+    cur=$(get dst_addrs 0)
+    if [ -n "$cur" ] && alive "$cur"; then a=$cur; else a=$(get rot_a $(( slot % na ))); fi
+fi
+`
 
 // poolScript detects the client address pool on every refresh (ubus on OpenWrt, the IPv6
 // addresses of the default route interface elsewhere) and announces it to the server.

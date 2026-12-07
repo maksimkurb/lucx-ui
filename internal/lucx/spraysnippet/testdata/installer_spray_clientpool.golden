@@ -369,23 +369,37 @@ LUCX_EOF
 rotate_run() {
 # lucx-ui: rotate the path every 30 seconds.
 slot=$(( $(date +%s) / 30 ))
+sf=''
 if [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ]; then
     sf="${TMPD:-/tmp}/lucx-spray.slot"
     prev=$(cat "$sf" 2>/dev/null)
     case "$prev" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac
-    echo "$slot" > "$sf"
 fi
 get() { nft -n get element inet lucx_spray "$1" "{ $2 }" 2>/dev/null | tr '\n\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\([^[:space:],}]*\).*/\1/p'; }
 na=$(get rot_n 0); np=$(get rot_n 1)
 [ -n "$na" ] && [ -n "$np" ] || exit 1
-a=$(get rot_a $(( slot % na ))); p=$(get rot_p $(( slot % np )))
+alive() { case "$1" in *:*) ping -6 -q -c 1 -W 2 "$1" ;; *) ping -q -c 1 -W 2 "$1" ;; esac >/dev/null 2>&1; }
+a=''; i=0
+while [ $i -lt 4 ]; do
+    c=$(get rot_a $(( (slot + i) % na )))
+    [ -n "$c" ] || break
+    if alive "$c"; then a=$c; slot=$(( slot + i )); break; fi
+    i=$(( i + 1 ))
+done
+if [ -z "$a" ]; then
+    cur=$(get dst_addrs 0)
+    if [ -n "$cur" ] && alive "$cur"; then a=$cur; else a=$(get rot_a $(( slot % na ))); fi
+fi
+p=$(get rot_p $(( slot % np )))
 [ -n "$a" ] && [ -n "$p" ] || exit 1
+[ -z "$sf" ] || echo "$slot" > "$sf"
 nft -f - <<EOF
 flush map inet lucx_spray dst_addrs
 add element inet lucx_spray dst_addrs { 0 : $a }
 flush map inet lucx_spray dst_ports
 add element inet lucx_spray dst_ports { 0 : $p }
 EOF
+j=1; while [ $j -le 3 ]; do c=$(get rot_a $(( (slot + j) % na ))); [ -z "$c" ] || alive "$c" & j=$(( j + 1 )); done
 }
 
 lucx_main_addr() {
