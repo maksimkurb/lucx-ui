@@ -1,3 +1,13 @@
+## lucx.418 - the panel's interval pick probes the next address too (2026-12-07)
+
+- Same as lucx.417 for AWG outbounds that run on the panel (`sprayclient`): when the time slot moves on, the manager pings the next candidates in the background (up to 4, then the current address) and loads the first that answers; the loaded table stays until the probe is done. The 3 addresses after the chosen one are pinged right away so the provider resolves them in advance. Without `ping` on the host the pick follows the time slot as before.
+- `spraysnippet.IntervalAddr` gives the server address of a slot.
+- Tests: `chooseSlot` (live, skipped, kept, no ICMP), `Tick` keeps the table while probing and loads the next live address after it.
+
+**lucxVersion:** lucx.418
+
+---
+
 ## lucx.417 - interval rotation skips pool addresses the provider has not resolved (2026-12-07)
 
 - A provider that keeps the server prefix on the link resolves each address with neighbor discovery and leaves some fresh addresses unresolved for a minute or more (measured: 8 of 20 random addresses dead, no solicitation sent for them, half alive a minute later). An interval pick that landed on such an address killed the path until the next rotation.

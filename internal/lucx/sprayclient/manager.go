@@ -56,6 +56,9 @@ type Manager struct {
 	fallback map[string]bool
 	errs     map[string]string
 	stop     chan struct{}
+	// probe checks a candidate address before an interval pick moves to it; nil skips the check.
+	probe prober
+	rot   map[string]*rotState
 }
 
 var (
@@ -68,12 +71,13 @@ func GetManager() *Manager {
 	defaultOnce.Do(func() {
 		defaultMgr = newManager(execNft, time.Now)
 		defaultMgr.fw = execFw
+		defaultMgr.probe = pingProber()
 	})
 	return defaultMgr
 }
 
 func newManager(r runner, now func() time.Time) *Manager {
-	return &Manager{run: r, now: now, entries: map[string]Entry{}, applied: map[string]string{}, fallback: map[string]bool{}, errs: map[string]string{}}
+	return &Manager{run: r, now: now, entries: map[string]Entry{}, applied: map[string]string{}, fallback: map[string]bool{}, errs: map[string]string{}, rot: map[string]*rotState{}}
 }
 
 func tableName(key string) string {
@@ -93,7 +97,7 @@ func (m *Manager) render(e Entry, now time.Time) (string, string, error) {
 	p.Format = spraysnippet.FormatNft
 	p.Table = tableName(e.Key)
 	if p.IntervalSec > 0 {
-		p.Slot = SlotAt(now, p.IntervalSec, p.IntervalMaxSec)
+		p.Slot = m.slotFor(e, now)
 	}
 	b, err := spraysnippet.Render(p)
 	if err != nil {
@@ -151,6 +155,40 @@ func (m *Manager) drop(key string) {
 	delete(m.applied, key)
 	delete(m.fallback, key)
 	delete(m.errs, key)
+	delete(m.rot, key)
+}
+
+// slotFor is the interval slot to load for e at now. When the time slot moves on, the loaded slot
+// stays until a probe in the background has chosen the next one (see chooseSlot).
+func (m *Manager) slotFor(e Entry, now time.Time) int {
+	p := e.Params
+	raw := SlotAt(now, p.IntervalSec, p.IntervalMaxSec)
+	st := m.rot[e.Key]
+	if st == nil || p.Pick != addrpool.PickInterval || m.probe == nil {
+		m.rot[e.Key] = &rotState{raw: raw, eff: raw}
+		return raw
+	}
+	if st.raw == raw || st.probing {
+		return st.eff
+	}
+	st.probing = true
+	go m.probeSlot(e.Key, p, raw, st.eff)
+	return st.eff
+}
+
+func (m *Manager) probeSlot(key string, p spraysnippet.Params, raw, cur int) {
+	slot := chooseSlot(p, raw, cur, m.probe)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := m.rot[key]
+	if st == nil {
+		return
+	}
+	st.raw, st.eff, st.probing = raw, slot, false
+	if e, ok := m.entries[key]; ok {
+		m.apply(e, m.now())
+		warm(e.Params, slot, m.probe)
+	}
 }
 
 func (m *Manager) apply(e Entry, now time.Time) {

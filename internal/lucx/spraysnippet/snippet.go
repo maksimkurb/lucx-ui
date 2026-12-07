@@ -189,3 +189,17 @@ func prefixList(p Params) string {
 	}
 	return strings.Join(s, ", ")
 }
+
+// IntervalAddr is the server address an interval pick sends to in slot, the first element of
+// dst_addrs in the table rendered with Params.Slot = slot.
+func IntervalAddr(p Params, slot int) (netip.Addr, bool) {
+	ft := p.tables()
+	if len(ft.Addrs) == 0 {
+		return netip.Addr{}, false
+	}
+	i := slot % len(ft.Addrs)
+	if i < 0 {
+		i += len(ft.Addrs)
+	}
+	return ft.Addrs[i], true
+}
