@@ -1,3 +1,12 @@
+## lucx.420 - the rotation after a skip goes on past it (2026-12-07)
+
+- After the probe of lucx.418 skipped dead addresses, the next slot started again at its time slot and often landed on the address already in use (seen on charlie: "skipped 2 ... using X", then "skipped 1 ... using X"). The panel now probes from the slot after the loaded one when that is ahead of the time slot; `spray.sh` with a fixed interval does the same through the slot file, which it writes only after a skip.
+- The rotate test runs with its own `TMPD` and a `ping` that fails, so it neither reads `/tmp/lucx-spray.slot` of the host nor waits for real pings.
+
+**lucxVersion:** lucx.420
+
+---
+
 ## lucx.419 - re-running the install keeps the client pool mode (2026-12-07)
 
 - `spray.sh install` without `--client-pool` took the mode the panel rendered (`off` when the panel had no fixed pool), so re-running the install command from the panel turned an `auto` pool off; the server kept spraying replies to the pool addresses and the router no longer folded them. The mode and the fixed list of the earlier install are now kept unless the flag is given. Help text says so.

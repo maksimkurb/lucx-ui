@@ -163,7 +163,8 @@ func rotateScript(p Params) string {
 	var w strings.Builder
 	fmt.Fprintf(&w, "# lucx-ui: rotate the path every %d seconds.\nslot=$(( $(date +%%s) / %d ))\n", p.IntervalSec, p.IntervalSec)
 	// A ranged interval has no time slot: each rotation takes the next index, kept in RAM (/tmp).
-	w.WriteString("sf=''\nif [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ]; then\n    sf=\"${TMPD:-/tmp}/lucx-spray.slot\"\n    prev=$(cat \"$sf\" 2>/dev/null)\n    case \"$prev\" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac\nfi\n")
+	// A fixed interval goes on after a slot that skipped ahead (see rotateProbe) instead of back to it.
+	w.WriteString("raw=$slot\nsf=\"${TMPD:-/tmp}/lucx-spray.slot\"\nprev=$(cat \"$sf\" 2>/dev/null)\ncase \"$prev\" in\n    ''|*[!0-9]*) ;;\n    *) if [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ] || [ \"$prev\" -ge \"$slot\" ]; then slot=$(( prev + 1 )); fi ;;\nesac\n")
 	// -n keeps ports numeric; the output is joined to one line so both the one-line and the wrapped
 	// forms of nft 1.0.x and 1.1.x parse the same way.
 	fmt.Fprintf(&w, "get() { nft -n get element inet %s \"$1\" \"{ $2 }\" 2>/dev/null | tr '\\n\\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\\([^[:space:],}]*\\).*/\\1/p'; }\n", t)
@@ -174,7 +175,7 @@ func rotateScript(p Params) string {
 	// and a dead one is skipped; when none answers, a live current address is kept. A server that
 	// drops ICMP fails every probe and gets the plain time slot pick.
 	w.WriteString(rotateProbe)
-	w.WriteString("p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\n[ -z \"$sf\" ] || echo \"$slot\" > \"$sf\"\n")
+	w.WriteString("p=$(get rot_p $(( slot % np )))\n[ -n \"$a\" ] && [ -n \"$p\" ] || exit 1\nif [ \"${INTERVALMAX:-0}\" -gt \"$INTERVAL\" ] || [ \"$slot\" != \"$raw\" ]; then echo \"$slot\" > \"$sf\"; fi\n")
 	w.WriteString("nft -f - <<EOF\n")
 	fmt.Fprintf(&w, "flush map inet %s dst_addrs\nadd element inet %s dst_addrs { 0 : $a }\n", t, t)
 	fmt.Fprintf(&w, "flush map inet %s dst_ports\nadd element inet %s dst_ports { 0 : $p }\n", t, t)

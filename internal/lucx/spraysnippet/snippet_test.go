@@ -215,8 +215,10 @@ func runRotate(t *testing.T, p Params, now int, sample string) string {
 	write("nft", fakeNft(p, sample))
 	write("date", "#!/bin/sh\necho "+strconv.Itoa(now)+"\n")
 	write("rotate.sh", script)
+	// No address answers: the pick follows the time slot.
+	write("ping", "#!/bin/sh\nexit 1\n")
 	cmd := exec.Command("/bin/sh", dir+"/rotate.sh")
-	cmd.Env = []string{"PATH=" + dir + ":/usr/bin:/bin"}
+	cmd.Env = []string{"PATH=" + dir + ":/usr/bin:/bin", "TMPD=" + dir}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

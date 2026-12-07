@@ -172,12 +172,17 @@ func (m *Manager) slotFor(e Entry, now time.Time) int {
 		return st.eff
 	}
 	st.probing = true
-	go m.probeSlot(e.Key, p, raw, st.eff)
+	// After a skip the loaded slot is ahead of the time slot: go on after it, not back to it.
+	start := raw
+	if st.eff >= raw {
+		start = st.eff + 1
+	}
+	go m.probeSlot(e.Key, p, raw, start, st.eff)
 	return st.eff
 }
 
-func (m *Manager) probeSlot(key string, p spraysnippet.Params, raw, cur int) {
-	slot := chooseSlot(p, raw, cur, m.probe)
+func (m *Manager) probeSlot(key string, p spraysnippet.Params, raw, start, cur int) {
+	slot := chooseSlot(p, start, cur, m.probe)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	st := m.rot[key]

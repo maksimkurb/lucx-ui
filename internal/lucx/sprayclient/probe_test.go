@@ -114,4 +114,24 @@ func TestTickProbesBeforeMoving(t *testing.T) {
 	if n != 2 || loadedDst(f.loads[1]) != want {
 		t.Fatalf("after the probe the next live address is loaded: %d loads", n)
 	}
+
+	// The next slot goes on after the address taken by the skip, not back to it.
+	mu.Lock()
+	now = now.Add(30 * time.Second)
+	mu.Unlock()
+	m.mu.Unlock()
+	m.Tick(m.now())
+	for i := 0; i < 200; i++ {
+		m.mu.Lock()
+		n = len(f.loads)
+		m.mu.Unlock()
+		if n == 3 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	m.mu.Lock()
+	if n != 3 || loadedDst(f.loads[2]) != addrOf(t, e.Params, 103).String() {
+		t.Fatalf("the slot after a skip continues after it: %d loads", n)
+	}
 }

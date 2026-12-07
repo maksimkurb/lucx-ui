@@ -369,12 +369,13 @@ LUCX_EOF
 rotate_run() {
 # lucx-ui: rotate the path every 30 seconds.
 slot=$(( $(date +%s) / 30 ))
-sf=''
-if [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ]; then
-    sf="${TMPD:-/tmp}/lucx-spray.slot"
-    prev=$(cat "$sf" 2>/dev/null)
-    case "$prev" in ''|*[!0-9]*) ;; *) slot=$(( prev + 1 )) ;; esac
-fi
+raw=$slot
+sf="${TMPD:-/tmp}/lucx-spray.slot"
+prev=$(cat "$sf" 2>/dev/null)
+case "$prev" in
+    ''|*[!0-9]*) ;;
+    *) if [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ] || [ "$prev" -ge "$slot" ]; then slot=$(( prev + 1 )); fi ;;
+esac
 get() { nft -n get element inet lucx_spray "$1" "{ $2 }" 2>/dev/null | tr '\n\t' '  ' | sed -n 's/.*elements = {[[:space:]]*[0-9][0-9]*[[:space:]]*:[[:space:]]*\([^[:space:],}]*\).*/\1/p'; }
 na=$(get rot_n 0); np=$(get rot_n 1)
 [ -n "$na" ] && [ -n "$np" ] || exit 1
@@ -392,7 +393,7 @@ if [ -z "$a" ]; then
 fi
 p=$(get rot_p $(( slot % np )))
 [ -n "$a" ] && [ -n "$p" ] || exit 1
-[ -z "$sf" ] || echo "$slot" > "$sf"
+if [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ] || [ "$slot" != "$raw" ]; then echo "$slot" > "$sf"; fi
 nft -f - <<EOF
 flush map inet lucx_spray dst_addrs
 add element inet lucx_spray dst_addrs { 0 : $a }
