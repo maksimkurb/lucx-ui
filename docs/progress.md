@@ -1,6 +1,7 @@
 ## lucx.421 - AWG outbound gets its IPv6 rule back (2026-12-28)
 
 - The IPv6 route and `oif` rule of a dual-stack AWG outbound were set only by `PostUp`. A `systemd-networkd` restart (unattended upgrade) drops the rule, a panel restart adopts the live interface without running hooks, and IPv6 through the outbound stayed dead. `EnsureClient` now puts both back on the 10 s tick (`ensureClientV6Route`).
+- Go 1.27.5, `golang.org/x/net` 0.64.0 (and `x/crypto` 0.60.0): `govulncheck` in CI failed on advisories published since lucx.420.
 - Test: `TestEnsureClientV6Route`. Ran `go test ./internal/awg/...`, `go vet`, `gofumpt`.
 
 **lucxVersion:** lucx.421
