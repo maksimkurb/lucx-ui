@@ -1,3 +1,12 @@
+## lucx.421 - AWG outbound gets its IPv6 rule back (2026-12-28)
+
+- The IPv6 route and `oif` rule of a dual-stack AWG outbound were set only by `PostUp`. A `systemd-networkd` restart (unattended upgrade) drops the rule, a panel restart adopts the live interface without running hooks, and IPv6 through the outbound stayed dead. `EnsureClient` now puts both back on the 10 s tick (`ensureClientV6Route`).
+- Test: `TestEnsureClientV6Route`. Ran `go test ./internal/awg/...`, `go vet`, `gofumpt`.
+
+**lucxVersion:** lucx.421
+
+---
+
 ## lucx.420 - the rotation after a skip goes on past it (2026-12-07)
 
 - After the probe of lucx.418 skipped dead addresses, the next slot started again at its time slot and often landed on the address already in use (seen on charlie: "skipped 2 ... using X", then "skipped 1 ... using X"). The panel now probes from the slot after the loaded one when that is ahead of the time slot; `spray.sh` with a fixed interval does the same through the slot file, which it writes only after a skip.

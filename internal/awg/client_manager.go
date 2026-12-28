@@ -104,6 +104,35 @@ func recordClientRead(ifname string, err error) {
 	clientUp[ifname] = err == nil
 }
 
+var runIP = func(args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, "ip", args...).CombinedOutput()
+}
+
+// PostUp runs only when the interface comes up, but the rule can disappear
+// later: a systemd-networkd restart drops policy rules it did not create.
+func ensureClientV6Route(ci ClientInstance) {
+	t := clientV6Table(ci)
+	if t == 0 {
+		return
+	}
+	table := strconv.Itoa(t)
+	if out, err := runIP("-6", "route", "replace", "default", "dev", ci.Ifname, "table", table); err != nil {
+		logger.Warningf("awg: restore IPv6 route for %s: %v %s", ci.Ifname, err, out)
+		return
+	}
+	rules, err := runIP("-6", "rule", "show")
+	if err != nil || !ruleMissing(string(rules), t) {
+		return
+	}
+	if out, err := runIP("-6", "rule", "add", "oif", ci.Ifname, "lookup", table, "pref", table); err != nil {
+		logger.Warningf("awg: restore IPv6 rule for %s: %v %s", ci.Ifname, err, out)
+		return
+	}
+	logger.Infof("awg: restored the missing IPv6 rule for %s", ci.Ifname)
+}
+
 // EnsureClient reconciles a single client AWG interface to desired state.
 // Writes the awg-quick .conf (mode 0600 — awg-quick rejects world-readable
 // configs because they contain the private key), runs `awg-quick up` if the
@@ -159,6 +188,7 @@ func (m *Manager) EnsureClient(ci ClientInstance) error {
 		if _, err := awgShowIfname(ci.Ifname); err == nil {
 			clients[ci.Ifname] = clientState{fp: conf}
 			noteClientUp(ci.Ifname, true)
+			ensureClientV6Route(ci)
 			return nil
 		}
 	}
