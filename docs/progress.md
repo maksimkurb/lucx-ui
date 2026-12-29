@@ -1,5 +1,14 @@
 # LucX-UI - Progress
 
+## lucx.436 - IPv6 of a TPROXY AWG inbound follows its routing rules (2026-12-29)
+
+- The panel adds the `<tag>-6` inbound itself, but rules naming the inbound did not include it: IPv6 from the clients matched nothing and left through the default outbound (the server's own address when that is `direct`). `injectAwgEgress` now adds `<tag>-6` to every rule that names `<tag>`.
+- Test: `TestInjectAwgTproxyIPv6FollowsTheInboundRules`. Ran the AWG/TPROXY tests of `internal/web/service`, `go vet`, `gofumpt`.
+
+**lucxVersion:** lucx.436
+
+---
+
 ## lucx.435 - Fork sync with upstream lucx.434 (2026-12-29)
 
 - Upstream lucx.394-434 merged; our own entries for lucx.394-421 follow this one, the upstream entries with the same numbers come after them.

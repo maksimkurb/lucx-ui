@@ -1311,6 +1311,43 @@ func awgTunGateway(id int) string {
 	return fmt.Sprintf("10.253.%d.%d/30", n/256, n%256)
 }
 
+// mirrorRoutingInboundTag adds twin to every rule that names tag. The operator
+// only sees the inbound's own tag, so without this the IPv6 traffic of a TPROXY
+// inbound matches none of its rules and leaves through the default outbound.
+func mirrorRoutingInboundTag(cfg *xray.Config, tag, twin string) {
+	if len(cfg.RouterConfig) == 0 {
+		return
+	}
+	routing := map[string]any{}
+	if err := json.Unmarshal(cfg.RouterConfig, &routing); err != nil {
+		logger.Warning("awg egress: routing section is unparsable, IPv6 rules not mirrored:", err)
+		return
+	}
+	rules, _ := routing["rules"].([]any)
+	changed := false
+	for _, raw := range rules {
+		rule, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		tags, ok := rule["inboundTag"].([]any)
+		if !ok || !slices.Contains(tags, any(tag)) || slices.Contains(tags, any(twin)) {
+			continue
+		}
+		rule["inboundTag"] = append(tags, twin)
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	newRouting, err := json.Marshal(routing)
+	if err != nil {
+		logger.Warning("awg egress: failed to rebuild routing section, IPv6 rules not mirrored:", err)
+		return
+	}
+	cfg.RouterConfig = json_util.RawMessage(newRouting)
+}
+
 // injectAwgEgress wires one routed AWG inbound into the generated config: it
 // appends a TUN inbound (tagged with the inbound's own tag) and, when an
 // outbound is selected, prepends a routing rule sending that tag to it. Both
@@ -1391,6 +1428,7 @@ func injectAwgEgress(cfg *xray.Config, inbound *model.Inbound) {
 		cfg.InboundConfigs = append(cfg.InboundConfigs, awg.TproxyInbound(tag, parsed.TproxyPort))
 		if strings.TrimSpace(parsed.Address6) != "" {
 			cfg.InboundConfigs = append(cfg.InboundConfigs, awg.TproxyInbound(tag+"-6", parsed.TproxyPort, "::1"))
+			mirrorRoutingInboundTag(cfg, tag, tag+"-6")
 		}
 		return
 	}
