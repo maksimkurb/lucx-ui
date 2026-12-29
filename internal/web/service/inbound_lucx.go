@@ -205,7 +205,7 @@ func InboundAwgPeerAddresses(settings string) map[string]string {
 // LUCX-HOOK: protocols whose datapath is a sidecar, not an Xray inbound.
 func inboundHasSidecar(p model.Protocol) bool {
 	switch p {
-	case model.AWG, model.MTProto, model.Telemt, model.Naive, model.Olcrtc, model.Qwdtt, model.Csqtt, model.Masterdns, model.Openflux, model.Mieru, model.TrustTunnel, model.Anytls, model.Tproxy, model.Cover, model.Gateway, model.Wgosocks:
+	case model.AWG, model.MTProto, model.Telemt, model.Naive, model.Olcrtc, model.Qwdtt, model.Csqtt, model.Mrtt, model.Masterdns, model.Openflux, model.Mieru, model.TrustTunnel, model.Anytls, model.Tproxy, model.Cover, model.Gateway, model.Wgosocks:
 		return true
 	default:
 		return false
@@ -259,6 +259,16 @@ func csqttRoutesThroughXray(inbound *model.Inbound) bool {
 		return false
 	}
 	cfg, ok := tunnel.CsqttConfigFromInbound(inbound)
+	return ok && cfg.RouteThroughXray
+}
+
+// mrttRoutesThroughXray reports whether a mrtt inbound policy-routes its TUN
+// into the Xray bridge (qwdtt/csqtt pattern; the binary runs with -no-nat).
+func mrttRoutesThroughXray(inbound *model.Inbound) bool {
+	if inbound == nil || inbound.Protocol != model.Mrtt {
+		return false
+	}
+	cfg, ok := tunnel.MrttConfigFromInbound(inbound)
 	return ok && cfg.RouteThroughXray
 }
 
@@ -358,6 +368,73 @@ func (s *InboundService) ensureNodeAuthSeed(ib *model.Inbound) {
 	ib.Settings = next
 }
 
+// nodeAnytlsSeed is the settings a node-hosted AnyTLS inbound is pushed with
+// while it has no authSeed: its own settings plus a fresh one, so the master's
+// subscription can hand out per-user passwords the node serves (they derive
+// from the seed on both panels). Empty when there is nothing to mint: not
+// AnyTLS, already seeded, settings that are not a JSON object, or a node that
+// does not advertise anytls-users — an older build or a binary without
+// -users-file serves only the shared password.
+func (s *InboundService) nodeAnytlsSeed(ctx context.Context, rt *runtime.Remote, ib *model.Inbound) string {
+	if ib == nil || ib.Protocol != model.Anytls || tunnel.AuthSeed(ib.Settings) != "" {
+		return ""
+	}
+	supported, err := rt.SupportsAnytlsUsers(ctx)
+	if err != nil {
+		logger.Debugf("anytls authSeed: node capability for inbound %d unknown: %v", ib.Id, err)
+		return ""
+	}
+	if !supported {
+		return ""
+	}
+	seeded, minted := tunnel.EnsureAuthSeed(ib.Settings)
+	if !minted {
+		return ""
+	}
+	return seeded
+}
+
+// keepNodeAnytlsSeed stores the seed the node has just accepted, swapping only
+// a row that still holds the settings the seed was minted from: one edited
+// meanwhile is seeded from its new settings on a later tick. Until then the
+// subscription keeps serving the shared password, so it never hands out a
+// password the node does not know.
+func keepNodeAnytlsSeed(ib *model.Inbound, seeded string) {
+	res := database.GetDB().Model(&model.Inbound{}).
+		Where("id = ? AND settings = ?", ib.Id, ib.Settings).
+		Update("settings", seeded)
+	if res.Error != nil {
+		logger.Warning("authSeed persist failed for inbound", ib.Id, ":", res.Error)
+		return
+	}
+	if res.RowsAffected == 1 {
+		InvalidateSubData()
+	}
+}
+
+// NodeNeedsAnytlsSeed reports a node-hosted AnyTLS inbound that still lacks
+// the authSeed its revocable per-user passwords derive from, on a node that
+// serves per-user passwords. The traffic-sync job uses it to mark the node
+// dirty, so the next reconcile mints and pushes the seed.
+func (s *InboundService) NodeNeedsAnytlsSeed(rt *runtime.Remote, nodeID int) bool {
+	var rows []model.Inbound
+	if err := database.GetDB().Model(&model.Inbound{}).
+		Where("node_id = ? AND protocol = ?", nodeID, model.Anytls).
+		Select("id", "settings").Find(&rows).Error; err != nil || len(rows) == 0 {
+		return false
+	}
+	supported, err := rt.SupportsAnytlsUsers(context.Background())
+	if err != nil || !supported {
+		return false
+	}
+	for i := range rows {
+		if tunnel.AuthSeed(rows[i].Settings) == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // normalizeOlcrtcSettings ensures cryptoKey on save and coerces Telemost to
 // vp8channel (datachannel is rejected by Validate and left the process stopped
 // forever while the form still showed "enabled" — Vlad thrash 2026-08-12).
@@ -438,6 +515,18 @@ func (s *InboundService) normalizeCsqttSettings(inbound *model.Inbound) {
 	if !ok {
 		return
 	}
+	if inbound.Id != 0 {
+		if old, err := s.GetInbound(inbound.Id); err == nil && old.Id != 0 {
+			if oldCfg, oldOK := tunnel.CsqttConfigFromInbound(old); oldOK {
+				if strings.TrimSpace(cfg.WebPass) == "" {
+					cfg.WebPass = oldCfg.WebPass
+				}
+				if strings.TrimSpace(cfg.ConfigDir) == "" {
+					cfg.ConfigDir = oldCfg.ConfigDir
+				}
+			}
+		}
+	}
 	cfg = cfg.Merge()
 	if c2, err := cfg.EnsurePassword(); err == nil {
 		cfg = c2
@@ -465,6 +554,15 @@ func (s *InboundService) normalizeMasterdnsSettings(inbound *model.Inbound) {
 	cfg, ok := tunnel.MasterdnsConfigFromInbound(inbound)
 	if !ok {
 		return
+	}
+	if inbound.Id != 0 {
+		if old, err := s.GetInbound(inbound.Id); err == nil && old.Id != 0 {
+			if oldCfg, oldOK := tunnel.MasterdnsConfigFromInbound(old); oldOK {
+				if strings.TrimSpace(cfg.ConfigDir) == "" {
+					cfg.ConfigDir = oldCfg.ConfigDir
+				}
+			}
+		}
 	}
 	cfg = cfg.Merge()
 	if c2, err := cfg.EnsureSecret(); err == nil {
@@ -567,7 +665,7 @@ func autoGeneratedInboundTag(ib *model.Inbound) bool {
 
 func lucxRuntimeSidecar(p model.Protocol) bool {
 	switch p {
-	case model.AWG, model.AmneziaWG, model.Naive, model.Olcrtc, model.Qwdtt, model.Csqtt, model.Masterdns, model.Aivpn, model.Openflux,
+	case model.AWG, model.AmneziaWG, model.Telemt, model.Naive, model.Olcrtc, model.Qwdtt, model.Csqtt, model.Mrtt, model.Masterdns, model.Aivpn, model.Openflux,
 		model.Mieru, model.TrustTunnel, model.Anytls, model.Tproxy, model.Cover, model.Gateway, model.Wgosocks:
 		return true
 	}
@@ -580,6 +678,7 @@ func lucxRoutesThroughXray(inbound *model.Inbound) bool {
 		naiveRoutesThroughXray(inbound) ||
 		qwdttRoutesThroughXray(inbound) ||
 		csqttRoutesThroughXray(inbound) ||
+		mrttRoutesThroughXray(inbound) ||
 		masterdnsRoutesThroughXray(inbound) ||
 		olcrtcRoutesThroughXray(inbound) ||
 		mieruRoutesThroughXray(inbound) ||
@@ -1022,8 +1121,12 @@ func (s *InboundService) normalizeGatewaySettings(inbound *model.Inbound) {
 	// died and the panel fronted by the gateway dropped its session.
 	if old, err := s.GetInbound(inbound.Id); err == nil && old.Id != 0 {
 		if oldCfg, oldOK := tunnel.GatewayConfigFromInbound(old); oldOK && oldCfg.Applied() && !cfg.Applied() {
+			var rawFields map[string]json.RawMessage
+			_ = json.Unmarshal([]byte(inbound.Settings), &rawFields)
 			oldCfg.PublicHost = cfg.PublicHost
-			oldCfg.Enabled = cfg.Enabled
+			if _, hasEnabled := rawFields["enabled"]; hasEnabled {
+				oldCfg.Enabled = cfg.Enabled
+			}
 			cfg = oldCfg
 		}
 	}
@@ -1322,12 +1425,19 @@ func (s *InboundService) checkTrustTunnelPortConflict(inbound *model.Inbound, ig
 }
 
 // takenXrayEgressPorts lists the loopback bridge ports OTHER routed sidecar
-// inbounds already hold. mtproto.FreeLocalPort hands back freshly freed
-// ephemeral ports, so two sidecars saved back to back can receive the same
-// one — the generated Xray config then refuses the whole start ("both bind
-// 127.0.0.1:<port>") and every protocol goes down with it.
+// inbounds already hold, plus the panel's own shared REDIRECT bridge port.
+// mtproto.FreeLocalPort hands back freshly freed ephemeral ports, so two
+// sidecars saved back to back can receive the same one — the generated Xray
+// config then refuses the whole start ("both bind 127.0.0.1:<port>") and
+// every protocol goes down with it.
 func (s *InboundService) takenXrayEgressPorts(excludeId int) map[int]struct{} {
 	taken := map[int]struct{}{}
+	// The panel itself listens on the REDIRECT bridge port on loopback tcp
+	// whenever a routed sidecar is up (tproxy_socks_linux.go): a hidden socks
+	// inbound on the same bind is refused ("another process holds it") and
+	// holds the whole config back, so a stored port equal to it is
+	// re-allocated like any other collision.
+	taken[tunnel.TproxySocksRedirectPort()] = struct{}{}
 	inbounds, err := s.GetAllInbounds()
 	if err != nil {
 		logger.Warning("tunnel: egress-port collision check failed:", err)

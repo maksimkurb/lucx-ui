@@ -39,9 +39,15 @@ type CsqttConfig struct {
 	Password   string `json:"password"`
 	DeviceID   string `json:"deviceId,omitempty"`
 	WebPass    string `json:"webPass,omitempty"`
+	WebUser    string `json:"webUser,omitempty"`
+	WebPath    string `json:"webPath,omitempty"`
 	SubHost    string `json:"subHost"`
 	VkHashes   string `json:"vkHashes"`
 	ConfigDir  string `json:"configDir"`
+
+	// CloseWebPort firewall-rejects external TCP :46002 (loopback stays open
+	// for the site route), for when the panel is only reached via WebPath.
+	CloseWebPort bool `json:"closeWebPort,omitempty"`
 
 	// VkTokenInLink makes every panel-managed member link carry the VK access
 	// token stored in the CSQTT server, so the client app creates its own VK
@@ -85,7 +91,50 @@ func (c CsqttConfig) Validate() error {
 	if _, port, err := net.SplitHostPort(c.ListenAddr); err != nil || port == "" {
 		return errors.New("csqtt: listenAddr must be host:port (e.g. 0.0.0.0:46000)")
 	}
+	if p := c.normalizedWebPath(); p != "" {
+		if !strings.HasPrefix(p, "/") {
+			return errors.New("csqtt: webPath must start with / (e.g. /my-csqtt)")
+		}
+		if p == "/" {
+			return errors.New("csqtt: webPath / would expose the panel as the whole site")
+		}
+	}
 	return nil
+}
+
+// WebUserName is the CSQTT panel login; empty keeps the built-in default.
+func (c CsqttConfig) WebUserName() string {
+	if u := strings.TrimSpace(c.WebUser); u != "" {
+		return u
+	}
+	return csqttWebUser
+}
+
+// normalizedWebPath trims the operator path into the canonical Caddy form:
+// leading /, no trailing / (a wildcard is appended at render time).
+func (c CsqttConfig) normalizedWebPath() string {
+	p := strings.TrimSpace(c.WebPath)
+	if p == "" {
+		return ""
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	// "/" stays "/" so Validate can reject a whole-site takeover.
+	if p = strings.TrimSuffix(p, "/"); p == "" {
+		return "/"
+	}
+	return p
+}
+
+// WebPanelRoute is the site path route fronting the loopback panel over its
+// own self-signed TLS. Valid only for a real sub-path.
+func (c CsqttConfig) WebPanelRoute() (CoverRoute, bool) {
+	p := c.normalizedWebPath()
+	if p == "" || p == "/" {
+		return CoverRoute{}, false
+	}
+	return CoverRoute{Path: p, Dest: "https://127.0.0.1:" + strconv.Itoa(csqttWebPort)}, true
 }
 
 func (c CsqttConfig) EnsurePassword() (CsqttConfig, error) {
@@ -171,7 +220,7 @@ func (c CsqttConfig) BuildArgs() []string {
 		"--listen", c.ListenAddr,
 		"--web-port", strconv.Itoa(csqttWebPort),
 		"--config-dir", c.ResolveConfigDir(),
-		"--web-user", csqttWebUser,
+		"--web-user", c.WebUserName(),
 		"--dns", csqttDefaultDNS,
 	}
 	if p := strings.TrimSpace(c.Password); p != "" {
@@ -180,6 +229,11 @@ func (c CsqttConfig) BuildArgs() []string {
 	// upstream v2.5.0 removed the --device-id flag; device binding is server-side now.
 	if w := strings.TrimSpace(c.WebPass); w != "" {
 		args = append(args, "--web-pass", w)
+	}
+	// The panel nests every route under this prefix itself; the gateway site
+	// proxies the path through without stripping, so the two must match.
+	if p := c.normalizedWebPath(); p != "" && p != "/" {
+		args = append(args, "--web-secret-path", strings.Trim(p, "/"))
 	}
 	return args
 }

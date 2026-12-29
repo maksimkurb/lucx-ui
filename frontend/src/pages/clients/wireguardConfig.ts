@@ -11,6 +11,7 @@ import { collapseKeepaliveForVersion, normalizeAwgTimer } from '@/lib/awg/timer'
 import {
   awgVersionAtLeast,
   awgVersionCeiling,
+  formatUrlHost,
   preferPublicHost,
   resolveShareHost,
 } from '@/lib/xray/inbound-link';
@@ -71,7 +72,7 @@ export function buildWireguardClientConfig(
     hostEndpoint?.dest ||
     resolveShareHost(inbound ?? {}, inbound?.nodeAddress ?? '', preferPublicHost(host, publicHost));
   const address = addressOverride || client.allowedIPs || '10.0.0.2/32';
-  const endpoint = `${endpointHost}:${hostEndpoint?.port || inbound?.port || ''}`;
+  const endpoint = `${formatUrlHost(endpointHost)}:${hostEndpoint?.port || inbound?.port || ''}`;
   const inboundName = inbound ? formatInboundLabel(inbound.tag, inbound.remark) : '';
   const remark = [inboundName, hostEndpoint?.remark, client.email, client.comment]
     .filter(Boolean)
@@ -183,18 +184,13 @@ export function buildAwgClientConfig(
   host = window.location.hostname,
   publicHost = '',
   awgVersionExport?: AwgVersion,
+  hostEndpoint?: HostEndpoint,
 ): string {
-  // A lane inbound is dialled at the pool main address: the client rules match on it.
-  const mainAddress = inbound?.sprayMainAddress?.trim() ?? '';
-  const endpointHost = mainAddress
-    ? mainAddress.includes(':') && !mainAddress.startsWith('[')
-      ? `[${mainAddress}]`
-      : mainAddress
-    : resolveShareHost(
-        inbound ?? {},
-        inbound?.nodeAddress ?? '',
-        preferPublicHost(host, publicHost),
-      );
+  // A lane inbound is dialled at the pool main address (the client rules match on it) unless a Host overrides it.
+  const endpointHost =
+    hostEndpoint?.dest ||
+    inbound?.sprayMainAddress?.trim() ||
+    resolveShareHost(inbound ?? {}, inbound?.nodeAddress ?? '', preferPublicHost(host, publicHost));
   // Multi-attach: each AWG inbound has its own peer tunnel IP in settings.
   // Prefer that over the single clients-table allowedIPs (shared across attaches).
   const email = client.email || '';
@@ -204,9 +200,11 @@ export function buildAwgClientConfig(
     ? client.allowedIPs.join(', ')
     : client.allowedIPs;
   const address = peerFromInbound || clientAddress || '10.200.0.2/32';
-  const endpoint = `${endpointHost}:${inbound?.port || ''}`;
+  const endpoint = `${formatUrlHost(endpointHost)}:${hostEndpoint?.port || inbound?.port || ''}`;
   const inboundName = inbound ? formatInboundLabel(inbound.tag, inbound.remark) : '';
-  const remark = [inboundName, client.email, client.comment].filter(Boolean).join(' - ');
+  const remark = [inboundName, hostEndpoint?.remark, client.email, client.comment]
+    .filter(Boolean)
+    .join(' - ');
   const lines = [
     '[Interface]',
     `PrivateKey = ${client.privateKey || client.password || ''}`,

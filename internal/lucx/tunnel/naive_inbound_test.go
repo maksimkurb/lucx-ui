@@ -5,6 +5,7 @@
 package tunnel
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -38,6 +39,32 @@ func TestClientAuthForInbound_Scoped(t *testing.T) {
 	a2 := ClientAuthForInbound(secret, 1, "alice@example.com")
 	if a != a2 {
 		t.Fatal("ClientAuthForInbound must be deterministic")
+	}
+}
+
+// Per-client rotation salt (#272): InboundAuthPair must honor credSalt from
+// the inbound settings — the sub link builder, cover/gateway attach and the
+// naive Caddyfile all derive through it, so one salt field rotates the pair
+// everywhere at once. Without a salt the legacy pair is byte-identical.
+func TestInboundAuthPair_CredSaltRotatesPair(t *testing.T) {
+	secret := []byte("panel-secret")
+	base := &model.Inbound{Id: 7, Protocol: model.Naive, Settings: `{"clients":[{"email":"a@x","enable":true}]}`}
+	legacy := InboundAuthPair(secret, base, "a@x")
+	if legacy != ClientAuthForInbound(secret, 7, "a@x") {
+		t.Fatal("settings without credSalt must keep the legacy pair")
+	}
+
+	rotated := &model.Inbound{Id: 7, Protocol: model.Naive, Settings: `{"clients":[{"email":"a@x","enable":true},{"email":"b@x","enable":true,"credSalt":"rot-1"}]}`}
+	if InboundAuthPair(secret, rotated, "a@x") != legacy {
+		t.Fatal("rotating b@x must not touch a@x")
+	}
+	bOld := ClientAuthForInbound(secret, 7, "b@x")
+	bNew := InboundAuthPair(secret, rotated, "b@x")
+	if bNew == bOld {
+		t.Fatal("credSalt must rotate b@x's pair")
+	}
+	if bNew.User == "" || bNew.Pass == "" {
+		t.Fatal("salted pair must be complete")
 	}
 }
 
@@ -134,8 +161,10 @@ func TestInstanceFromInbound_RouteThroughXrayUpstream(t *testing.T) {
 	if !ok || !inst.Enabled {
 		t.Fatal("expected enabled instance")
 	}
-	if !strings.Contains(inst.ConfigText, "upstream socks5://") || !strings.Contains(inst.ConfigText, "@127.0.0.1:39123") {
-		t.Fatalf("routed inbound must render SOCKS upstream:\n%s", inst.ConfigText)
+	user, pass := SocksBridgeAuth()
+	wantUpstream := "upstream socks5://" + url.UserPassword(user, pass).String() + "@127.0.0.1:39123"
+	if user == "" || pass == "" || !strings.Contains(inst.ConfigText, wantUpstream) {
+		t.Fatalf("routed inbound must render authenticated SOCKS upstream %q:\n%s", wantUpstream, inst.ConfigText)
 	}
 	if inst.ProbePort != 8443 {
 		t.Fatalf("ProbePort = %d", inst.ProbePort)

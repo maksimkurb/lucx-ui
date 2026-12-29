@@ -74,6 +74,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'trusttunnel',
   'qwdtt',
   'csqtt',
+  'mrtt',
   'masterdns',
   'aivpn',
   'openflux',
@@ -1524,10 +1525,7 @@ export default function ClientFormModal({
                                 onChange={(e) => {
                                   const priv = e.target.value;
                                   methods.setValue('wgPrivateKey', priv);
-                                  methods.setValue(
-                                    'wgPublicKey',
-                                    priv ? Wireguard.generateKeypair(priv).publicKey : '',
-                                  );
+                                  methods.setValue('wgPublicKey', Wireguard.derivePublicKey(priv));
                                 }}
                               />
                               <Button

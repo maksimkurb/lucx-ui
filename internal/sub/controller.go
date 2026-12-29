@@ -446,7 +446,7 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 	}
 	// LUCX-HOOK: AmneziaWG conf / vpn:// subscription
 	if a.awgEnabled {
-		gAwg := g.Group(a.subAwgPath)
+		gAwg := g.Group(a.subAwgPath, setNoCacheHeaders)
 		gAwg.GET(":subid", a.subAwgs)
 		gAwg.HEAD(":subid", a.subAwgs)
 	}
@@ -485,6 +485,12 @@ func (a *SUBController) maybeServeSubPage(c *gin.Context, format string) bool {
 	page, ok := a.buildSubPageData(c)
 	if !ok {
 		return true
+	}
+	if protected, err := a.clientService.HwidProtectionEnabledForSubID(c.Param("subid")); err != nil || protected {
+		// Keep the browser HTML info page accessible (usage/expiry/sub URL)
+		// without embedding raw proxy URIs that would bypass HWID limits.
+		page.Result = []string{}
+		page.LinkRemarks = []string{}
 	}
 	page.Format = format
 	a.serveSubPage(c, page.BasePath, page)
@@ -762,9 +768,11 @@ func (a *SUBController) serveSubPage(c *gin.Context, basePath string, page PageD
 		`"`, `\"`,
 		"\n", `\n`,
 		"\r", `\r`,
-		"<", `<`,
-		">", `>`,
-		"&", `&`,
+		"<", `\u003c`,
+		">", `\u003e`,
+		"&", `\u0026`,
+		"\u2028", `\u2028`,
+		"\u2029", `\u2029`,
 	)
 	escapedBase := jsEscape.Replace(basePath)
 
@@ -1018,6 +1026,8 @@ func (a *SUBController) serveClashBody(c *gin.Context, rawDownload bool, legacy 
 	var err error
 	clashService := *a.subClashService
 	clashService.SubService = a.subClashService.SubService.ForWireguardDevice(c.Query("wgDevice"))
+	// LUCX-HOOK: TrustTunnel entries are version-gated by the client's User-Agent.
+	clashService.userAgent = c.GetHeader("User-Agent")
 	if legacy {
 		clashSub, header, err = clashService.GetClashLegacy(subId, host)
 	} else {
@@ -1062,7 +1072,9 @@ func (a *SUBController) subAwgs(c *gin.Context) {
 		strings.Contains(strings.ToLower(c.GetHeader("Accept")), "text/html")
 	if !a.serveAwgBody(c, rawDownload) {
 		writeSubError(c, nil)
+		return
 	}
+	a.recordSubscriptionFetch(c)
 }
 
 func (a *SUBController) serveAwgBody(c *gin.Context, forceDownload bool) bool {

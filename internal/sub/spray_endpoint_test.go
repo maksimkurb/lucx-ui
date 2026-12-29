@@ -219,3 +219,23 @@ func TestAwgLinksCarryNoLaneWithoutOne(t *testing.T) {
 		t.Fatalf("no lane, no marker:\n%s", all)
 	}
 }
+
+// One conf per Host: a Host without an address inherits the lane's main address, and each keeps its lane line.
+func TestAwgConfHostsOfALaneInbound(t *testing.T) {
+	id, ib := laneAwgSub(t, "spray", []model.PoolItem{{Source: "static", Prefix: "2001:db8::/48"}}, "2001:db8::10", "")
+	seedHost(t, &model.Host{InboundId: ib.Id, SortOrder: 1, Remark: "blank"})
+	seedHost(t, &model.Host{InboundId: ib.Id, SortOrder: 2, Remark: "own", Address: "edge.example.com", Port: 443})
+	body, _, err := NewSubAwgService(&SubService{}).GetAwg(id, "awg.example.com", "conf", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confs := strings.Split(body, "\n\n# ---\n\n")
+	if len(confs) != 2 {
+		t.Fatalf("want one conf per host, got %d:\n%s", len(confs), body)
+	}
+	for i, want := range []string{fmt.Sprintf("Endpoint = [2001:db8::10]:%d", ib.Port), "Endpoint = edge.example.com:443"} {
+		if !strings.Contains(confs[i], want) || !strings.Contains(confs[i], "# lucx-lane: http") {
+			t.Fatalf("conf %d lacks %q or its lane line:\n%s", i, want, confs[i])
+		}
+	}
+}

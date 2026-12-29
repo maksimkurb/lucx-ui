@@ -538,6 +538,13 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		}
 		injectCsqttEgress(xrayConfig, inbound)
 	}
+	for i := range inbounds {
+		inbound := inbounds[i]
+		if inbound.Protocol != model.Mrtt || !inbound.Enable || inbound.NodeID != nil {
+			continue
+		}
+		injectMrttEgress(xrayConfig, inbound)
+	}
 	// olcRTC routeThroughXray: SOCKS bridge (binary socks: YAML → loopback SOCKS).
 	for i := range inbounds {
 		inbound := inbounds[i]
@@ -1180,7 +1187,12 @@ func injectSocksEgress(cfg *xray.Config, tag string, port int, outboundTag, logP
 	}
 	if auth {
 		user, pass := tunnel.SocksBridgeAuth()
-		if raw, err := json.Marshal(map[string]any{
+		if pass == "" {
+			// Fail closed (audit #272): crypto/rand died, so register no
+			// account — xray rejects every handshake instead of trusting a
+			// known or empty password on the loopback bridge.
+			settings = json_util.RawMessage(`{"auth":"password","udp":false}`)
+		} else if raw, err := json.Marshal(map[string]any{
 			"auth": "password",
 			"udp":  false,
 			"accounts": []map[string]string{
@@ -1547,6 +1559,62 @@ func injectCsqttEgress(cfg *xray.Config, inbound *model.Inbound) {
 	})
 }
 
+// injectMrttEgress wires a routed mrtt inbound into Xray as a TUN bridge
+// (csqtt clone). Kernel iface mrtt1 is policy-routed into this TUN by
+// tunnel.ensureQwdttXrayRouting.
+func injectMrttEgress(cfg *xray.Config, inbound *model.Inbound) {
+	cfgM, ok := tunnel.MrttConfigFromInbound(inbound)
+	if !ok || !cfgM.RouteThroughXray || inbound.Tag == "" {
+		return
+	}
+	tag := inbound.Tag
+	for i := range cfg.InboundConfigs {
+		if cfg.InboundConfigs[i].Tag == tag {
+			logger.Warning("mrtt egress: inbound tag [", tag, "] already present, skipping bridge")
+			return
+		}
+	}
+	if cfgM.OutboundTag != "" {
+		routing := map[string]any{}
+		parseOK := true
+		if len(cfg.RouterConfig) > 0 {
+			if err := json.Unmarshal(cfg.RouterConfig, &routing); err != nil {
+				logger.Warning("mrtt egress: routing unparsable, skipping rule:", err)
+				parseOK = false
+			}
+		}
+		if parseOK && !routingTargetExists(routing, cfg.OutboundConfigs, cfgM.OutboundTag) {
+			logger.Warning("mrtt egress: target tag [", cfgM.OutboundTag, "] not found, injecting TUN without force-route")
+			parseOK = false
+		}
+		if parseOK {
+			rules, _ := routing["rules"].([]any)
+			rule := map[string]any{
+				"type":       "field",
+				"inboundTag": []any{tag},
+			}
+			if routingTagIsBalancer(routing, cfgM.OutboundTag) {
+				rule["balancerTag"] = cfgM.OutboundTag
+			} else {
+				rule["outboundTag"] = cfgM.OutboundTag
+			}
+			routing["rules"] = append([]any{rule}, rules...)
+			if newRouting, err := json.Marshal(routing); err == nil {
+				cfg.RouterConfig = json_util.RawMessage(newRouting)
+			}
+		}
+	}
+	tunName := tunnel.MrttTunName(inbound.Id)
+	mtu := 1300
+	tunSettings := fmt.Sprintf(awgEgressTunSettingsFmt, tunName, mtu, tunnel.MrttTunGateway(inbound.Id))
+	cfg.InboundConfigs = append(cfg.InboundConfigs, xray.InboundConfig{
+		Protocol: "tun",
+		Settings: json_util.RawMessage(tunSettings),
+		Sniffing: json_util.RawMessage(awgEgressTunSniffing),
+		Tag:      tag,
+	})
+}
+
 // LUCX-HOOK: AWG outbound — inject one freedom outbound per enabled
 // awg_outbounds row so routing rules can send traffic through the upstream
 // VPN. Each outbound is bound to its kernel interface via sockopt.interface
@@ -1658,16 +1726,14 @@ func injectSidecarOutbounds(cfg *xray.Config, outbounds []*model.SidecarOutbound
 		if !ok {
 			continue
 		}
+		// Flat SOCKS settings also work on older supported Xray versions.
+		// Xray 26.12.22 removed the legacy settings.servers array.
 		if err := appendAwgOutbound(cfg, map[string]any{
 			"protocol": "socks",
 			"tag":      o.Tag,
 			"settings": map[string]any{
-				"servers": []any{
-					map[string]any{
-						"address": "127.0.0.1",
-						"port":    s.SocksPort,
-					},
-				},
+				"address": "127.0.0.1",
+				"port":    s.SocksPort,
 			},
 		}); err != nil {
 			logger.Warning("sidecar outbound: failed to inject socks outbound for tag", o.Tag, ":", err)
@@ -2761,6 +2827,18 @@ func (s *XrayService) applyHotConfig(process *xray.Process, newCfg *xray.Config,
 	if s.restartToDropClients(diff) {
 		return hotClientsRemoved, nil
 	}
+
+	// LUCX-HOOK: XHTTP+REALITY handlers added through the HandlerService API
+	// come up half-initialized (TCP accepts, REALITY never answers — #241,
+	// hit at every boot when the panel hot-applies the fresh render over the
+	// core started from the persisted config). A full restart rebuilds the
+	// handler correctly, so declare the addition unsupported and let the
+	// caller fall through to one. Same lesson as the awgo outbound
+	// force-restart in awg_outbound.go.
+	if hotApplyNeedsFullRestart(diff) {
+		return hotUnsupported, nil
+	}
+	// END LUCX-HOOK
 
 	if tuicRequiresOrdinaryRemoval(oldCfg, diff.TuicRelayChanges) {
 		return hotUnsupported, nil

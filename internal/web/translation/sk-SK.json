@@ -265,6 +265,7 @@
       "xraySwitchVersionDialog": "Naozaj chcete zmeniť verziu Xray?",
       "xraySwitchVersionDialogDesc": "Verzia Xray sa zmení na #version#.",
       "xraySwitchVersionPopover": "Xray bol úspešne aktualizovaný",
+      "xraySwitchVersionError": "Aktualizácia Xray zlyhala",
       "panelUpdateDialog": "Naozaj chcete aktualizovať panel?",
       "panelUpdateDialogDesc": "3X-UI sa aktualizuje na #version# a reštartuje sa služba panelu.",
       "panelUpdateStartedPopover": "Aktualizácia panelu sa začala",
@@ -1041,6 +1042,14 @@
         "csqttVkTokenInLinkHint": "Member links carry the VK access token saved in the CSQTT panel, so the app creates VK calls itself. Ignored while VK call hashes are set.",
         "csqttMemberGroup": "CSQTT group",
         "csqttMemberGroupHint": "Name or ID of a CSQTT client group for panel clients; the group's routing rule applies to them. Empty = leave groups unchanged.",
+        "csqttWebUser": "Panel login",
+        "csqttWebUserHint": "Login for the CSQTT web panel. Empty keeps the default (lucx).",
+        "csqttWebPass": "Panel password",
+        "csqttWebPassHint": "Login password for the CSQTT web panel. Empty = keep the current one (auto-generated on first save).",
+        "csqttWebPath": "Panel path on the site",
+        "csqttWebPathHint": "Behind a WEB proxy or Cover site the panel also answers at https://<domain><path>, e.g. /my-csqtt. Empty = port 46002 only.",
+        "csqttCloseWebPort": "Block port 46002",
+        "csqttCloseWebPortHint": "Firewall-rejects outside access to the panel port; the site path keeps working. Enable it together with the panel path.",
         "masterdnsSingleNote": "MasterDnsVPN DNS tunnel. Needs a delegated tunnel domain: the domain NS record must point at this host, DNS queries carry the traffic. The QR/subscription link carries the client TOML (base64) — unpack it per the MasterDnsVPN client guide.",
         "masterdnsDomains": "Tunnel domain(s)",
         "masterdnsDomainsHint": "Delegated domain whose NS record points at this host. Comma-separated list.",
@@ -1060,6 +1069,18 @@
         "csqttRouteOutbound": "Outbound",
         "csqttRouteOutboundHint": "Optional. Force CSQTT traffic out through this outbound (or balancer). Leave empty to let your Xray routing rules decide.",
         "csqttRouteOutboundPlaceholder": "Use routing rules",
+        "mrttSingleNote": "MRTT (ttrroyy/MRTT) — TCP-over-WebRTC tunnel riding VK Teams/MAX call relays over a raw-IP TUN. Multi-client: every enabled panel client gets its own derived password and mrtt:// link. Needs root (TUN + panel-managed firewall).",
+        "mrttSubHost": "Share host",
+        "mrttSubHostHint": "Public IP or domain clients dial. Empty = the inbound address.",
+        "mrttDns": "Client DNS",
+        "mrttDnsHint": "DNS server handed to connected clients.",
+        "mrttTunAddr": "TUN subnet",
+        "mrttTunAddrHint": "/16../24 client subnet for the mrtt1 interface (10.66.68.1/24 default; must not overlap csqtt 10.66.67.0/24 or qWDTT 10.68.66.1/16).",
+        "mrttRouteThroughXray": "Route through Xray",
+        "mrttRouteThroughXrayHint": "On: mrtt1 is policy-routed into an Xray TUN so egress follows routing rules (the binary runs with -no-nat). Off: the panel installs MASQUERADE/FORWARD for direct egress.",
+        "mrttRouteOutbound": "Outbound",
+        "mrttRouteOutboundHint": "Optional. Force MRTT traffic out through this outbound (or balancer). Leave empty to let your Xray routing rules decide.",
+        "mrttRouteOutboundPlaceholder": "Use routing rules",
         "qwdttListenAddr": "DTLS listen",
         "qwdttWgPort": "WG port",
         "qwdttPassword": "Password",
@@ -1308,15 +1329,6 @@
         "delete": "Delete selected",
         "deleteConfirm": "Stop and remove the selected installs from this host? Panel inbounds are not created or deleted.",
         "deleted": "Removed {count}."
-      },
-      "protocolNames": {
-        "awg": "AmneziaWG (LucX)",
-        "amneziawg": "amneziawg",
-        "anytls": "AnyTLS",
-        "wgosocks": "wgobfs SOCKS5",
-        "tproxy": "Telegram WEB proxy",
-        "cover": "Cover site",
-        "gateway": "SNI gateway"
       },
       "realityWatch": {
         "title": "Udržať REALITY v chode",
@@ -1576,6 +1588,11 @@
       "amneziaWgKeepAliveInvalid": "Zadajte celé číslo alebo rozsah od 0 do 65535.",
       "tunnelKeepAliveHint": "Ako často klient posiela paket na udržanie spojenia. Bežná hodnota 25 udrží mapovanie NAT a po výpadku vrátane reštartu panelu znova pripojí nečinný peer. Hodnota 0 funkciu vypne; nečinný klient zostane odpojený, kým neodošle dáta.",
       "amneziaWgConfig": "Konfigurácia AmneziaWG",
+      "rotateNaive": "Rotate credentials",
+      "rotateNaiveConfirm": "The client's link will change and it must import the new one. Rotate?",
+      "rotateNaiveDone": "Credentials rotated — send the client the new link.",
+      "rotateNaiveFailed": "Failed to rotate credentials.",
+      "rotateNaiveHint": "Rotation affects this client only: other clients keep their links.",
       "tuicConfig": "Konfigurácia TUIC (Clash)",
       "mtprotoSecret": "Tajný kľúč MTProto",
       "mtprotoSecretHint": "Tajný kľúč FakeTLS tohto klienta. Novým vygenerovaním ho zmeníte.",
@@ -3439,6 +3456,7 @@
       "naiveHint": "Naive is not in the table above — it stays on its own port below. To put it on 443, tick Hide behind the site and Apply. Then refresh the subscription.",
       "naiveOwnPort": "Own port {port}. Do not move it to 443 by hand.",
       "hideNaive": "Hide behind {host}:443",
+      "naiveCoverTarget": "Cover site for Naive",
       "ufwOn": "UFW default-deny is on",
       "confirmApplyUfw": "Hide {n} inbound(s) behind 443 on {ip} and enable UFW default-deny. Revert restores listen (and disables UFW if we enabled it).",
       "hidePanel": "Hide panel on 443",
@@ -3491,7 +3509,9 @@
         "backend": "Firewall backend",
         "ipsetMissing": "ipset is not available on this host — install the \"ipset\" package to use the scanner guard.",
         "drops": "Zablokované pripojenia",
-        "notEnforced": "Zapnuté, ale pravidlá firewallu nie sú nainštalované — pozrite chybu vyššie"
+        "notEnforced": "Zapnuté, ale pravidlá firewallu nie sú nainštalované — pozrite chybu vyššie",
+        "stale": "Lists look stale — no successful refresh in over 48 hours. Check the sources or press Refresh now.",
+        "refreshFailing": "Automatic refresh failed {count} times in a row — the installed lists are the last known good ones."
       },
       "form": {
         "title": "Configuration",
@@ -3500,6 +3520,8 @@
         "sourcesTip": "HTTPS text files with one CIDR or IP per line; # comments allowed. A single broken line or an unreachable source aborts the refresh and keeps the previous blocklist.",
         "whitelist": "Whitelist (one CIDR or IP per line)",
         "whitelistTip": "Subnets that must never be blocked — your home IP, the hoster's admin ranges. Exact or contained CIDRs are excluded before install.",
+        "whitelistSources": "Whitelist sources (HTTPS URLs)",
+        "whitelistSourcesTip": "Fetched like the blocklist sources and excluded before install. The default keeps Russian whitelisted subnets (mobile operators, government, banks) from being dropped as scanner false positives.",
         "save": "Save & apply",
         "refresh": "Refresh lists now"
       },
@@ -3728,6 +3750,25 @@
           "uploaded": "CSQTT binary uploaded",
           "downloaded": "CSQTT binary downloaded",
           "deleted": "CSQTT binary deleted"
+        },
+        "binary": {
+          "title": "Core binary",
+          "exists": "installed",
+          "missing": "not installed",
+          "upload": "Upload",
+          "download": "Download",
+          "delete": "Delete",
+          "deleteConfirm": "Stop the core and delete its binary?",
+          "sha256Placeholder": "SHA-256 checksum (optional)",
+          "sha256Hint": "Leave empty to install whatever the URL returns. When set, a download whose digest differs is discarded and the current binary is kept.",
+          "sha256Invalid": "A SHA-256 checksum is 64 hexadecimal characters."
+        }
+      },
+"mrtt": {
+        "toasts": {
+          "uploaded": "MRTT binary uploaded",
+          "downloaded": "MRTT binary downloaded",
+          "deleted": "MRTT binary deleted"
         },
         "binary": {
           "title": "Core binary",

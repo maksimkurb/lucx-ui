@@ -46,7 +46,7 @@ func TestBuildAwgClientConf_DerivesServerPubFromPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("client keypair: %v", err)
 	}
-	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9")
+	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9", 51820)
 	if err != nil {
 		t.Fatalf("BuildAwgClientConf: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestBuildAwgClientConf_FallsBackToStoredPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("client keypair: %v", err)
 	}
-	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9")
+	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9", 51820)
 	if err != nil {
 		t.Fatalf("BuildAwgClientConf must fall back to settings.publicKey when the private key cannot be parsed, got err: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestBuildAwgClientConf_PrefersInboundPeerAddress(t *testing.T) {
 		AllowedIPs: []string{"10.201.0.2/32"},
 		Enable:     true,
 	}
-	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), client, "203.0.113.9")
+	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), client, "203.0.113.9", 51820)
 	if err != nil {
 		t.Fatalf("BuildAwgClientConf: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestBuildAwgClientConf_FallsBackToClientAllowedIPs(t *testing.T) {
 		"mtu":        1420,
 		"dns":        "1.1.1.1",
 	})
-	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9")
+	conf, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9", 51820)
 	if err != nil {
 		t.Fatalf("BuildAwgClientConf: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestBuildAwgClientConf_ErrsWhenNoServerKeyRecoverable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("client keypair: %v", err)
 	}
-	if _, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9"); err == nil {
+	if _, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(cpriv), "203.0.113.9", 51820); err == nil {
 		t.Fatal("expected an error when neither privateKey nor publicKey is usable")
 	}
 }
@@ -164,7 +164,7 @@ func TestBuildAwgClientConf_ErrsWhenClientHasNoPrivateKey(t *testing.T) {
 		"privateKey": priv,
 		"publicKey":  pub,
 	})
-	if _, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(""), "203.0.113.9"); err == nil {
+	if _, err := BuildAwgClientConf(awgConfInbound(string(settings)), awgConfClient(""), "203.0.113.9", 51820); err == nil {
 		t.Fatal("imported docker peers have no private key; must not emit a fake .conf")
 	}
 }
@@ -192,7 +192,7 @@ func TestBuildAwgClientConfRejectsControlCharacters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if conf, err := BuildAwgClientConf(awgConfInbound(string(raw)), client, host); err == nil || conf != "" {
+			if conf, err := BuildAwgClientConf(awgConfInbound(string(raw)), client, host, 51820); err == nil || conf != "" {
 				t.Fatalf("expected rejection without config, got %q, %v", conf, err)
 			}
 		})
@@ -208,7 +208,7 @@ func TestBuildAwgClientConfCarriesTheListenPortOfASprayInbound(t *testing.T) {
 	ib.Id = 1
 	c := awgConfClient(cpriv)
 	c.Email = "a@x"
-	conf, err := BuildAwgClientConf(ib, c, "203.0.113.9")
+	conf, err := BuildAwgClientConf(ib, c, "203.0.113.9", ib.Port)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestBuildAwgClientConfCarriesTheListenPortOfASprayInbound(t *testing.T) {
 		t.Fatalf("a canonical lane does not rewrite the client port, got\n%s", conf)
 	}
 	database.GetDB().Model(&model.InboundLane{}).Where("inbound_id = 1").Update("lane", "mirror")
-	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9")
+	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9", ib.Port)
 	var rec model.ClientRecord
 	database.GetDB().Where("email = ?", "a@x").First(&rec)
 	if rec.ListenPort == 0 || !strings.Contains(conf, "ListenPort = "+strconv.Itoa(rec.ListenPort)+"\n") {
@@ -227,7 +227,7 @@ func TestBuildAwgClientConfCarriesTheListenPortOfASprayInbound(t *testing.T) {
 	}
 	database.GetDB().Model(&model.ClientRecord{}).Where("email = ?", "a@x").Update("awg_listen_port", 51234)
 	c.ListenPort = 0
-	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9")
+	conf, _ = BuildAwgClientConf(ib, c, "203.0.113.9", ib.Port)
 	if !strings.Contains(conf, "ListenPort = 51234\n") {
 		t.Fatalf("an edited port must be exported:\n%s", conf)
 	}

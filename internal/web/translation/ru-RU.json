@@ -265,6 +265,7 @@
       "xraySwitchVersionDialog": "Переключить версию Xray",
       "xraySwitchVersionDialogDesc": "Вы точно хотите сменить версию Xray?",
       "xraySwitchVersionPopover": "Xray успешно обновлён",
+      "xraySwitchVersionError": "Не удалось обновить Xray",
       "panelUpdateDialog": "Вы действительно хотите обновить панель?",
       "panelUpdateDialogDesc": "Это обновит 3X-UI до версии #version# и перезапустит сервис панели.",
       "panelUpdateStartedPopover": "Обновление панели началось",
@@ -981,6 +982,14 @@
         "csqttVkTokenInLinkHint": "Ссылки клиентов содержат VK-токен из панели CSQTT — приложение само создаёт звонки VK. Не действует, если заданы хеши звонков.",
         "csqttMemberGroup": "Группа CSQTT",
         "csqttMemberGroupHint": "Имя или ID группы клиентов CSQTT для клиентов панели; к ним применяется правило маршрутизации группы. Пусто — группы не менять.",
+        "csqttWebUser": "Логин панели",
+        "csqttWebUserHint": "Логин веб-панели CSQTT. Пусто — по умолчанию (lucx).",
+        "csqttWebPass": "Пароль панели",
+        "csqttWebPassHint": "Пароль входа в веб-панель CSQTT. Пусто — оставить текущий (сгенерирован при первом сохранении).",
+        "csqttWebPath": "Путь панели на сайте",
+        "csqttWebPathHint": "За WEB proxy или Cover-сайтом панель также отвечает на https://<домен><путь>, например /my-csqtt. Пусто — только порт 46002.",
+        "csqttCloseWebPort": "Блокировать порт 46002",
+        "csqttCloseWebPortHint": "Файрвол отбивает внешние подключения к порту панели; путь на сайте продолжает работать. Включайте вместе с путём панели.",
         "masterdnsSingleNote": "MasterDnsVPN DNS tunnel. Needs a delegated tunnel domain: the domain NS record must point at this host, DNS queries carry the traffic. The QR/subscription link carries the client TOML (base64) — unpack it per the MasterDnsVPN client guide.",
         "masterdnsDomains": "Tunnel domain(s)",
         "masterdnsDomainsHint": "Delegated domain whose NS record points at this host. Comma-separated list.",
@@ -1000,6 +1009,18 @@
         "csqttRouteOutbound": "Outbound",
         "csqttRouteOutboundHint": "Необязательно. Принудительно направить трафик CSQTT через этот outbound (или balancer). Пусто = решают правила маршрутизации Xray.",
         "csqttRouteOutboundPlaceholder": "Использовать правила маршрутизации",
+        "mrttSingleNote": "MRTT (ttrroyy/MRTT) — TCP-over-WebRTC туннель через релеи звонков VK Teams/MAX поверх raw-IP TUN. Мульти-клиентский: каждому включённому клиенту — свой производный пароль и ссылка mrtt://. Нужен root (TUN + файрвол под управлением панели).",
+        "mrttSubHost": "Публичный хост",
+        "mrttSubHostHint": "IP или домен, к которому подключаются клиенты. Пусто — адрес инбаунда.",
+        "mrttDns": "DNS клиентов",
+        "mrttDnsHint": "DNS-сервер, выдаваемый подключённым клиентам.",
+        "mrttTunAddr": "Подсеть TUN",
+        "mrttTunAddrHint": "Подсеть клиентов /16../24 для интерфейса mrtt1 (по умолчанию 10.66.68.1/24; не должна пересекаться с csqtt 10.66.67.0/24 и qWDTT 10.68.66.1/16).",
+        "mrttRouteThroughXray": "Через Xray",
+        "mrttRouteThroughXrayHint": "Вкл: mrtt1 заводится policy-роутингом в Xray TUN — egress ходит по правилам роутинга (бинарник запускается с -no-nat). Выкл: панель ставит MASQUERADE/FORWARD для прямого выхода.",
+        "mrttRouteOutbound": "Outbound",
+        "mrttRouteOutboundHint": "Опционально. Принудительно выпускать трафик MRTT через этот outbound (или балансер). Пусто — решают ваши правила Xray.",
+        "mrttRouteOutboundPlaceholder": "По правилам роутинга",
         "qwdttListenAddr": "DTLS listen",
         "qwdttWgPort": "WG port",
         "qwdttPassword": "Password",
@@ -1309,15 +1330,6 @@
         "deleteConfirm": "Остановить и удалить выбранные установки с этого хоста? Инбаунды панели не создаются и не удаляются.",
         "deleted": "Удалено: {count}."
       },
-      "protocolNames": {
-        "awg": "AmneziaWG (LucX)",
-        "amneziawg": "amneziawg",
-        "anytls": "AnyTLS",
-        "wgosocks": "wgobfs SOCKS5",
-        "tproxy": "Telegram WEB proxy",
-        "cover": "Cover site",
-        "gateway": "SNI gateway"
-      },
       "realityWatch": {
         "title": "Поддерживать REALITY в работе",
         "savedWithInbound": "Они сохраняются вместе с инбаундом.",
@@ -1577,6 +1589,11 @@
       "amneziaWgKeepAliveInvalid": "Введите целое число или диапазон от 0 до 65535.",
       "tunnelKeepAliveHint": "Как часто клиент шлёт keepalive-пакет. Обычное значение 25: оно держит NAT-маппинг открытым и возвращает простаивающий пир сам после любого разрыва, включая рестарт панели. 0 отключает — тогда молчащий клиент остаётся отключённым до первого своего пакета.",
       "amneziaWgConfig": "Конфиг AmneziaWG",
+      "rotateNaive": "Ротация учётных данных",
+      "rotateNaiveConfirm": "Ссылка клиента изменится, клиенту нужно импортировать новую. Ротировать?",
+      "rotateNaiveDone": "Учётные данные ротированы — отправьте клиенту новую ссылку.",
+      "rotateNaiveFailed": "Не удалось ротировать учётные данные.",
+      "rotateNaiveHint": "Ротация затрагивает только этого клиента: остальные сохранят свои ссылки.",
       "tuicConfig": "Конфиг TUIC (Clash)",
       "mtprotoSecret": "Секрет MTProto",
       "mtprotoSecretHint": "Секрет FakeTLS клиента. Перегенерируйте, чтобы сменить.",
@@ -3415,7 +3432,7 @@
     },
     "masking": {
       "title": "Маскировка 443 по SNI",
-      "help": "Публичный IPv4:443 режет по SNI. serverNames и dest REALITY не меняются. WS / HTTPUpgrade можно посадить внутрь Cover на путь. UDP остаётся на своём порту. Пока не Apply — выкл.",
+      "help": "Публичный IPv4:443 режет по SNI. serverNames и dest REALITY не меняются. WS / HTTPUpgrade / XHTTP можно посадить внутрь Cover на путь. UDP остаётся на своём порту. Пока не Apply — выкл.",
       "publicHost": "Публичный хост",
       "noGateway": "Нет inbound gateway",
       "createFirst": "Создастся здесь (выкл., порт 443). Потом отметь, что прятать за 443.",
@@ -3439,6 +3456,7 @@
       "naiveHint": "Naive не в таблице сверху — он внизу, на своём порту. За 443: галочка «Спрятать за сайт» и Apply. Потом обновите подписку.",
       "naiveOwnPort": "Свой порт {port}. За 443 руками не переносите.",
       "hideNaive": "Спрятать за {host}:443",
+      "naiveCoverTarget": "Сайт-прикрытие для Naive",
       "ufwOn": "UFW default-deny включён",
       "confirmApplyUfw": "Спрятать {n} inbound за 443 на {ip} и включить UFW default-deny. Revert вернёт listen (и выключит UFW, если включали мы).",
       "hidePanel": "Панель на 443",
@@ -3451,7 +3469,7 @@
       "applied": "Маска включена",
       "reverted": "Маска снята",
       "insideSite": "Внутрь сайта",
-      "insideHint": "WS / HTTPUpgrade делят hostname Cover. Браузер на / видит сайт. После Apply обновите подписку."
+      "insideHint": "WS / HTTPUpgrade / XHTTP делят hostname Cover. Браузер на / видит сайт. После Apply обновите подписку."
     },
     "cleanip": {
       "title": "Чистые IP",
@@ -3491,15 +3509,19 @@
         "backend": "Бэкенд файрвола",
         "ipsetMissing": "ipset недоступен на этом хосте — установите пакет \"ipset\", чтобы использовать защиту от сканеров.",
         "drops": "Сработало блокировок",
-        "notEnforced": "Включено, но правила файрвола не установлены — смотрите ошибку выше"
+        "notEnforced": "Включено, но правила файрвола не установлены — смотрите ошибку выше",
+        "stale": "Списки, похоже, устарели — успешного обновления нет больше 48 часов. Проверьте источники или нажмите «Обновить».",
+        "refreshFailing": "Автообновление не удалось {count} раз подряд — установлены последние рабочие списки."
       },
       "form": {
         "title": "Настройка",
         "enabled": "Включить защиту от сканеров",
         "sources": "Источники списков (по одному URL на строку)",
-        "sourcesTip": "HTTPS-текстовые файлы: одна подсеть или IP на строку, комментарии #. Одна сломанная строка или недоступный источник отменяет обновление, прежний список остаётся.",
+        "sourcesTip": "HTTPS-текстовые файлы: одна подсеть или IP на строку, комментарии #. Одна сломанная строка или недоступный источник отменяет обновление, прежний список остаётся. Источник можно закрепить: @<sha256 файла> после URL (например https://host/list.txt@9f86d0…) — несовпадение контрольной суммы отменяет обновление.",
         "whitelist": "Белый список (по одной подсети или IP на строку)",
         "whitelistTip": "Подсети, которые нельзя блокировать — ваш домашний IP, админские диапазоны хостера. Точные или вложенные CIDR исключаются перед установкой.",
+        "whitelistSources": "Whitelist sources (HTTPS URLs)",
+        "whitelistSourcesTip": "Fetched like the blocklist sources and excluded before install. The default keeps Russian whitelisted subnets (mobile operators, government, banks) from being dropped as scanner false positives.",
         "save": "Сохранить и применить",
         "refresh": "Обновить списки сейчас"
       },
@@ -3839,6 +3861,25 @@
           "uploaded": "CSQTT binary uploaded",
           "downloaded": "CSQTT binary downloaded",
           "deleted": "CSQTT binary deleted"
+        },
+        "binary": {
+          "title": "Бинарник ядра",
+          "exists": "установлен",
+          "missing": "не установлен",
+          "upload": "Загрузить файл",
+          "download": "Скачать",
+          "delete": "Удалить",
+          "deleteConfirm": "Остановить ядро и удалить бинарник?",
+          "sha256Placeholder": "Контрольная сумма SHA-256 (необязательно)",
+          "sha256Hint": "Пусто — будет установлено то, что вернёт ссылка. Если указать, загрузка с другим хешем отбрасывается, текущий бинарник остаётся на месте.",
+          "sha256Invalid": "Контрольная сумма SHA-256 — это 64 шестнадцатеричных символа."
+        }
+      },
+"mrtt": {
+        "toasts": {
+          "uploaded": "MRTT binary uploaded",
+          "downloaded": "MRTT binary downloaded",
+          "deleted": "MRTT binary deleted"
         },
         "binary": {
           "title": "Бинарник ядра",

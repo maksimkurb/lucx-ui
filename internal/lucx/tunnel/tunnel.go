@@ -8,7 +8,7 @@
 // Xray core: protocols the panel serves through standalone upstream binaries
 // rather than Xray itself. Cores:
 //   - NaiveProxy — Caddy + klzgrad/forwardproxy (HTTP/2 padding)
-//   - olcRTC — openlibrecommunity/olcrtc (TCP-over-WebRTC via meet rooms)
+//   - olcRTC — ghostlane-project/olcrtc, fork of openlibrecommunity/olcrtc (TCP-over-WebRTC via meet rooms)
 //   - qWDTT — SpaceNeuroX wdtt-server (WireGuard over VK TURN)
 //   - CSQTT — amurcanov/csqtt rust-server (TURN/RTP; not qWDTT)
 //   - OpenFlux — p1neappleXpress/OpenFlux exit (l4 gVisor; GPL-3.0 external process)
@@ -40,7 +40,8 @@ const Naive Name = "naive"
 
 // Olcrtc is the olcRTC core: TCP-over-WebRTC tunnel riding a legal video-
 // call room (Jitsi / Yandex Telemost / WB Stream) as camouflage. Binary
-// from openlibrecommunity/olcrtc (WTFPL).
+// from ghostlane-project/olcrtc (Apache-2.0; the maintained fork of the
+// archived openlibrecommunity/olcrtc, which was WTFPL).
 const Olcrtc Name = "olcrtc"
 
 // Qwdtt is the qWDTT core: WireGuard tunnelled through VK Calls TURN
@@ -117,9 +118,16 @@ const (
 	TrustTunnelClient Name = "ttclient"
 )
 
+// Mrtt is the MRTT core: ttrroyy/MRTT mrtt-server (GPL-3.0) — TCP-over-
+// WebRTC media tunnel riding VK Teams/MAX call relays, raw-IP datapath over
+// one kernel TUN. Panel-managed instance mode (-instance -no-nat -no-web);
+// per-client passwords ride the polled desired file. Needs root /
+// CAP_NET_ADMIN (TUN; NAT/firewall stay panel-owned). One inbound per host.
+const Mrtt Name = "mrtt"
+
 // All returns the supported INBOUND core names in display order.
 func All() []Name {
-	return []Name{Naive, Olcrtc, Qwdtt, Csqtt, Masterdns, Aivpn, Mieru, TrustTunnel, Anytls, Tproxy, Mtproxy, Telemt, MtprotoZig, TproxyCaddy, Cover, Gateway, Openflux, Wgosocks}
+	return []Name{Naive, Olcrtc, Qwdtt, Csqtt, Mrtt, Masterdns, Aivpn, Mieru, TrustTunnel, Anytls, Tproxy, Mtproxy, Telemt, MtprotoZig, TproxyCaddy, Cover, Gateway, Openflux, Wgosocks}
 }
 
 // ClientCores returns outbound-client binary names (orphan sweep + Cores UI).
@@ -130,7 +138,7 @@ func ClientCores() []Name {
 // Valid reports whether n is one of the supported core names.
 func (n Name) Valid() bool {
 	switch n {
-	case Naive, Olcrtc, Qwdtt, Csqtt, Masterdns, Aivpn, Openflux, Mieru, TrustTunnel, Anytls, Tproxy, Mtproxy, Telemt, MtprotoZig, TproxyCaddy, Cover, Gateway, Wgo, Wgosocks, NaiveClient, MieruClient, TrustTunnelClient:
+	case Naive, Olcrtc, Qwdtt, Csqtt, Mrtt, Masterdns, Aivpn, Openflux, Mieru, TrustTunnel, Anytls, Tproxy, Mtproxy, Telemt, MtprotoZig, TproxyCaddy, Cover, Gateway, Wgo, Wgosocks, NaiveClient, MieruClient, TrustTunnelClient:
 		return true
 	}
 	return false
@@ -147,6 +155,8 @@ func (n Name) DisplayName() string {
 		return "qWDTT"
 	case Csqtt:
 		return "CSQTT"
+	case Mrtt:
+		return "MRTT"
 	case Masterdns:
 		return "MasterDnsVPN"
 	case Aivpn:

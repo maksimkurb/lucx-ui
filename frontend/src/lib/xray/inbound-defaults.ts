@@ -15,6 +15,7 @@ import type { NaiveInboundSettings } from '@/schemas/protocols/inbound/naive'; /
 import type { OlcrtcInboundSettings } from '@/schemas/protocols/inbound/olcrtc';
 import type { QwdttInboundSettings } from '@/schemas/protocols/inbound/qwdtt';
 import type { CsqttInboundSettings } from '@/schemas/protocols/inbound/csqtt';
+import type { MrttInboundSettings } from '@/schemas/protocols/inbound/mrtt';
 import type { MasterdnsInboundSettings } from '@/schemas/protocols/inbound/masterdns';
 import type { AivpnInboundSettings } from '@/schemas/protocols/inbound/aivpn'; // LUCX-HOOK: AIVPN (settings type)
 import type { OpenfluxInboundSettings } from '@/schemas/protocols/inbound/openflux';
@@ -344,6 +345,18 @@ export function createDefaultMasterdnsInboundSettings(): MasterdnsInboundSetting
   };
 }
 
+// LUCX-HOOK: MRTT — server shape defaults live on the backend; subHost stays
+// empty so the share host follows the inbound address until overridden.
+export function createDefaultMrttInboundSettings(): MrttInboundSettings {
+  return {
+    subHost: '',
+    dns: '8.8.8.8',
+    tunAddr: '10.66.68.1/24',
+    routeThroughXray: false,
+    outboundTag: '',
+  };
+}
+
 // LUCX-HOOK: AIVPN — subnet/paths default on the backend (id-derived).
 export function createDefaultAivpnInboundSettings(): AivpnInboundSettings {
   return {
@@ -362,6 +375,9 @@ export function createDefaultCsqttInboundSettings(): CsqttInboundSettings {
   return {
     listenAddr: '0.0.0.0:46000',
     password: '',
+    webUser: '',
+    webPath: '',
+    closeWebPort: false,
     deviceId: '',
     subHost: '',
     vkHashes: '',
@@ -695,6 +711,7 @@ export type AnyInboundSettings =
   | OlcrtcInboundSettings
   | QwdttInboundSettings
   | CsqttInboundSettings
+  | MrttInboundSettings
   | MasterdnsInboundSettings
   | AivpnInboundSettings // LUCX-HOOK: AIVPN
   | OpenfluxInboundSettings
@@ -745,6 +762,8 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultQwdttInboundSettings();
     case 'csqtt':
       return createDefaultCsqttInboundSettings();
+    case 'mrtt':
+      return createDefaultMrttInboundSettings();
     case 'masterdns':
       return createDefaultMasterdnsInboundSettings();
     case 'aivpn': // LUCX-HOOK: AIVPN

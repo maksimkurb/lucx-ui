@@ -535,7 +535,7 @@ func TestBuildAwgClientConf_DefaultMTUMatchesInstance(t *testing.T) {
 		if !ok {
 			t.Fatalf("InstanceFromInbound: not ok")
 		}
-		conf, err := BuildAwgClientConf(inbound, client, "203.0.113.9")
+		conf, err := BuildAwgClientConf(inbound, client, "203.0.113.9", inbound.Port)
 		if err != nil {
 			t.Fatalf("BuildAwgClientConf: %v", err)
 		}
@@ -565,7 +565,7 @@ func TestBuildAwgClientConf_DefaultMTUMatchesInstance(t *testing.T) {
 		if inst.MTU != 1280 {
 			t.Fatalf("server Instance MTU = %d, want explicit 1280", inst.MTU)
 		}
-		conf, err := BuildAwgClientConf(inbound, client, "203.0.113.9")
+		conf, err := BuildAwgClientConf(inbound, client, "203.0.113.9", inbound.Port)
 		if err != nil {
 			t.Fatalf("BuildAwgClientConf: %v", err)
 		}

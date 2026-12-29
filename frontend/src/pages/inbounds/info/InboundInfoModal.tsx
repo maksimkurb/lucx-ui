@@ -166,7 +166,7 @@ export default function InboundInfoModal({
       nodeAddress,
       fallbackHostname,
     );
-    if (hostLinksClosed(baseInbound, dbInbound.id, hosts)) {
+    if (hostLinksClosed(dbInbound.id, hosts)) {
       setWireguardConfigs([]);
       setWireguardLinks([]);
       setAmneziawgConfigs([]);
@@ -302,7 +302,7 @@ export default function InboundInfoModal({
   const isWireguard = !!dbInbound?.isWireguard;
   const wgSecretKey = inbound?.settings?.secretKey as string | undefined;
   const wgPubKey = useMemo(
-    () => (isWireguard && wgSecretKey ? Wireguard.generateKeypair(wgSecretKey).publicKey : ''),
+    () => (isWireguard ? Wireguard.derivePublicKey(wgSecretKey) : ''),
     [isWireguard, wgSecretKey],
   );
 
@@ -713,7 +713,7 @@ export default function InboundInfoModal({
         <div className="info-row">
           <dt>{t('pages.inbounds.protocol')}</dt>
           <dd>
-            <Tag color="purple">{protocolLabel(dbInbound.protocol, t)}</Tag>
+            <Tag color="purple">{protocolLabel(dbInbound.protocol)}</Tag>
           </dd>
         </div>
         <div className="info-row">

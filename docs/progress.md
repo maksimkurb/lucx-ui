@@ -1,3 +1,16 @@
+# LucX-UI - Progress
+
+## lucx.435 - Fork sync with upstream lucx.434 (2026-12-29)
+
+- Upstream lucx.394-434 merged; our own entries for lucx.394-421 follow this one, the upstream entries with the same numbers come after them.
+- `/panel/hosts` overrides now reach the AWG `.conf` (upstream lucx.394). A Host with an address wins over the pool main address of a lane, a Host without one inherits it, and every conf keeps its `# lucx-lane:` line.
+- The client card splits a server-built lane conf into one block per Host.
+- Lane, pool, tunnel and spray profile tables joined `allModels`/`migrationModels`, so SQLite <-> PostgreSQL migration no longer drops them.
+
+**lucxVersion:** lucx.435
+
+---
+
 ## lucx.421 - AWG outbound gets its IPv6 rule back (2026-12-28)
 
 - The IPv6 route and `oif` rule of a dual-stack AWG outbound were set only by `PostUp`. A `systemd-networkd` restart (unattended upgrade) drops the rule, a panel restart adopts the live interface without running hooks, and IPv6 through the outbound stayed dead. `EnsureClient` now puts both back on the 10 s tick (`ensureClientV6Route`).
@@ -374,6 +387,1234 @@ Healing: update the panel. Incy picks up the AmneziaWG servers on the next subsc
 ---
 
 ## Unreleased - ACME HTTP-01 next to a LucX Caddy on :80 (2026-10-14)
+
+## lucx.434 - csqtt: settable web panel password (webPass field in the form)
+
+The tester could not log into the CSQTT web panel: `webPass` was always
+auto-generated and never surfaced in the UI. The backend already supported
+everything — `normalizeCsqttSettings` keeps the previous `webPass` when the
+field comes back empty (no accidental rotation, pinned by
+`gateway_settings_test.go`) and passes it as `--web-pass`; member management
+uses it as the x-api-key. The missing piece was the form: a masked
+`webPass` input now sits next to the login field. Empty = keep the current
+one (first save generates). Hints in all 14 locales. No backend changes.
+
+## lucx.433 - fix: csqtt web panel behind the site actually serves (upstream --web-secret-path)
+
+The lucx.432 route rendered correctly but the panel answered 404 for every
+request: with an empty `web_secret_path` the CSQTT v2.5.0 router serves only
+at root, so the proxied `/path` had no route. The core has a native flag for
+exactly this — `--web-secret-path` nests every panel route under the prefix,
+redirects `/` to `/{prefix}/` and makes its HTML `basePath`-aware. `BuildArgs`
+now passes it whenever `webPath` is set (slash-free). The member-management
+API base gains the same prefix (`csqttMemberAPI.base`), since all its JSON
+routes are nested too. The gateway route itself was already correct — no
+strip, prefix passthrough. Tests: `TestCsqttBuildArgsWebSecretPath`,
+`TestCsqttBuildArgs` (flag absent when unset),
+`TestNewCsqttMemberAPIUsesLocalAndNodeHosts` (prefixed base).
+
+## lucx.432 - csqtt: panel behind the site (webPath), custom login, port-46002 firewall switch
+
+The CSQTT HTTPS panel stayed bound to :46002 with no way to front it through
+the gateway's self-SNI site. Three operator settings land on `CsqttConfig`:
+`webUser` overrides the built-in `lucx` panel login (`--web-user`), `webPath`
+routes the panel behind a WEB proxy/Cover/gateway site (`https://<domain><path>`
+→ loopback `https://127.0.0.1:46002`, rendered at gateway render time via
+`gatewayPanelRoutes`, so a form save re-renders the Caddyfile without
+re-applying the mask), and `closeWebPort` installs an iptables INPUT reject
+for external :46002 (loopback stays open for the site route and the member
+API). The web-block rule converges on every csqtt Ensure (routed and direct)
+and is removed on stop/clear. `webPath` must normalize to a sub-path (`/` is
+rejected). Member management is unaffected — it authenticates by
+`x-api-key: webPass`, not the login. UI: three fields in the CSQTT inbound
+form (login, path, switch) with hints in all 14 locales. Tests:
+`TestCsqttWebPanelRoute`, `TestCsqttBuildArgsWebUser`,
+`TestGatewayPanelRoutes_IncludesCsqtt`, webPath validation cases.
+
+## lucx.431 - awg import: AmneziaVPN peers without PersistentKeepalive no longer fail validation
+
+AmneziaVPN Docker server confs never carry the peer `PersistentKeepalive`
+line (it is client-side only), so `BuildInbound` wrote `keepAlive: ""` for
+every peer and `KeepAliveValue.Validate` rejected the whole import with
+"keepAlive must be an integer from 0 to 65535" — both AWG 1.5 (`awg`) and
+AWG 3.1 (`awg2`) candidates failed. `keepAlive` is now written only when the
+conf has a real value; an omitted field means keepalive disabled, matching
+the previous live behavior, and client .conf export stays byte-identical
+(the renderer already skips empty keepalive). Peers that do carry
+`PersistentKeepalive` keep it as before. Regression test
+`TestBuildInbound_NoPeerKeepaliveOmitsField` covers omit-vs-preserve.
+
+## lucx.430 - mrtt: tun-addr host-address default + protocol tab (issue #278 stand)
+
+The MRTT binary rejects a bare network address for `-tun-addr` ("нужен адрес
+хоста IPv4 в подсети от /16 до /24"), but the panel default was
+`10.66.68.0/24` → the process exited on start and restart-looped every 10s
+("остановлен" in Cores, client links dead). Default is now the host form
+`10.66.68.1/24` (Go `mrttSubnet`, zod schema, inbound defaults, i18n hints in
+all 14 locales); `Validate` gates the same host-address contract so a bad
+value disables the instance cleanly instead of looping. The inbound form's
+«Протокол» tab now also renders for MRTT (it was missing from the tab list,
+so the settings/clients editor was unreachable and the saved-as-is default
+went out broken). Existing mrtt inbounds with the stored `.0/24` value keep
+it (Rule 0) — the operator edits the TUN subnet field to `10.66.68.1/24`.
+The release also carries PR #318 (see the two lucx.429 entries below).
+
+## lucx.429 — sidecar SOCKS compatibility with Xray 26.12.22
+
+- `service/xray.go` now injects Naive, mieru and TrustTunnel SOCKS outbounds
+  using flat `settings.address` and `settings.port`. Xray removed the legacy
+  `settings.servers` format in 26.12.22; older supported cores accept the flat
+  form as well. Tags, loopback ports and disabled-outbound blackholes are kept.
+- `controller/server.go` reports a localized Xray update error when the service
+  returns an error, preserving its diagnostic message. All 14 locales include
+  the error key.
+- Regression tests assert flat SOCKS settings and acceptance by the pinned
+  core, and cover both success and failure update responses. An isolated
+  configuration check with 15 converted live sidecar outbounds passed on
+  Xray 26.11.9 and 26.12.22.
+- A minimal config with all three SOCKS outbounds also passes `run -test`
+  on the minimum supported Xray 26.6.27 and on 26.12.22.
+
+## lucx.429 — regenerate Naive credential rotation API reference
+
+Regenerated `docs/content/docs/en/reference/api/tunnel-tools.mdx` with
+`pnpm gen:api` from the existing OpenAPI spec. This resolves the stale API
+reference check already failing on main after the `rotateClient` addition.
+
+## lucx.429 - release: link fixes, naive bridge fix, staleness + rotation, deps
+
+Release bump. Carries: the %20 share-link encoding fix (#315), the naive
+SOCKS bridge credential fix (#317 — routed NaiveProxy through Xray died with
+`invalid username/password` after lucx.415), the final two #272 items
+(scanguard staleness surfacing + naive per-client credential rotation), and
+dependency updates (#299 mieru v3.41.0 / Go modules / frontend, plus the
+go-jose/v3 removal from the caddylucx module, CVE-2026-116586).
+
+## lucx.429 — security: drop vulnerable go-jose/v3 from the caddylucx module
+
+Dependabot flagged GHSA-vvm8-gf78-28g4 (CVE-2026-116586, deep-nested JSON
+stack-overflow DoS) against go-jose/v3 — which is EOL at v3.0.5 with no
+patched release. `smallstep/certificates` bumped to v0.31.0 and
+`go.step.sm/crypto` to v0.95.0 (the jose/v4 line), so the module graph now
+carries only patched go-jose/v4 v4.1.9; the vulnerable v3 copy is gone.
+
+## lucx.429 — #272 final two items: scanguard staleness + naive per-client rotation
+
+- scanguard: one failed refresh no longer wipes the last-success timestamp
+  (the old wipe hid the real list age and made refreshDue() hammer a dead
+  mirror every reconcile tick); a consecutive-failure counter is persisted;
+  Status carries `refreshFailures` + server-computed `stale` (enabled with
+  no successful refresh in 48h); the UI shows staleness and repeated-failure
+  alerts. New i18n keys (`status.stale`, `status.refreshFailing`) in all 14
+  locales.
+- naive: per-client rotation salt (#272). `clients[]` carries optional
+  `credSalt`; `ClientAuthSalted` folds it into the HMAC identity (empty salt
+  = byte-identical legacy derivation); `InboundAuthPair` reads it from the
+  inbound settings, so the sub links, cover/gateway attach and the naive
+  Caddyfile rotate together. `POST /panel/api/tunnel/naive/rotateClient`
+  mints a fresh salt for one client, persists it, marks nodes dirty and
+  reconciles Caddy; the client info modal has a rotate button on naive
+  clients. Rotation is an explicit operator action — the rotated client must
+  re-import the new link (Rule 0). The legacy tunnel-core mode keeps the
+  unsalted derivation.
+
+## lucx.429 — fix(links): encode query spaces as %20, never + (#315)
+
+AmneziaWG share links form-encoded the query space as "+", so i1-i5 tags
+reached clients as `<b+0x…>`; Throne parses the tag grammar raw and rejects
+the whole link. `finalizeLinkUrl` (frontend, all eight link generators) and
+`appendQueryAndFragment` (Go subscription builder) now emit `%20`: a literal
+"+" is already escaped as %2B, so every remaining "+" in the output is a
+space and the swap is unambiguous. Other protocols only change where a param
+actually carried a space (decoded identically by RFC parsers). Regression
+tests on both sides (`inbound-link.test.ts`, `TestGenAwgLink_SpaceInIFieldsIsPercent20`).
+
+## fix(naive): keep SOCKS bridge credentials across SocksBridgeAuth calls
+
+Routed NaiveProxy (`routeThroughXray`) broke after lucx.415/416. lucx.412
+stored the generated pair in package vars and returned those vars on every
+call. The fail-closed refactor assigned named returns only inside
+`sync.Once.Do`, so the first call still produced a password and every later
+call returned empty strings. Xray then injected a loopback SOCKS inbound with
+`auth: password` and no accounts, while Caddy rendered
+`upstream socks5://:@127.0.0.1:<port>`. Cover/Caddy accepted the client and
+the dial failed with `invalid username/password`.
+
+- `SocksBridgeAuth` again caches the pair in `socksBridgeUser` /
+  `socksBridgePass` and returns those vars. Fail-closed on `crypto/rand`
+  failure is unchanged.
+- Regression: `TestSocksBridgeAuthStableAcrossCalls`; routed Caddyfile tests
+  now require the cached `lucx:<pass>` userinfo, not merely a
+  `socks5://` substring.
+
+**lucxVersion:** unchanged (lucx.429) until the next release bump.
+
+## lucx.428 — release: final audit follow-up (#314)
+
+Release bump. Carries PR #314: tar-stream release publication (supersedes the
+#313 `cp -af` hotfix), fail-closed checksums with a legacy-tag carve-out,
+epoch-CAS credential updates with 2FA reset in the same transaction, hex BLOB
+SQLite dumps, AWG egress relay tracking, geofile idle timeouts + 128 MiB cap +
+release-branch fallback, Go-only IPv4 forms dropped from the SSRF parser,
+0600 DB uploads, symlink-free plugin ZIP installs.
+
+## audit follow-up — final 3x-ui review fixes on the merged LucX audit
+
+Ports the review fixes that landed in MHSanaei/3x-ui #7696–#7698 onto the
+LucX tree that received the earlier audit PRs, and closes the same class of
+gaps in LucX-only update/install paths.
+
+- Update publication uses a tar stream, so a running sidecar can be replaced
+  and a packaged symlink cannot overwrite its target. Staged `x-ui` and
+  `x-ui.sh` must be nonempty regular files. Checksums fail closed except for
+  a completed 404 on a pinned pre-v3.8.0 tag, or `XUI_ALLOW_UNVERIFIED_UPDATE=true`.
+- Install aborts when the custom `bin/` backup fails and keeps that backup if
+  publication fails.
+- SQLite dumps store every BLOB as hex and reject a raw NUL before replay.
+- Credential updates commit against the authenticated login epoch, reset 2FA
+  in the same transaction, and refresh the session with the epoch that write
+  produced.
+- AmneziaWG egress tracks the dialed tunnel socket and closes both ends on a
+  hard relay error.
+- Geofile downloads use a metadata timeout, a resettable idle timeout, a
+  128 MiB cap, and a release-branch fallback unless the parent context is
+  canceled. Direct Geo-Aggregator URLs stay on their existing path.
+- Proxied HTTP clients with no total timeout get a response-header deadline;
+  clients with an explicit timeout keep it.
+- Legacy IPv4 parsing accepts only decimal, octal and hex forms.
+- Uploaded database files are staged mode 0600. Plugin ZIP installs reject
+  symlink and other non-file entries.
+
+**Gates:** targeted Go tests for dump, session, geofile, SSRF, netproxy,
+plugin install and the shell update/install regressions.
+
+## lucx.427 — release: protocol name labels + SSRF/IPv6 hardening (#312)
+
+Release bump. Carries the "(LucX)" protocol label fix and PR #312: SSRF
+filter now blocks glibc legacy IPv4 shorthands (127.1, 0x7f.0.0.1, octal
+forms) and Unix/abstract socket targets; WG/AWG/wgo endpoints bracket bare
+IPv6 hosts; the client form derives the WG public key without crashing on
+malformed base64; nodee2e harness reserves fixture ports until panel start.
+
+## lucx.427 — frontend: human-readable protocol names with a "(LucX)" mark
+
+The inbound form's protocol dropdown showed raw protocol keys (upstream
+behavior). All protocol surfaces (form dropdown, inbounds list, info/stats
+modals, clients filter) now go through `protocolLabel()`: fork-only protocols
+carry a "(LucX)" suffix, upstream ones stay raw. `amneziawg`/`tuic`/`masque`
+are upstream v3.12.0 additions and are deliberately not marked; the fork's
+AWG sidecar keeps its own `awg` = "AmneziaWG (LucX)" entry.
+
+The now-unused `pages.inbounds.protocolNames.*` keys were removed from all 14
+locales (i18n-dead-keys guard). Regression: `frontend/src/test/protocol-label.test.ts`.
+
+## lucx.426 — release: panel update fix (ETXTBSY on busy sidecar binary)
+
+Release bump only. Carries #313 (`cp -af` in `update.sh` staged release copy so
+a still-executing external sidecar binary, e.g. Caddy, no longer aborts the
+panel update with `Text file busy`) and the generated MRTT API docs sync.
+
+## lucx.425 — docs: synchronize generated MRTT tunnel API reference
+
+Docs CI identified a stale `tunnel-tools.mdx` after the MRTT endpoints landed
+on main. Updated that generated page to the exact output of `pnpm gen:api`
+in the fork's Docs CI run, keeping the checked-in OpenAPI specification intact.
+
+## lucx.425 — fix(update): replace sidecars that are still executing
+
+PR #293 moved archive verification before the service stop, then copied the
+staged files with `cp -a`. An external service running the packaged Caddy
+binary could keep its executable inode busy and abort that copy with ETXTBSY.
+`update.sh` now uses `cp -af` to unlink and retry when opening a destination
+file fails. Archive staging, checksum checks and custom `bin/` files are
+preserved. The LUCX-HOOK and the overlay catalog record the copy requirement
+for the next upstream sync.
+
+Tests: `TestUpdateXuiReplacesRunningCaddyBinary` failed on the original copy
+with ETXTBSY and passed with the fix using GNU and BusyBox `cp`. The installer,
+checksum, certificate and configuration shell regression suites also passed.
+
+## lucx.425 — feat(scanguard): list auth pins + growth guard; installer opt-outs (#272)
+
+Four more #272 items closed; the tracker is down to one open item
+(naive per-client rotation).
+
+- **List auth (#272-1):** a source may pin its content — `https://host/list@<64-hex-sha256>`
+  — and a fetched body whose digest differs aborts the refresh (fail-safe
+  keeps the previous sets; constant-time compare). Only a trailing `@` +
+  exactly 64 hex chars pins, so a typo'd checksum cannot silently disable
+  verification elsewhere and userinfo URLs stay plain. Plus the
+  **anomalous-growth guard**: the auto-refresh path sets `MaxPrefixes = 2×`
+  the last successful install count — a poisoned mirror that suddenly lists
+  an order of magnitude more subnets aborts and keeps the old sets.
+  Operator-initiated applies (Save/ForceRefresh) skip the guard by design.
+  Guard error lands in `lastError` → the UI alert. Tooltips (EN/RU)
+  document the pin syntax. Tests: `list_trust_test.go` — pin split rules
+  (hex/userinfo/plain), verify + poisoned-mirror abort, guard over/at/off.
+- **Installer opt-outs (#272-4):** `install.sh --no-reboot` /
+  `XUI_AWG_AUTO_REBOOT=0` no longer bounces the host after an AWG kernel
+  upgrade — the marker file is kept and a manual-reboot instruction prints
+  (the next install/update picks it up again); `--no-sysctl` skips the host
+  tune script (same as the existing `LUCX_HOST_TUNE=0`). Both documented in
+  `--help`. `update.sh` already never auto-rebooted. Pin test extended:
+  the gate must sit before the marker removal, flags must exist.
+- **Build cross-verify (#272-5, docs route):** "Build provenance" sections
+  (EN/RU) in the security docs explicitly document that GitHub and
+  SourceCraft builds are independent provenances and how to compare them
+  (per-artifact `*.tar.gz.sha256` + `bin/lucx-pins.txt` sidecar hashes).
+- **Staleness (#272-2):** re-verified as already present —
+  `lastUpdated`/`lastError` persist and surface in the status UI
+  (alert + "Last list update" row); the tracker comment was over-eager
+  calling it open.
+
+**Still open (#272):** naive per-client credential rotation (salt/epoch).
+**Gates:** scanguard + service targeted suites, race-test on the heartbeat
+suite green (CI red pair fixed in lucx.424's follow-up: docs spec sync +
+background-DB drain), go build/vet, gofumpt.
+
+**lucxVersion:** lucx.425
+
+---
+
+## lucx.424 — feat(mrtt): MRTT sidecar inbound — stage 1 (issue #278)
+
+Stage 1 of the accepted MRTT integration (#278, Aitamij's homework + live
+stand): the panel-managed `mrtt-server` inbound (ttrroyy/MRTT, GPL-3.0, PIN
+tag `v2.6` = `29b236ef`) — TCP-over-WebRTC media riding VK Teams/MAX relays
+over a kernel TUN. One inbound per host (csqtt/aivpn rule).
+
+- **Core** (`internal/lucx/tunnel/mrtt.go`): `MrttConfig` → instance-mode
+  argv (`-listen/-instance mrtt-{id}/-no-nat/-no-web/-iface mrtt1/
+  -tun-addr 10.66.68.0/24/-dns/-config-dir/-desired`); UDP-only listener →
+  process-alive status (ProbePort 0, olcrtc pattern). Subnet chosen clear of
+  csqtt `10.66.67.0/24` and qWDTT `10.68.66.1/16` (stand report).
+- **Multi-client via the polled desired file** (upstream `server/desired.go`
+  contract, 3s poll + SIGHUP): `MrttDesiredJSON` renders one active entry per
+  enabled/unexpired client — quota-exhausted members are filtered service-
+  side (csqtt wantActive rule). Member passwords are **derived, nothing
+  stored** (naive HMAC pattern): `HMAC-SHA256(panelSecret,
+  "lucx-mrtt-pass:<id>:<email>")` hex-32 — meets every upstream constraint
+  (≤256, no `|`, no control chars). The file is rewritten atomically on
+  client mutations (`TriggerMrttDesiredSync` beside the csqtt triggers),
+  each reconcile tick (expiry enforcement without mutations) — membership
+  changes never restart the process.
+- **Routing** (`routeThroughXray`): policy-route `mrtt1` into the Xray TUN
+  (table 1911 + FORWARD/MSS, `injectMrttEgress` TUN bridge MTU 1300 with
+  optional outboundTag force-route — csqtt clone); direct mode installs
+  MASQUERADE/FORWARD (the binary runs `-no-nat`, deploy.sh is never used).
+- **Share**: per-client `mrtt://<base64url(nonce||ct||tag)>` over
+  `connect?v=2&host=&peer=&password=&name=` — AES-256-GCM, key
+  `SHA256("mrtt-chiper-key")` (upstream typo preserved), random 12-byte
+  nonce prefix (upstream LegacyMrttLink.kt envelope; unlike csqtt's
+  deterministic IV). Built Go-side (`genMrttLink`); a disabled client gets
+  no link (lucx.400 rule). `mrtt` already rode the OPAQUE_LINK_SCHEMES
+  whitelist (lucx.390); frontend link-label gained the MRTT tag.
+- **Wiring**: model oneof + `Mrtt` const; tunnel registry/All/Valid;
+  runtime delegate; reconcile (single-wins + desired refresh) + tunnel job
+  `/proc/io` traffic; Cores card (`/panel/api/tunnel/mrtt/{status,logs,
+  upload,download,deleteBinary}`, endpoints.ts + openapi regen);
+  client-apply identity cases + triggers; `inboundHasSidecar`/
+  `lucxRuntimeSidecar`/`lucxRoutesThroughXray`/JSON-sub skip lists;
+  frontend schema/form/defaults/multi-user lists (attach/detach/client
+  modals) + i18n keys in all 14 locales.
+- **Packaging**: `bin/pack-sidecars.sh` builds `mrtt-linux-{arch}` from the
+  pinned tag (Go 1.26 < our 1.27.5, CGO_ENABLED=0); release.yml pins +
+  tarball check include it. SourceCraft mirror does not ship it yet (Cores
+  upload path).
+- Tests: `mrtt_test.go` (8) — port follows inbound, CIDR window, argv
+  shape, disabled instance, password derivation/charset/stability, desired
+  JSON enabled-only, link envelope (nonce+tag, non-deterministic), no-host
+  → no link. Gates: go build/vet, tunnel+service suites targeted green,
+  gofumpt clean; frontend typecheck + full unit suite (1838) + vite build
+  green; `npm run gen` regenerated openapi + zod.
+- **E2E gate pending** before any stable tag: live VK/MAX stand run of the
+  panel-rendered config + links (Aitamij's stand, #278).
+
+**lucxVersion:** lucx.424
+
+---
+
+## lucx.423 — merge: Aitamij audit wave #292–#298 + #301 (8 of 10 PRs)
+
+The cross-audit series (#291) by Aitamij — reviewed against upstream
+MHSanaei/3x-ui maintainer feedback (#7696–#7699) — merged to main with merge
+commits (history untouched). Skim review found no Rule-0 red flags; local
+gates on the merged tree: go build/vet, service + tunnel tests, frontend
+typecheck + adapter vitest green.
+
+- **#292** runtime hardening: plugin API deny-list, AWG PostUp under `set -e`,
+  qwdtt routing race + table reset, `/server/getCertHash` in the panel-api
+  blocklist, orphan test isolation.
+- **#293** security: HTML sub pages, plugin archive extraction paths,
+  install/update/cert script hardening (compatibility-breaking bits rolled
+  back per upstream review — e.g. no unconditional enforceHwid on
+  `/awg/:subid`).
+- **#294** backend/tunnel/DB runtime fixes (SQLite dump, amneziawgnet).
+- **#295** frontend HIGH: `vpn://` decoder, WG/AWG form guards, keypair
+  validation, sidecar link-key leak on re-parse.
+- **#296** medium backend: session epoch, locks, upload limits, SQLite pool
+  PRAGMAs (busy_timeout/cache/mmap via ConnectHook), `sqlDB` leak on ping
+  failure.
+- **#297** medium frontend: link parser/generators, rule-form coercion,
+  WS/CSRF races, async cancellation.
+- **#298** LOW cleanup: supportUrl aligned with backend `EnsureURLScheme`,
+  roscomvpn 1 MiB body limit restored.
+- **#301** olcRTC core v0.18.0 + VK Teams (vkteams) provider.
+
+**Held back (comments posted on the PRs):**
+- **#312** — SSRF hardening breaks `TestNodeSync/enrolled_with_admin_token`
+  (31s deadline, enroll never lands while the node-sync-token path passes on
+  the same stand): the new private/loopback dial filter catches the internal
+  panel→node admin-enroll call. Needs an internal-caller exemption before
+  merge.
+- **#299** — mieru 3.41.0 deps PR conflicts with the dependabot wave
+  (go.mod/go.sum/package-lock); asked for a rebase keeping only
+  non-overlapping bumps.
+
+**lucxVersion:** lucx.423
+
+---
+
+## lucx.422 — fix(xray): a Telemt inbound no longer kills the whole Xray config (#300)
+
+Tester report (VozdyxSky, #300, with the root cause already pinpointed):
+enabling a local Telemt inbound put `"protocol": "telemt"` into the generated
+`bin/config.json` — xray-core rejects the unknown protocol (exit 23) and the
+watchdog crash-loops on the same invalid config, taking every other inbound
+down with it.
+
+- `lucxRuntimeSidecar` (the gate `GetXrayConfig` uses to skip sidecars)
+  listed AWG/Naive/tunnels/… but omitted `model.Telemt`, while
+  `inboundHasSidecar` already had it — Telemt was added to the former's
+  siblings but missed this gate. Telemt is a fully standalone process
+  (`runtime/local.go` → `TelemtInstancesFromInbound`, own config render, own
+  port, users from the settings JSON) with no Xray loopback variant, so
+  skipping it in the render is correct everywhere the gate is used (config
+  render, hot-apply guards, live inbounds).
+- Test: `TestGetXrayConfig_ExcludesTelemtInbound` — enabled Telemt + regular
+  VLESS inbound; the generated config must contain the VLESS inbound and no
+  trace of the Telemt one.
+- Healing for affected hosts: disable the Telemt inbound (or update to
+  lucx.422+), then restart Xray.
+
+**lucxVersion:** lucx.422
+
+---
+
+## lucx.421 — chore(deps): dependabot wave merged (9 PRs), storybook a11y closed
+
+The dependabot security-update queue (the "3 vulnerabilities on default
+branch" push banner) is cleared. All merges are merge-commits — main history
+untouched.
+
+- **go:** x/net 0.64.0→0.65.0 (#302), fasthttp 1.82.0→1.83.0 (#303),
+  go-sqlite3 1.14.53→1.14.55 (#306), x/crypto 0.61.0→0.62.0 (#307),
+  klauspost/compress 1.20.5→1.21.0 (#304).
+- **frontend:** react-router 8.5.4→8.5.5 (#309), @hookform/resolvers
+  7.0.16→7.0.21 (#310), i18next 27.2.12→27.2.13 (#311), storybook
+  addon-vitest 11.0.5→11.0.7 (#305).
+- **Closed #308 (addon-a11y 11.0.5→11.0.7):** peer-requires storybook
+  ^11.0.7 while the rest of the family is pinned 11.0.5 → ERESOLVE in every
+  build job (the lucx.412 family lesson). Alert to be fixed by a coordinated
+  family bump, as in lucx.412.
+- #304's first CI run failed xray-e2e on the known
+  `bind: address already in use` parallel-core port race (lucx.419 flake
+  family), not a compress regression; merged after a clean rebase.
+- Local gates on the merged tree: go build/vet, service attach tests,
+  frontend typecheck + vitest smoke green. Full CI watched on main.
+
+**lucxVersion:** lucx.421
+
+---
+
+## lucx.420 — fix(inbounds): client attach/detach accepts AWG and tunnel-sidecar inbounds
+
+The "attach clients" feature silently refused every scope touching a kernel
+AWG inbound (and the multi-user tunnel sidecars): `attachScope`'s protocol
+whitelist (upstream #7243) listed wireguard/amneziawg but never our
+`model.AWG`, `Naive`, `Mieru`, `TrustTunnel`. The frontend meanwhile shows
+the button for them (`isInboundMultiUser`), so the operator picked targets
+and got "inbound N does not support attaching clients" — or, on the clients
+page, the inbounds never appeared as targets at all (local protocol sets).
+The executor was already aware of all four (fillAwgPSK, Email identity,
+applyLocalNaive/Awg, sidecar render-from-DB), so this was an omission, not a
+design decision.
+
+- `attachScope` whitelist gains `model.AWG`, `model.Naive`, `model.Mieru`,
+  `model.TrustTunnel` — the only changed gate; single-add UI
+  (ClientFormModal / ClientBulkAddModal) already treated these as
+  multi-client.
+- `BulkAttachInboundsModal` / `BulkDetachInboundsModal` protocol sets gain
+  `awg`, `naive`, `mieru`, `trusttunnel` so the clients page offers them as
+  targets too.
+- Test: `TestAttachSelectionAcceptsSidecarInbounds` — table over
+  awg/naive/mieru/trusttunnel: candidates list an AWG-family target, explicit
+  attach links 2 clients, the AWG subtest asserts a minted PSK.
+- Single-credential sidecars (anytls, olcrtc, qwdtt, csqtt, masterdns,
+  aivpn, openflux, tproxy, …) stay excluded on purpose — nothing per-client
+  to attach.
+- Gates: targeted service tests + go build/vet + gofumpt clean, frontend
+  typecheck + lint + attach-clients-modal vitest green.
+
+**lucxVersion:** lucx.420
+
+---
+
+## lucx.419 — test(ci): orphan sweep asserts the outcome, not the killer
+
+Follow-up on the lucx.418 CI run: `TestKillStrayTunnelProcessesKillsMatchingName`
+failed with "pid died without the sweep killing it" — on the 2-core race
+runner (~60 parallel package binaries) the helper died between two /proc
+passes without our sweep delivering the SIGKILL (external cleanup, same
+environment as the lucx.411 flake family). `sweepUntilKilled` now asserts the
+behavior the test exists for — a matching helper does not outlive repeated
+sweeps — instead of proving who delivered the kill. Test-only.
+
+Same run also flaked two tests unrelated to LucX code (`discord
+TestGatewayRequestedHeartbeatDoesNotRaceTicker` — websocket flood on an
+oversubscribed runner; `xray-e2e TestTuicFailedRename...` — bind: address
+already in use between parallel cores). Left alone.
+
+**lucxVersion:** lucx.419
+
+---
+
+## lucx.418 — fix(trusttunnel): auth-key-only save no longer generates the prefix it refuses
+
+Tester report (ubuntu 26.04, v3.12.0-lucx.417): creating a TrustTunnel inbound
+with ONLY `clientRandomAuthKey` is refused with "trusttunnel: set either
+client random prefix or auth key, not both" — while the prefix field is empty.
+
+- `EnsureClientRandomPrefix` auto-filled an empty prefix on every save; the
+  auto-generated prefix then tripped `Validate`'s "not both" refusal in the
+  same save. An auth-key-only inbound could never be created.
+- The auto-fill now stays off when an auth key is set (the documented "auth
+  key wins"): an empty prefix stays empty, `Validate` passes and
+  `RenderTrustTunnelRules` emits the auth-key rule alone. Prefix-less configs
+  without an auth key keep getting a generated prefix.
+- Test: `TestEnsureClientRandomPrefixSkipsAuthKey`.
+- Known limitation left as is: the prefix field is readOnly in the form, so an
+  inbound switching FROM a generated prefix TO an auth key still hits the
+  "not both" refusal with no UI way to clear the prefix — needs an explicit
+  Clear affordance if it comes up.
+
+**lucxVersion:** lucx.418
+
+---
+
+## lucx.417 — test(ci): deflake hosts-reorder matchMedia mock + orphan sweep retries
+
+Two red CI jobs blocked the release; both are test-environment robustness,
+no production behavior change.
+
+- **frontend (components):** `hosts-reorder.test.tsx`'s touch-drag test spied
+  on `window.matchMedia` with `{...native(query)}` — object spread drops
+  prototype-side `addEventListener`, and the spy is never restored, so the
+  touch test plus the four after it died with `mql.addEventListener is not a
+  function` on CI (deterministic there, never locally). The spy now returns a
+  complete mock object, and `setup.components.ts` installs the no-op mock
+  whenever the existing `matchMedia` lacks `addEventListener` (not only when
+  absent).
+- **go (race/go-test):** the orphan-sweep tests asserted a single-pass kill;
+  on a starved 2-core runner one /proc pass can transiently fail to read
+  exe/cmdline and return 0 kills (the lucx.411 flake family, seen on
+  99af07b9 with the old full-path matcher too). The kill-assertions now go
+  through `sweepUntilKilled` — retry while the helper lives, 90 s deadline,
+  fail if it dies without the sweep.
+
+Local gates: tunnel go tests green, linux vet green, hosts-reorder +
+theme-system vitest green. CI is the only place both original failures
+reproduce (linux, Node 24, 2-core oversubscription).
+
+**lucxVersion:** lucx.417
+
+---
+
+## lucx.416 — chore(lint): drop the dead socksBridgePass var (CI)
+
+The lucx.415 refactor moved the bridge creds into SocksBridgeAuth's return
+values; the package-level `socksBridgePass` left over from the old once-body
+became unused and golangci-lint (unused) failed the CI gate on main. No
+behavior change.
+
+**lucxVersion:** lucx.416
+
+---
+
+## lucx.415 — fix(audit): five small hardening/correctness items from #272
+
+The #272 audit (the35cm, main @ lucx.399) listed ten items; this closes the
+five that are fully specified and small. The rest (scanguard list pinning,
+staleness status, naive per-client rotation, installer opt-outs, build
+cross-verification) stay open — they are features, not fixes.
+
+- **scanguard `httpFetch` truncation:** read `fetchLimit+1` and error when a
+  source exceeds the 20 MiB cap (`fetchBody`) — a silent line-boundary cut
+  used to install a truncated list as if complete. Test:
+  `TestFetchBodyRejectsOversizedSource`.
+- **naive `SocksBridgeAuth` fail-open → fail-closed:** a crypto/rand failure
+  no longer falls back to the constant `lucx-bridge`; creds come back empty,
+  the hidden Xray socks inbound registers no account (rejects every
+  handshake) and the Caddy upstream auth fails — routed egress closes instead
+  of trusting a public constant on loopback. Tests:
+  `TestSocksBridgeCredsFailClosed` (+ the empty-pass branch in
+  `injectSocksEgress`).
+- **tunnel orphan sweep matches base name + argv[0]** like
+  `killStrayMtgProcesses`: a bin-folder move used to leave the old core
+  holding the inbound port (the doc comment promised this all along). New
+  case: `TestKillStrayTunnelProcessesMatchesAcrossBinFolders` (linux CI).
+- **olcRTC attribution:** LICENSING.md, `tunnel.go` and `olcrtc.go` now name
+  `ghostlane-project/olcrtc` (Apache-2.0, verified upstream) as the shipped
+  binary source — the maintained fork of the archived openlibrecommunity /
+  olcrtc (WTFPL base, relicensed per its terms; provenance in the fork's
+  NOTICE). Matches `bin/pack-sidecars.sh` and the lucx.404 pin.
+- **docker-compose.yml:** commented `2096` sub-port mapping (README default)
+  with a docs pointer; sidecar ports are the operator's business.
+
+Gates: `go test ./internal/lucx/... ./internal/web/service/` targeted green,
+linux `go vet` for the tunnel package, gofumpt clean. Issue: #272 (items 3,
+5, 8, 9, 10 of the checklist).
+
+**lucxVersion:** lucx.415
+
+---
+
+## lucx.414 — fix(tunnel): routed sidecar egress port must not land on the panel's REDIRECT bridge (23990)
+
+Tester report (ubuntu 26.04, v3.12.0-lucx.412): an anytls inbound with
+routeThroughXray never comes up — Xray status carries `config refused:
+inbound "…" cannot bind 127.0.0.1:23990 (tcp): another process holds it`,
+and `ss -tlnp` shows the holder is x-ui itself.
+
+- 23990 TCP on loopback is the panel's own shared REDIRECT→SOCKS bridge for
+  routed sidecars (`startTproxySocksBridge`, `tproxy_socks_linux.go`) — the
+  listener is by design, not a hijack. The bug is in the egress-port
+  allocator: a `routeXrayPort` of 23990 was stored once while the bridge was
+  not listening yet (save before the first reconcile tick, or a host with a
+  widened `net.ipv4.ip_local_port_range`); the hidden socks inbound then
+  binds onto the panel's own listener and the bind guard refuses the whole
+  config. Re-saves kept the port because `takenXrayEgressPorts` only knew
+  other sidecars' ports.
+- `takenXrayEgressPorts` now seeds the taken set with
+  `tunnel.TproxySocksRedirectPort()`: fresh allocations skip 23990 and a
+  stored 23990 is re-allocated on the next inbound save (backend plumbing,
+  not client data — Rule 0 exempt). One choke point covers all callers:
+  anytls, tproxy, naive, olcrtc, mieru, masterdns, trusttunnel, mtproto.
+- Healing on .412 without an update: edit the inbound → routeThroughXray
+  OFF → Save → reopen the form (do not reuse the open modal — the frontend
+  echoes the stale `routeXrayPort` back) → ON → Save.
+- Test: `internal/web/service/inbound_egress_bridge_port_test.go` — a stored
+  bridge port is re-allocated, the taken set contains the bridge port.
+  Debug notes: Pattern 1ah in `.agents/07-debug-tunnels.md`.
+
+**lucxVersion:** lucx.414
+
+---
+
+## lucx.413 — fix(frontend): inbound link previews now apply Hosts like the backend
+
+The inbounds page (QR modal, info modal, export links) projected Host records
+onto externalProxy entries only for mtproto/wireguard/amneziawg/awg, and the
+projection carried just dest+port+remark with forceTls "same". The backend
+subscription applies Hosts to every protocol with the full field set, so a
+vless inbound behind a TLS-terminating reverse proxy showed a broken preview
+(inbound port, security=none, no sni/fp/alpn) while the subscription already
+served the correct link.
+
+- `lib/hosts/host-link.ts`: drop the protocol filter (hostLinksClosed now
+  takes just inboundId+records); hostEndpointsFor carries the full projection
+  (forceTls from host security, fingerprint, cipherSuites, pins, vcn, ech,
+  vlessRoute, hostHeader, path) and honors the host record's port when the
+  address carries no suffix (backend precedence: address suffix, host port,
+  inbound port); withHostEndpoints builds entries without undefined fields.
+- `schemas/protocols/stream/external-proxy.ts`: optional hostHeader and path
+  on ExternalProxyEntry, mirroring the backend's applyEndpointHostPath.
+- `lib/xray/inbound-link.ts`: applyExternalProxyHostPath(Obj) rewrites the
+  host/path params an existing transport already emits (vless/vmess params and
+  obj writers, trojan, shadowsocks — before the SS SIP002 plugin rebuild).
+- Tests: host-link and host-all-excluded re-anchored to the shared behavior
+  (vless now reads Hosts and closes on all-excluded), new golden cases for a
+  tls host on a vless xhttp inbound (link = site front :443, security=tls,
+  sni/fp/alpn, host/path rewritten) and for the hostHeader/path override.
+  Full unit suite green (1813), typecheck + lint clean, vite build green.
+
+**lucxVersion:** lucx.413
+
+---
+
+## lucx.412 — feat(deps): storybook 10.6.9 → 11.0.5 (#287)
+
+Closes #287: the whole storybook family (storybook, addon-a11y, addon-docs,
+addon-vitest, react-vite) moves to ^11.0.5 in one commit — dependabot's
+single-package bump (#287) died on the storybook@11 ↔ @storybook/*@10 peer
+conflict at `npm ci` (ERESOLVE, 10 s into every build).
+
+- Two real migration changes, nothing else: `.storybook/preview.tsx` —
+  the global seed moved out of `globalTypes.theme.defaultValue` into the
+  top-level `initialGlobals` export (SB11 removed `ToolbarArgType.
+  defaultValue`); `@testing-library/{jest-dom,react,user-event}` are now
+  DECLARED devDependencies — they used to arrive transitively through
+  storybook 10's tree, and v11 stopped shipping them, which broke the test
+  imports on a fresh install (a latent package.json bug the migration
+  exposed).
+- Verified on the branch: `npm run typecheck` clean, `npm run build`
+  (panel vite) green, `npm run build-storybook` on v11 green, vitest
+  `--project=unit` 119 files / 1809 tests green.
+- Fresh package-lock (the old lock pinned the family at 10.x and npm could
+  not reconcile the peers on top of it).
+
+**lucxVersion:** lucx.412
+
+---
+
+## lucx.411 — test(tunnel): KillStray helpers fail fast on a dead pid (CI flake)
+
+`waitForProcExe` burned its whole 30 s deadline polling `/proc/<pid>/exe`
+even when the helper had already died — under a starved runner (the merge
+wave ran three Release workflows in parallel) the exec of the copied sleep
+binary lagged or failed outright, and `TestKillStrayTunnelProcesses*`
+failed three times on unrelated PRs (#285/#286 reruns).
+
+- The poll now fails immediately when the pid is gone or a zombie
+  (`/proc/<pid>/stat` state field — the child is unreaped until cleanup),
+  with a message naming the likely cause (noexec tmp dir, OOM).
+- Deadline 30 s → 90 s for genuinely slow exec on loaded runners.
+
+Linux-only test file (//go:build linux): verified by `GOOS=linux go vet`
+and gofumpt; runtime check happens on CI.
+
+**lucxVersion:** lucx.411
+
+---
+
+## lucx.410 — chore(deps): frontend lockfile minimatch 11.0.9 → 11.0.13 (Dependabot alert #35, low)
+
+Transitive bump (glob@14 via storybook tooling, @swagger-api/apidom-reference
+via swagger-ui-react) past the patched range — clears the last open
+Dependabot alert; no importers ship minimatch in the vite bundle. Lockfile
+surgery (delete the entry, npm install re-resolves in-range) since
+`npm update minimatch` does not traverse transitive deps.
+
+**lucxVersion:** lucx.410
+
+---
+
+## lucx.409 — fix(mieru): mierus:// link back to the upstream spec — port in the query only (#213)
+
+The per-client `mierus://` link carried the primary port in the authority as
+well as in the query (a lucx.31x compat attempt for Husi-style parsers that
+skip the query port). ZeroBlock (OpenWrt, sing-box engine) refuses such
+links outright — "В простой ссылке Mieru порты должны быть параметрами
+запроса" — so links generated by current panels failed to import while
+pre-hack links (query-only) kept working on the same router (#213).
+
+- `MieruConfig.ClientLink` (internal/lucx/tunnel/mieru.go): the authority is
+  the bare host again (bracketed for bare IPv6), ports live in the query —
+  the upstream "simple link" dialect from enfein/mieru `pkg/appctl/url.go`.
+  Official mieru clients, Throne, Hiddify and ZeroBlock parse it; the
+  mihomo family keeps consuming the Clash YAML entry (unchanged).
+- Both link parsers (Go `parseMieruLink`, frontend outbound-link-parser)
+  keep accepting authority-port links as input — Husi-style links pasted by
+  hand still import; only what the panel GENERATES changes dialect.
+- Tests: `TestMieruClientLink` and `TestGetSubs_Mieru_HostPort` re-anchored
+  to query-only; parser tests that feed authority-port links stay green
+  (both dialects parse). tunnel + sub + service suites green, frontend
+  typecheck clean.
+
+Issue #213 — the reporter's working server-1 link was the pre-hack
+query-only format; the fix restores exactly that dialect.
+
+**lucxVersion:** lucx.409
+
+---
+
+## lucx.408 — fix(xray): XHTTP+REALITY inbounds are never hot-added through the core API (#241)
+
+After a host reboot the core could start from the persisted config while the
+panel hot-applied the fresh render through the HandlerService API. An
+XHTTP+REALITY inbound added that way came up half-initialized: the listener
+accepted TCP, but the REALITY state machine never answered — clients timed
+out at ~1 s with no Reality lines in the log, and a full `systemctl restart
+x-ui` fixed it (#241). The same dead handler hits any runtime change that
+re-adds such an inbound through the API.
+
+- `hotApplyNeedsFullRestart` (new LucX guard, `hot_apply_guards.go`): a hot
+  diff that ADDS an inbound with `network: xhttp` or `security: reality`
+  (raw `streamSettings` probe of every `AddedInbounds` entry) is declared
+  unsupported. The LUCX-HOOK in `applyHotConfig` returns `hotUnsupported`,
+  and the caller falls through to a full Xray restart — the same pattern as
+  the TUIC ordinary-removal guard and the awgo-outbound force-restart lesson
+  (awg_outbound.go: "hot-apply said no restart needed but it did not work").
+- User-only diffs on already-running handlers still hot-apply: the bug is
+  in building the handler through the API, not in AlterInbound on a live
+  one.
+- Tests (`hot_apply_guards_test.go`): xhttp+reality / reality-over-tcp /
+  plain-xhttp additions → restart; plain vless and user-only diffs → hot;
+  removed+re-added (an edit) → restart; malformed JSON → hot (fail-open).
+  Guard unit test green; the full service-package suite on the Windows dev
+  box flakes randomly (port races between real test cores — different
+  random set at the pre-change baseline, incl. the same tests), so CI on
+  Linux remains the gate for it.
+
+Issue #241 — fix implements the reporter's option 1 (restart on changes to
+streamSettings/reality/xhttp inbounds instead of hot-applying).
+
+**lucxVersion:** lucx.408
+
+---
+
+## lucx.407 — fix(naive): ACME site address leads with the catch-all :443 (#276)
+
+A naive inbound with `useAcme: true` rendered the site address as the bare
+hostname, so Caddy inserted an implicit host matcher. The naive client's
+CONNECT carries the **target** host (`api.ipify.org:443`), not the proxy
+host — the matcher rejected it before `forward_proxy` ran: Caddy logged the
+CONNECT as `msg:"NOP"`, `user_id:""`, never dialed the target, and the
+client saw `padding type: None` / "Connection immediately closed"
+(klzgrad/naiveproxy#639). The manual-TLS branch already rendered
+`:443, "domain"` and worked — only the ACME branch was broken.
+
+- `writeSite` ACME branch now prepends `":443"` before the domain token;
+  the domain second still drives automatic certificate management (Caddy
+  learns it from the site address). Upstream/ArchWiki pattern
+  (`:443, my.domain:443`), verified live on an affected ACME host by the
+  reporter: `padding type: Variant1`, tunnel IP = server IP, and ACME
+  issuance keeps working.
+- Validation already pins UseAcme to port 443, and the gateway resolves
+  ACME to the panel cert files before `RenderSite` (gatewaySiteBlock), so
+  the new catch-all only ever lands in the standalone Caddyfile — the
+  gateway's l4chan SNI-mux site is untouched.
+- `TestRenderCaddyfileAcme` inverted: it asserted the broken
+  hostname-only address ("must not add a bare :443") and now requires
+  `:443, "domain" {`. Full tunnel suite green, build + vet clean.
+
+Issue #276 — audit, root cause, repro and live verification by the
+reporter; the fix itself is three lines.
+
+**lucxVersion:** lucx.407
+
+---
+
+## lucx.406 — fix(scanguard): whitelist holes carved out of blocked prefixes (#271)
+
+`Collect` dropped a blocked prefix only when a whitelist entry was broader
+than or equal to it (`coveredBy`). A narrower whitelist prefix strictly
+inside a blocked one was silently ignored — the whole block stayed in the
+DROP set and clients in the whitelisted subrange lost connectivity (issue
+#271, code-level audit by XaksFlaX).
+
+- `subtractPrefix`: carves whitelisted holes out of a blocked prefix and
+  returns the remaining coverage as maximal merged pieces (/16 − /24 →
+  8 prefixes, not 255 /24s). Descends only into children containing a hole,
+  so the cost is hits × depth, not the address space.
+- `subtractBudget` (512): a split that would exceed the cap keeps the whole
+  blocked prefix (the pre-406 behavior) — fragmented holes (hundreds of
+  scattered /32s) must not explode into an ipset split storm. Fail-safe by
+  design: one broad drop beats thousands of fragments.
+- `coveredBy` keeps its fast path (broader/equal ⇒ drop whole block); the
+  old "partial overlaps are kept" comment now points at subtractPrefix —
+  CIDR pairs are either disjoint or nested, there is no third case.
+- Both firewall backends consume `Collect` output, so ipset and nft paths
+  get the carved lists with no changes of their own.
+- Tests (`whitelist_overlap_test.go`): the #271 repro (/16 − /24 → 8 exact
+  pieces + per-/24 coverage check), an exact /30 walk, IPv6 (/126 − /128),
+  disjoint whitelist untouched, /8 − /24 = 16 pieces, and the budget case
+  (256 scattered /32 holes in a /16 → whole block kept). Full scanguard +
+  awg + tunnel suites green; gofumpt clean.
+
+**lucxVersion:** lucx.406
+
+---
+
+## lucx.405 — PR merge wave: olcRTC DION/ktalk UI + dependency refresh
+
+Ten PRs merged to main; the dev channel carries them all.
+
+- **#275 (Aitamij)** — olcRTC gains **dion** and **ktalk** in the panel: the
+  Zod schemas, the inbound form and the Tunnels card expose them; the Go
+  transport/provider matrix (`olcrtcTransportOK`, `CoerceOlcrtcTransport`,
+  `Validate`) accepts dion (vp8channel only) and ktalk (datachannel only);
+  tests extended; the CI provider smoke adds both (ktalk/salutejazz pinned to
+  datachannel); `qwdtt-subnet.patch` re-anchored against the v1.5.1 tree
+  (hunk offsets only — the 10.68.66.1/16 substance is unchanged).
+- **Dependencies** (dependabot): x/crypto v0.61.0 (#279), klauspost/compress
+  v1.20.2 in caddylucx (#274), fasthttp v1.82.0 (#283), modelcontextprotocol
+  go-sdk v1.9.1 (#284), antd v6.7.3 (#282), react-router v8.5.4 (#286),
+  @noble/ciphers v2.5.0 (#288), react-query-devtools v5.108.7 (#285).
+- **Closed by dependabot as obsolete**: x/sys (#280), x/text (#281) — the
+  versions already arrived transitively with #279.
+- **Deferred**: storybook 11 (#287) — the major bump breaks the frontend
+  build; needs the upstream migration guide. Dev-only, never ships.
+
+Known CI flake surfaced by the wave: `TestKillStrayTunnelProcesses*` times
+out at 30 s under runner load and failed go-test on three unrelated npm PRs
+(#285/#286 and one rerun) — every rerun passed. Backlog: widen the deadline
+or retry once in the test.
+
+**lucxVersion:** lucx.405
+
+---
+
+## lucx.404 — upstream bump: Phobos 1.5.0, olcRTC 0.17.0, qWDTT 1.5.1, AIVPN 1.3.3, OpenFlux 0.17.1, telemt 3.5.17, mtproto.zig 1.15.7, caddy 2.11.9 / l4 0.1.3 / naive2
+
+All sidecar pins moved to the latest stable upstream releases (operator
+request, 12.12.2026).
+
+- **wgobfs / Phobos** `22aedefd` → **1.5.0** (`82607524`): panel-side fixes in
+  the fork (socks5 credentials always required, spawn recovery, WARP rollback);
+  the C core INI contract (`mode/target/key/masking/media-*`/`max-dummy`/
+  `idle-timeout`) is unchanged, new keys (`obfuscate-bytes`, `in-timeout`,
+  `threads`) are additive with defaults — `wgo.go` renderers need no edits.
+  `obfuscation.h` unchanged, the zig `avx512f,evex512` sed stays valid.
+  Pins updated in both `bin/pack-sidecars.sh` and `.github/workflows/release.yml`.
+- **olcRTC** `42dd44d2` (v0.15.1) → **v0.17.0** (`00189eff`): adds DION + ktalk
+  providers and jitsi relay/keepalive fixes; OLC2 wire, srv YAML schema and the
+  `olcrtc://` grammar unchanged — the panel's RenderYAML/ClientURI need no
+  edits. CI smoke still asserts the six panel providers are accepted.
+- **qWDTT** `7345d565` (v1.4.5) → **v1.5.1** (`81179e54`): upstream answers VK
+  closing anonymous call joins (02.12.2026) — the account/VK-Teams credential
+  paths live in the Go client; `./server` argv (`server/main.go`) is unchanged,
+  and `qwdtt-subnet.patch` applies clean to the new tree (test-applied).
+- **AIVPN** v1.3.1 → **v1.3.3**: per upstream notes the 1.3.x wire format,
+  connection keys and server configuration are unchanged (1.3.3 is desktop
+  clients + web panel); asset names identical.
+- **OpenFlux** `4f9c786c` (v0.13.0) → **v0.17.1** (`f492a1a3`): the `.conf`
+  contract (Role/Mode/Codec/EncryptionKeyFile/CookieStore/URL + `[Transport]`
+  Type/Priority/URL/Dial/Listen) and the `openflux://v1` envelope are
+  unchanged; v0.14–v0.17 are transport-speed / direct-first-carrier work.
+  Stored `.conf` values stay valid; `Bonding =` now logs "no longer supported".
+- **telemt** `61afd6c7` (3.5.15) → **3.5.17** (`66708d28`): strict config keys
+  are opt-in (`general.config_strict`), so the rendered TOML keeps loading.
+- **mtproto.zig** v1.15.4 → **v1.15.7** (still Zig 0.16.0 build).
+- **Caddy trio** — caddy `v2.11.7` → **v2.11.9**, caddy-l4 `4ad6aec1` →
+  **v0.1.3** (tagged), forwardproxy `c096d6a0` (v2.11.7-naive) → **naive2**
+  (`e747854e`) in BOTH xcaddy paths (arm64 caddy-naive + caddy-layer4):
+  v2.11.9 finally carries `caddyhttp.IdleTimeoutsFromContext`, so the naive2
+  source builds against the tag and every arch now runs the same source as the
+  amd64 prebuilt tarball. `caddylucx/go.mod` follows (build + vet green).
+
+Vendored amd64 cores that ship in the tarball were rebuilt from the new pins
+(`third_party/sidecars/linux-amd64/*.gz`): **olcrtc**, **qwdtt** (+subnet
+patch), and **mieru**/**mieru-client** — the mieru gz were still on v3.39.0
+while the script already pinned v3.40.0, the exact stale-vendored trap of
+issue #183. AIVPN masks stay vendored from v1.2.0 (the 1.3.x releases ship no
+`masks.tar.gz`; arch-independent JSONs unchanged).
+
+**lucxVersion:** lucx.404
+
+---
+
+## lucx.403 — scanguard: Collect returns a stable order (CI flake)
+
+`Collect` ranged over the blocked-prefix map, so the returned v4/v6 slices
+came back in map order — `TestCollect/whitelist_source_subtracts_from_blocklist`
+asserts `v4[0]` and failed roughly half the runs (locally, and on CI: the
+race and go-test jobs of the lucx.402 push). The ipset restore sorts its own
+body, so only the function's output was unstable.
+
+- Sort both slices by `netip.Prefix.Compare` before returning; the installed
+  set is unchanged, only the order callers see. The test's expectation now
+  pins the ascending order.
+- `go test ./internal/lucx/scanguard/ -count=8` green.
+
+**lucxVersion:** lucx.403
+
+---
+
+## lucx.402 — contract cell for SupportsAnytlsUsers + toolchain/x/net bump (govulncheck)
+
+CI on main went red right after lucx.401: `TestMasterNodeContract` requires
+every exported `runtime.Remote` method to have a contract cell, and
+`govulncheck` picked up the Go vulnerabilities published on 10–11.12.
+
+- `node_contract_test.go`: a cell for `SupportsAnytlsUsers` — an error-free
+  read of the node's caps header is the contract; the boolean follows the
+  node's own AnyTLS binary, so the cell does not assert it (the contract
+  node serves the production router, whose caps depend on the host).
+- go.mod: toolchain `go 1.27.5`, `golang.org/x/net v0.64.0` (+`x/crypto
+  v0.60.0`) — closes GO-2026-7052/7051 (x/net) and GO-2026-7049/7039/7038/7037
+  (net/http, mime/multipart, encoding/json of go1.27.4). Every workflow reads
+  the toolchain from `go-version-file: go.mod`, so CI / release / mutation
+  pick 1.27.5 with no workflow edits.
+- `TestMasterNodeContract` green under 1.27.5; build + gofumpt clean. Full
+  local Windows runs keep hitting the known TempDir-cleanup flake only.
+
+**lucxVersion:** lucx.402
+
+---
+
+## lucx.401 — node-hosted AnyTLS gets revocable per-user passwords (authSeed minted on reconcile)
+
+Follow-up to lucx.400 / Known Issue #9, on the maintainer's go-ahead. A
+node-hosted AnyTLS inbound never had an `authSeed` (`ensureNodeAuthSeed`
+covers naive / mieru / TrustTunnel only, and an inbound adopted from the node
+gets no seed at all), so every link the master served for it carried the
+shared password, which nothing revokes.
+
+- **Mint on reconcile (`ReconcileNode`):** a seedless node-hosted AnyTLS
+  inbound is pushed with a fresh `authSeed`, and the master keeps it only
+  after the node took the push (`keepNodeAnytlsSeed`, compare-and-swap on the
+  settings it was minted from). A refused push leaves the subscription on the
+  shared password; the next tick retries with a new seed. `ReconcileNode`
+  runs on a dirty node, so the traffic-sync job marks one dirty
+  (`NodeNeedsAnytlsSeed`) while a capable node still holds a seedless AnyTLS
+  inbound — the seed lands within a tick or two, no operator action.
+- **Gated by a node capability:** the node advertises `anytls-users` in
+  `X-3x-Node-Caps` (`ConfigEnvelopeMiddleware`) only when its AnyTLS binary
+  takes `-users-file`. An older build or a binary without it never gets a
+  seed — it would serve only the shared password, and minting anyway would
+  hand out dead links.
+- **No issued link stops working:** the node's users file carries BOTH
+  derivations per client (`AnytlsUser.SeedlessPassword`) — the seed-derived
+  line the master's subscription hands out, and the node's own one its
+  subscription issued before the seed arrived. Both vanish when the client is
+  switched off. The overlay maps both password hashes to one user
+  (`loadUsers`), so traffic and online state stay per client.
+- **Adoption keeps the seed:** a snapshot fetched before the seed push landed
+  no longer overwrites the master's settings with a seedless copy
+  (`PreserveAuthSeed` on the adopted settings) — that would have rotated
+  every per-user password on the next tick.
+- `buildInboundForNodePush` stays verbatim
+  (`TestNodePushCarriesSettingsVerbatim` is the tripwire): the seed rides the
+  wire copy only.
+- **Hardening found on the way:** `SetAuthSeed` / `EnsureAuthSeed`
+  (`tunnel/auth.go`) no longer replace settings that are not a JSON object
+  with the seed alone — the blob comes back untouched and `changed` is false
+  (a node can send such a blob; `ensureNodeAuthSeed` benefits too).
+- **Operator-visible:** on a node that advertises the cap the AnyTLS sidecar
+  restarts once when the seed lands (its users file changes), and the
+  master's subscription switches that inbound's links from the shared
+  password to per-user ones at the next fetch. Old shared links and links
+  from the node's own subscription keep working. Nodes on lucx.400 and older
+  are untouched.
+- Tests: tunnel `TestAnytlsUsersSeededKeepsSeedlessLine`; middleware
+  `TestConfigEnvelopeMiddleware_AnytlsUsersCap`; service
+  `TestReconcileNode_SeedsAnytlsOnCapableNode`,
+  `TestReconcileNode_NoAnytlsSeedWithoutCap`,
+  `TestReconcileNode_AnytlsSeedKeptOnlyAfterNodeTookIt`,
+  `TestReconcileNode_NoAnytlsSeedForUnparseableSettings`,
+  `TestKeepNodeAnytlsSeed_SwapsOnlyTheMintedRow`,
+  `TestNormalizeLucxSidecarsOnUpdate_KeepsPushedAnytlsSeed`,
+  `TestSetRemoteTraffic_KeepsAuthSeedOverStaleSnapshot` and the no-seed
+  control; tunnel `TestEnsureAuthSeed_LeavesUnparseableSettingsAlone`. The
+  adoption test was mutation-checked (dropping the preserve hook fails it).
+- **Not verified on a live master + node stand** (Windows dev host): the
+  round-trip is covered against a fake node panel; the one-time sidecar
+  restart and the subscription switch need a Linux stand run.
+
+**lucxVersion:** lucx.401
+
+---
+
+## lucx.400 — AnyTLS: a switched-off client no longer gets the shared password from the subscription
+
+Tester report (Андрей, 10.12.2026, lucx.399): a client expired, the toggle went
+off, and after re-adding his subscription to Prizrak-Box "almost every
+connection still works" — AnyTLS among them, for the third time after
+lucx.342 / lucx.366 / lucx.369.
+
+- **Cause:** `genAnytlsLink` asked `anytlsClientPassword` for the client's own
+  password and kept the shared inbound password whenever that came back empty.
+  Empty also means "this client is disabled or no longer attached", so a
+  switched-off client's subscription carried `anytls://<shared password>@…` —
+  the one credential the server never revokes. Every earlier fix revoked the
+  per-user password on the server and held only until the client's next
+  subscription refresh (auto-update interval, or re-adding the sub), which
+  re-armed him with a fresh shared-password link. Naive, mieru, TrustTunnel
+  and wgosocks already returned no link for a disabled client; AnyTLS was the
+  last per-client sidecar without that check. The same path handed the shared
+  password to a client frozen by the IP limit.
+- **Fix:** `genAnytlsLink` returns no link for a named client that is disabled
+  or not attached to the inbound, before the shared fallback. An empty email
+  (operator export of a single-credential inbound) and enabled clients are
+  unchanged. Rule 0: no issued credential changes.
+- **Still open (not changed here, see Known Issue #9):**
+  - node-hosted AnyTLS inbounds are seedless (lucx.375), so their links carry
+    the shared password — a link cached before the disable keeps working there
+    until the profile is refreshed (closed in lucx.401);
+  - single-credential tunnels (olcRTC, qWDTT, CSQTT, tproxy, OpenFlux) have
+    nothing per client to revoke: a disabled client keeps a cached link.
+- Tests: `TestGetSubs_Anytls_DisabledClientGetsNoLink` (users-file binary and
+  old binary: a disabled client gets no `anytls://`, the other client keeps
+  his link). `go test ./internal/sub/` green, vet + gofumpt clean.
+
+**lucxVersion:** lucx.400
+
+---
+
+## lucx.399 — scanguard: an explicitly cleared whitelist survives the refresh
+
+Tester report (lucx.397): clearing the whitelist sources in the UI and saving
+with blocklists only worked until the next auto-refresh — the default RU
+whitelist (kort0881) came back and was applied again.
+
+- **Cause:** `SaveAndApply` persisted the operator's empty list correctly
+  (`"[]"`), but `LoadConfig` only accepted a saved list when it was
+  non-empty, so the empty value fell through to `DefaultWhitelistSources` on
+  every read (the 6 h reconcile tick, ForceRefresh, Status).
+- **Fix:** `LoadConfig` distinguishes an absent/corrupt key (a pre-lucx.397
+  panel after update — keeps the default) from the key present — the saved
+  list, empty included, wins. `"null"` stays treated as corrupt (a hand-made
+  row, not a UI save).
+- Tests: `TestScanguardLoadConfigWhitelistSourcesBackfill` gains the
+  "saved empty list stays empty" case; the other three keep their contract.
+
+**lucxVersion:** lucx.399
+
+---
+
+## lucx.398 — TrustTunnel in the Clash profile (Prizrak-Box, mihomo 1.19.21+)
+
+Tester report: Prizrak-Box parses RosPanel's TrustTunnel fine but not LucX's, and
+Zwift (UDP) works through RosPanel's TrustTunnel but not LucX's. Root cause was
+the delivery path, not the server: Prizrak-Box is a mihomo fork (Prizrak-Core),
+RosPanel hands it a Clash profile with `type: trusttunnel, udp: true`, while
+LucX's Clash export skipped TrustTunnel inbounds entirely (`buildProxy`
+default) and the base64 branch carries the `tt://?` deep link the Prizrak parser
+does not read. The LucX endpoint (official AdGuard binary) already tunnels
+UDP — `_udp2` and SOCKS5 UDP ASSOCIATE in `socks5_forwarder.rs` — and the
+hidden Xray socks bridge is generated with `"udp": true`, so once the profile
+arrives intact, TCP+UDP (Zwift riders) work with no server change.
+
+- **`SubClashService.buildTrustTunnelProxy`**: TrustTunnel branch in
+  `buildProxy` (next to the mieru hook) emitting
+  `{type: trusttunnel, server, port, username, password, sni, alpn: [h2], client-fingerprint: chrome, udp: true}` —
+  the same HMAC pair the `tt://` link carries. HTTP/2 mode only: an http3
+  inbound stays off the profile (mihomo h3 trusttunnel unverified).
+- **Version floor** (`clashTrustTunnel`): mihomo/Prizrak-Core/clash.meta named
+  core < 1.19.21 and pre-floor clients (CMFA < 2.11.24, FlClash < 0.8.93,
+  Verge Rev < 2.4.7, Mihomo Party < 1.9.3) keep a clean profile; clients that
+  name no core keep the ungated behavior (same as mieru/AWG).
+- **Clash auto-detect**: default UA regex `(?i)(clash|mihomo|rabbit-hole)` now
+  also matches `prizrak` — the new `prizrak-box/…` UA form never hit the Clash
+  branch (the old `Clash-Meta/Prizrak-Box` form did). The SubClash service now
+  sees the request User-Agent (per-request copy field set in the controller).
+- **External subscription UA note** (no code): fetching a RosPanel sub with
+  the default `v2rayNG/1.8.5` returns only the links that UA parses — the
+  `tt://` link rides only Throne ≥1.2.0 / Exclave / LxBox / Shadowrocket /
+  empty-UA branches. Verified live: `Throne/1.2.0` fetch returns all 5 links.
+  Set the "external subscription User-Agent" setting to `Throne/1.2.0` when a
+  provider gates its body by UA; empty UA breaks 3x-ui HWID donors (404).
+- Tests: gate table (core-named, client floors, unknown UA), `versionAtLeast`,
+  dispatch (entry fields), old-core/http3 skips, and a DB-seeded `GetClash`
+  end-to-end (Prizrak UA sees `type: trusttunnel`, mihomo/1.19.20 does not).
+  `internal/sub` + `internal/lucx/...` green, vet clean, frontend typecheck.
+
+**lucxVersion:** lucx.398
+
+---
+
+## lucx.397 — Scanner Guard: RU whitelist URL sources (kort0881/russia-whitelist)
+
+Chat feedback: users under RU mobile whitelisting reported legit clients
+being dropped — the default blocklist bundle includes RU government/antiscanner
+ranges, so a mobile client from such a subnet hit the DROP rules as a false
+positive.
+
+- **scanguard.Config.WhitelistSources** (`whitelistSources`): fetched like
+  blocklist Sources and subtracted from the blocklist before install, merged
+  with the static `Whitelist` entries. Any whitelist source failure aborts the
+  refresh — fail-safe keeps the previous sets instead of re-dropping the
+  subnets it covered. Shared fetch path (`fetchPrefixList`) for both kinds.
+- **DefaultWhitelistSources** = the community snapshot
+  `kort0881/russia-whitelist` `data/upstream/cidrwhitelist.txt` (~30k CIDR,
+  `#`-comment header the parser already skips). Fits both backends: ipset is
+  subtraction-only (no rule growth), nft interval sets see the blocklist
+  after subtraction.
+- **Service**: new setting key `scanguardWhitelistSources`; a saved non-empty
+  list wins, a missing/null key (pre-397 panels) keeps the default after
+  update; Status carries it, persist round-trips it.
+- **UI**: ScanguardPage gains a `whitelistSourcesText` field (same http-list
+  validation); 2 new keys in all 14 locales; api-docs examples updated,
+  openapi.json regenerated + synced into docs/public.
+- Tests: Collect subtracts via a URL whitelist and aborts on a dead whitelist
+  source; DefaultConfig carries the default; service backfill (missing/null/
+  saved) covered with DB tests. scanguard + service suites green.
+
+**lucxVersion:** lucx.397
+
+---
+
+## lucx.396 — hot-apply: no identical re-persist, REALITY inbound hot-add blocked (#241)
+
+Issue #241 (maxslon133): after a host reboot the panel rewrote config.json
+right after Xray started; Xray-core 26.x's own config watcher hot-applied the
+change, and the VLESS XHTTP+REALITY inbound came up accepting TCP but never
+completing a handshake (no REALITY log lines) until a full `x-ui` restart.
+
+- **hot_diff.go**: the new-inbound branch of `diffInbounds` now forces a full
+  restart for a brand-new REALITY inbound — a gRPC AddInbound reports success
+  but does not reliably build the REALITY authenticator for a fresh handler.
+  Same failure class and pattern as the existing TPROXY guard (confirmed on a
+  real box, same comment) and the existing-inbound REALITY guard.
+- **process.go**: `PersistConfig` skips the write when the snapshot is
+  byte-identical to the file on disk. The empty-diff reconcile path used to
+  re-persist an unchanged config on every panel start, bumping the mtime and
+  feeding Xray's file watcher at the worst possible moment. A genuinely
+  changed config still rewrites (operator hand-edits included).
+- Tests: `TestComputeHotDiff_NewRealityInboundNeedsRestart` (#241 repro),
+  `TestPersistConfigWritesCurrentSnapshot` extended with the identical-write
+  skip + real-change rewrite observable via mtime.
+- #241 answered with the diagnosis and asked to verify on dev-latest; #213
+  already carried the sing-box-subscription feature answer.
+
+**lucxVersion:** lucx.396
+
+---
+
+## lucx.395 — AWG module detection: signed .ko without the version suffix (#261)
+
+Issue #261 (Debian 6.1, secure-boot signing): DKMS installs the signed module
+as bare `amneziawg.ko`, but all three artifact lookups in
+`bin/install-awg-module.sh` matched only `amneziawg.ko.*` — the script then
+failed the stamp check ("ожидается 3.1.20261113-02") although the module was
+built and installed.
+
+- `-name 'amneziawg.ko' -o -name 'amneziawg.ko.*'` at all three sites: the
+  early skip check (~line 456), `install_built_ko`'s source lookup (~787),
+  and the post-install stamp verification (~811). `modinfo -F version` reads
+  the stamp from the bare name equally well, so the pin logic is unchanged.
+- Issue #261 closed with the fix commit; #229 answered and closed (qWDTT
+  already ships as a tunnel sidecar); #239/#256/#228 asked for specifics.
+
+**lucxVersion:** lucx.395
+
+---
+
+## lucx.394 — Host Rule Override reaches the kernel-AWG Endpoint
+
+Chat feedback (.393, "ядерный awg"): an enabled rule in /panel/hosts (on the
+inbound or on a client) never changed the Endpoint of a kernel-AWG config —
+neither address nor port. Native amneziawg/wireguard already followed it.
+
+- **Backend `/awg/{subId}`** (.conf + `?format=vpn`): `SubAwgService.GetAwg`
+  now fans out one conf per endpoint with the same tier logic as raw links —
+  `selectHostEndpoints` (client binding → client group → inbound hosts),
+  fail-closed when the inbound has enabled hosts and all are excluded from
+  `raw`. No hosts → the inbound's own address/port, byte-identical to before.
+  `BuildAwgClientConf` gained an `endpointPort int` (blank host port inherits
+  the inbound port); the raw-link path passes the endpoint port through.
+- **Client card (QR/Info, "AWG config")**: `buildAwgClientConfig` takes an
+  optional `HostEndpoint` (dest/port/remark), and both modals fan
+  `kernelAwgConfigs` through `tunnelConfigEndpoints` — one panel per host
+  endpoint, same shape the native amneziawg card already had.
+- **Inbounds page**: `awg` joined `HOST_LINK_PROTOCOLS`
+  (host-link.ts), so `withHostEndpoints`/`hostLinksClosed` apply to it, and
+  `genAwgConfigs` fans out per externalProxy endpoint (same
+  `tunnelEndpoints`/`tunnelPeerRemark` helpers as wireguard). Remark format
+  without hosts is unchanged (`remark-N`).
+- Tests: `TestGetAwg_HostEndpoints` (hosts replace endpoint, client binding
+  narrows, all-excluded fails closed, no-hosts fallback) in
+  `internal/sub/awg_service_test.go`; frontend `tunnel-host-endpoints.test.ts`
+  covers genAwgConfigs fan-out/fallback and buildAwgClientConfig per endpoint.
+  `go test ./internal/sub/ ./internal/web/service/` (AWG suites green; the 4
+  full-package failures are the known parallel-DB flakes, pass isolated),
+  typecheck + lint + unit vitest green (language-scope failure pre-exists on a
+  clean tree).
+
+**lucxVersion:** lucx.394
+
+---
 
 ## lucx.393 — Scanner Guard: дефолтные списки, ipset из скриптов, счётчик дропов, логи
 
@@ -9065,3 +10306,4 @@ TestProcLogWriterQwdttRingKeepsAllEchoKeepsErrors (go test
 ./internal/lucx/... green; parser pkg blocked by local AV flake, no deps).
 
 lucxVersion: lucx.345
+

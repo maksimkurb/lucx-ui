@@ -26,15 +26,16 @@ import (
 )
 
 type GatewayApplyRequest struct {
-	Selected   []int             `json:"selected"`
-	Steal      []int             `json:"steal"`
-	PublicHost string            `json:"publicHost"`
-	UFW        bool              `json:"ufw"`
-	HidePanel  bool              `json:"hidePanel"`
-	HideNaive  []int             `json:"hideNaive"`
-	Inside     []int             `json:"inside"`
-	Paths      map[string]string `json:"paths"`
-	SNI        map[string]string `json:"sni"`
+	Selected     []int             `json:"selected"`
+	Steal        []int             `json:"steal"`
+	PublicHost   string            `json:"publicHost"`
+	UFW          bool              `json:"ufw"`
+	HidePanel    bool              `json:"hidePanel"`
+	HideNaive    []int             `json:"hideNaive"`
+	NaiveCoverID int               `json:"naiveCoverId,omitempty"`
+	Inside       []int             `json:"inside"`
+	Paths        map[string]string `json:"paths"`
+	SNI          map[string]string `json:"sni"`
 }
 
 type GatewayPreviewResult struct {
@@ -146,7 +147,7 @@ func (s *InboundService) GatewayApply(gatewayID int, req GatewayApplyRequest) er
 	}
 	// Check the proposed group before applyNaiveMoves writes to the database.
 	preflightRows := tunnel.BuildPreview(gw.Port, host, others, binds...)
-	if err := validateNaiveOnSite(byID, preflightRows, selected, req.HideNaive); err != nil {
+	if err := validateNaiveOnSite(byID, preflightRows, selected, req.HideNaive, req.NaiveCoverID); err != nil {
 		return err
 	}
 	if err := applyNaiveMoves(byID, tunnel.PlanNaivePublic(gw.Port, others)); err != nil {
@@ -158,7 +159,7 @@ func (s *InboundService) GatewayApply(gatewayID int, req GatewayApplyRequest) er
 			return common.NewError("gateway: pick Cover to hide a protocol inside the site")
 		}
 	}
-	if err := hideNaiveOnSite(byID, rows, selected, req.HideNaive); err != nil {
+	if err := hideNaiveOnSite(byID, rows, selected, req.HideNaive, req.NaiveCoverID); err != nil {
 		return err
 	}
 	routeSelected := map[int]bool{}
@@ -245,7 +246,7 @@ func (s *InboundService) GatewayApply(gatewayID int, req GatewayApplyRequest) er
 		cfg.PanelRoutes = routes
 	}
 	siteHost, _ := selectedSiteHost(rows, selected)
-	insidePath, err := applyInside(byID, rows, inside, req.Paths, siteHost)
+	insidePath, err := applyInside(byID, rows, selected, inside, req.Paths, siteHost)
 	if err != nil {
 		return err
 	}
@@ -675,21 +676,25 @@ func gatewayHost(id int, row tunnel.PreviewRow, inside bool, site, path string) 
 	return h
 }
 
-// applyInside parks WS/HTTPUpgrade behind the Cover path and records the path
-// used for the subscription host. Cover settings are mutated in memory; the
-// caller saves them with the rest of the snapshot.
-func applyInside(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, inside map[int]bool, paths map[string]string, site string) (map[int]string, error) {
+// applyInside parks WS/HTTPUpgrade/XHTTP/SplitHTTP behind the selected Cover
+// path and records the path used for the subscription host. Cover settings are
+// mutated in memory; the caller saves them with the rest of the snapshot.
+func applyInside(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, inside map[int]bool, paths map[string]string, site string) (map[int]string, error) {
 	out := map[int]string{}
 	if len(inside) == 0 {
 		return out, nil
 	}
 	var cover *model.Inbound
 	for _, row := range rows {
-		if row.Protocol == string(model.Cover) {
-			if ib := byID[row.InboundID]; ib != nil {
-				cover = ib
-				break
-			}
+		if row.Protocol != string(model.Cover) {
+			continue
+		}
+		if selected != nil && !selected[row.InboundID] {
+			continue
+		}
+		if ib := byID[row.InboundID]; ib != nil {
+			cover = ib
+			break
 		}
 	}
 	if cover == nil {
@@ -706,7 +711,11 @@ func applyInside(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, inside m
 			path = strings.TrimSpace(paths[strconv.Itoa(id)])
 		}
 		if path == "" || path == "/" {
-			path = "/" + random.NumLower(12)
+			if existing := strings.TrimSpace(row.Path); existing != "" && existing != "/" {
+				path = existing
+			} else {
+				path = "/" + random.NumLower(12)
+			}
 		}
 		dest := fmt.Sprintf("127.0.0.1:%d", row.NewPort)
 		next, err := tunnel.AppendCoverRoute(cover.Settings, path, dest)
@@ -714,7 +723,7 @@ func applyInside(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, inside m
 			return nil, err
 		}
 		cover.Settings = next
-		ib.StreamSettings = tunnel.SetPlainPath(ib.StreamSettings, path)
+		ib.StreamSettings = tunnel.SetPlainPathWithHost(ib.StreamSettings, path, site)
 		out[id] = path
 	}
 	return out, nil
@@ -729,13 +738,13 @@ func previewRow(rows []tunnel.PreviewRow, id int) tunnel.PreviewRow {
 	return tunnel.PreviewRow{}
 }
 
-func hideNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, ids []int) error {
+func hideNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, ids []int, naiveCoverID int) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	host, cover := selectedSiteHost(rows, selected)
-	if host == "" {
-		return common.NewError("gateway: pick Cover or WEB proxy to hide Naive behind 443")
+	host, cover, err := selectedNaiveSiteHost(rows, selected, naiveCoverID)
+	if err != nil {
+		return err
 	}
 	db := database.GetDB()
 	for _, id := range ids {
@@ -751,13 +760,13 @@ func hideNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, sele
 	return nil
 }
 
-func validateNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, ids []int) error {
+func validateNaiveOnSite(byID map[int]*model.Inbound, rows []tunnel.PreviewRow, selected map[int]bool, ids []int, naiveCoverID int) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	host, cover := selectedSiteHost(rows, selected)
-	if host == "" {
-		return common.NewError("gateway: pick Cover or WEB proxy to hide Naive behind 443")
+	host, cover, err := selectedNaiveSiteHost(rows, selected, naiveCoverID)
+	if err != nil {
+		return err
 	}
 	if !cover {
 		return nil
@@ -853,6 +862,36 @@ func selectedSiteHost(rows []tunnel.PreviewRow, selected map[int]bool) (host str
 		}
 	}
 	return tproxy, false
+}
+
+// selectedNaiveSiteHost resolves the site that hosts hidden Naive inbounds.
+// When naiveCoverID is specified (> 0), that exact selected Cover/Tproxy row is
+// used; otherwise it falls back to the first selected Cover/Tproxy for
+// backwards compatibility.
+func selectedNaiveSiteHost(rows []tunnel.PreviewRow, selected map[int]bool, naiveCoverID int) (host string, cover bool, err error) {
+	if naiveCoverID > 0 {
+		for _, r := range rows {
+			if r.InboundID != naiveCoverID {
+				continue
+			}
+			if selected != nil && !selected[r.InboundID] {
+				return "", false, common.NewError("gateway: selected Naive cover site is not included in masking")
+			}
+			if r.Protocol != string(model.Cover) && r.Protocol != string(model.Tproxy) {
+				return "", false, common.NewError("gateway: selected Naive cover target is not a Cover or WEB proxy")
+			}
+			if strings.TrimSpace(r.SNI) == "" {
+				return "", false, common.NewError("gateway: selected Naive cover site has no hostname")
+			}
+			return r.SNI, r.Protocol == string(model.Cover), nil
+		}
+		return "", false, common.NewError("gateway: selected Naive cover site not found")
+	}
+	host, cover = selectedSiteHost(rows, selected)
+	if host == "" {
+		return "", false, common.NewError("gateway: pick Cover or WEB proxy to hide Naive behind 443")
+	}
+	return host, cover, nil
 }
 
 func applyNaiveMoves(byID map[int]*model.Inbound, moves []tunnel.NaiveMove) error {

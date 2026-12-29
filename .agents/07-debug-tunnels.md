@@ -4,6 +4,38 @@ Extracted from AGENTS.md. This file is project law.
 
 ---
 
+### Pattern 1bh: a node-hosted AnyTLS inbound hands every client the shared password — FIXED (lucx.401)
+
+- **Symptom:** on the master, every `anytls://` link for an AnyTLS inbound that lives on a node carries the inbound's own (shared) password, so switching a client off, deleting him or letting him expire cuts him off only when his app refreshes the subscription. A local AnyTLS inbound on the same panel is fine (long derived passwords).
+- **Cause:** `settings.authSeed` was never written for AnyTLS — `ensureNodeAuthSeed` covers naive / mieru / TrustTunnel, and an inbound adopted from the node gets no seed at all — so `anytlsTakesUserPasswords` answered false and `genAnytlsLink` served the shared password (the lucx.375 fallback).
+- **Fix (lucx.401):** the traffic-sync job marks a node dirty while it holds a seedless AnyTLS inbound and advertises the `anytls-users` cap; `ReconcileNode` then pushes the inbound with a fresh `authSeed` and keeps it only after the node took the push. The node advertises `anytls-users` in `X-3x-Node-Caps` only when its AnyTLS binary takes `-users-file`; its users file then carries the seed-derived line and its own seedless one, so links issued earlier by either panel keep working.
+- **Check:**
+  1. Central row: `select settings from inbounds where protocol='anytls' and node_id is not null;` — a seeded row has `"authSeed"`.
+  2. Node log / users file: `bin/tunnel/anytls-<id>-data/users` on the node lists each enabled client twice.
+  3. A master link for that inbound now carries a long derived password, not `settings.password`.
+- **No seed after a reconcile:**
+  - the node is on lucx.400 or older, or its AnyTLS binary lacks `-users-file` (no `anytls-users` cap) — by design, the shared password stays;
+  - the node refused the push — the master's log carries `reconcile inbound "<tag>": …`; the subscription stays on the shared password until a push lands.
+- **Seeded, then the node lost the cap** (its AnyTLS binary was replaced by one without `-users-file`, or it was rolled back below lucx.401): the master keeps the seed and keeps serving per-user links for that inbound, which such a node no longer serves. Not self-healing by design — a stripped push would be undone by the node's own `PreserveAuthSeed` and the two panels would flap. Restore the overlay binary, or clear the key on that one row (`json_remove(settings,'$.authSeed')`) and let the next reconcile push it.
+- **Expected once per node inbound:** the AnyTLS sidecar restarts when the seed lands (its users file changes), and the master's subscription switches that inbound's links to per-user passwords on the next fetch.
+- **Lesson:** a credential the server never revokes must not be the fallback for "this panel cannot derive this client's password". Derive on both sides from a shared seed — but only after the far end confirmed it can serve it, or the fallback turns into dead links.
+
+---
+
+### Pattern 1bg: a switched-off client is back on AnyTLS after a subscription refresh — FIXED (lucx.400)
+
+- **Symptom (Андрей, 10.12.2026, lucx.399):** a client expired, the toggle switched off, yet after re-adding his subscription to Prizrak-Box "almost every connection still works" — AnyTLS included, after the lucx.342 / lucx.366 / lucx.369 fixes.
+- **Cause:** the subscription served the SHARED inbound password to a client the server had switched off. `genAnytlsLink` kept `cfg.Password` whenever `anytlsClientPassword` returned `""`, and `""` also means "client disabled or detached". The earlier fixes removed the per-user password on the server; that held only until the client's next subscription refresh (auto-update interval, or re-adding the sub), which replaced the dead per-user link with a fresh shared-password one. The IP-limit freeze went through the same path.
+- **Fix (lucx.400):** `genAnytlsLink` returns no link for a named client that is disabled or not attached — the guard naive / mieru / TrustTunnel / wgosocks already had.
+- **Check:** fetch the switched-off client's subscription. It must carry no `anytls://` line. A line with the inbound's own password (`anytls://<settings.password>@…`) is this bug; one with a long derived password is a users-file problem (Pattern 1bf).
+- **Not this:**
+  - a client on a node-hosted AnyTLS inbound whose link was issued before the switch-off: before lucx.401 those inbounds were seedless, the link carried the shared password and kept working until the profile was refreshed (Pattern 1bh);
+  - a profile cached from before lucx.342 (shared password by design — rotate the inbound password, Pattern 1bf);
+  - single-credential tunnels (olcRTC, qWDTT, CSQTT, tproxy, OpenFlux): nothing per client to revoke.
+- **Lesson:** a credential the server never revokes must not be the fallback for "this client has no credential of his own" — an empty result is exactly what a switched-off client produces. Test revocation with a subscription refresh, not only with the link the client already had.
+
+---
+
 ### Pattern 1bf: a deleted client keeps full AnyTLS access — FIXED (lucx.366)
 
 - **Symptom (Андрей / Сила Растений, Boosty, 18.11.2026, lucx.360):** deleting a client from the panel kills his VLESS connections (timeouts, as expected) but every AnyTLS connection of the same user stays alive and working through Prizrak Box.
@@ -368,3 +400,19 @@ Extracted from AGENTS.md. This file is project law.
 - **CSQTT joined (lucx.367):** same flood shape (tester Andrew K., 18.11.2026) — `[CSQTT] UDP setup … rejected` per scanner probe, `dropped uplink IPv4 packet …` per bad packet, `[INFO] GETCONF …` per connect; tunnel keeps working. The filter now covers `csqtt` too; the matcher is `[ERR` (qwdtt's `[ERR]` tag + a rust-tracing `[ERROR]` tag from the csqtt core). Same ring/Logs-viewer guarantee.
 - **Edge:** `log.Fatalf` startup lines carry no `[ERR]` tag, but the process exit is always logged at Error level; error-ish lines without the tag land in the ring only. If a future qwdtt/csqtt release renames the error tag, errors go quiet in journald — check the Logs viewer first.
 - **Lesson:** filter at the panel echo, not in the core — third-party cores log however they log and the panel is the only choke point.
+
+### Pattern 1bi: routed NaiveProxy CONNECT dies with `invalid username/password` on the loopback SOCKS bridge
+
+- **Symptom:** a Naive inbound with `routeThroughXray` (typical Cover/:443 cascade) accepts the client, then every request fails. Gateway log: `socks connect tcp 127.0.0.1:<routeXrayPort>-><dst>: invalid username/password`. Direct Naive outbounds on the same host can still work.
+- **Cause:** lucx.415 moved `SocksBridgeAuth` credentials into named returns assigned only inside `sync.Once.Do`. The first call still minted a password; every later call returned empty strings. Caddy rendered `upstream socks5://:@127.0.0.1:<port>` and Xray injected `auth: password` with no accounts.
+- **Check:** `grep 'upstream socks5' bin/tunnel/gateway-*.caddyfile` — a healthy routed inbound has `socks5://lucx:<pass>@127.0.0.1:<port>`. Empty userinfo (`socks5://:@`) is this bug. `curl -x socks5h://127.0.0.1:<routeXrayPort> https://api.ipify.org` then fails with `No authentication method was acceptable`.
+- **Fix:** cache the generated pair in package vars and return those vars on every `SocksBridgeAuth` call. After the panel update, re-save Masking / the Naive inbound so Caddy and Xray regenerate with the same pair. Client links stay the same (Rule 0).
+- **Lesson:** `sync.Once` must write process-lifetime state, not the named returns of the first caller. A unit test that only checks the first `SocksBridgeAuth` call will miss this.
+
+### Pattern 1ah: routed sidecar "cannot bind 127.0.0.1:23990 (tcp): another process holds it" — FIXED (lucx.414)
+
+- **Symptom (tester, 17.12.2026):** an anytls inbound with routeThroughXray never comes up. Xray status carries `config refused: inbound "in-4443-tcp-udp" cannot bind 127.0.0.1:23990 (tcp): another process holds it`. `ss -tlnp` shows 127.0.0.1:23990 and [::1]:23990 held by **x-ui itself** (pid of the panel, not xray). Restarting Xray, disabling other inbounds — nothing helps; re-saving the inbound keeps the same port.
+- **Cause:** 23990 TCP on loopback is the panel's OWN shared REDIRECT→SOCKS bridge (`startTproxySocksBridge`, `tproxy_socks_linux.go`) — it listens whenever any routed sidecar (tproxy/anytls/…) is reconciled; that listener is required, not a hijack. The hidden socks inbound of a routed sidecar binds `routeXrayPort` from the inbound settings; the allocator (`mtproto.FreeLocalPort`, bind 127.0.0.1:0) had handed out 23990 once while the bridge was not listening yet (save on a fresh boot before the first reconcile tick, or a host with a widened `net.ipv4.ip_local_port_range`). `takenXrayEgressPorts` only knew other sidecars' ports, so every later save kept the stored 23990 and the bind guard refused the whole config — the inbound can never start.
+- **Fix (lucx.414):** `takenXrayEgressPorts` seeds the taken set with `tunnel.TproxySocksRedirectPort()` — fresh allocations skip it, and a stored 23990 is re-allocated on the next save of the inbound (backend plumbing, not client data — Rule 0 exempt). One choke point covers every protocol (anytls/tproxy/naive/olcrtc/mieru/masterdns/trusttunnel/mtproto share the map).
+- **Healing on .412 without update:** edit the inbound → routeThroughXray OFF → Save (deletes the stored port) → reopen the form (do NOT reuse the open modal: the frontend echoes the stale `routeXrayPort` back) → routeThroughXray ON → Save. The panel now holds 23990, so `FreeLocalPort` cannot hand it out again.
+- **Lesson:** a port allocator inside the panel must exclude every port the panel itself listens on, not only the ports its siblings hold. "Another process holds it" where the process is x-ui is a self-collision, not a foreign program.

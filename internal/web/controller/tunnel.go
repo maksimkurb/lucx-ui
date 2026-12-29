@@ -158,6 +158,7 @@ func (a *TunnelController) initRouter(g *gin.RouterGroup) {
 	naive.GET("/status", a.status)
 	naive.GET("/config", a.getConfig)
 	naive.POST("/config", a.saveConfig)
+	naive.POST("/rotateClient", a.rotateNaiveClient)
 	naive.POST("/start", a.start)
 	naive.POST("/stop", a.stop)
 	naive.POST("/restart", a.restart)
@@ -199,6 +200,13 @@ func (a *TunnelController) initRouter(g *gin.RouterGroup) {
 	csqtt.POST("/upload", a.csqttUploadBinary)
 	csqtt.POST("/download", a.csqttDownloadBinary)
 	csqtt.POST("/deleteBinary", a.csqttDeleteBinary)
+
+	mrtt := g.Group("/mrtt")
+	mrtt.GET("/status", a.mrttStatus)
+	mrtt.GET("/logs", a.mrttLogs)
+	mrtt.POST("/upload", a.mrttUploadBinary)
+	mrtt.POST("/download", a.mrttDownloadBinary)
+	mrtt.POST("/deleteBinary", a.mrttDeleteBinary)
 
 	masterdns := g.Group("/masterdns")
 	masterdns.GET("/status", a.masterdnsStatus)
@@ -362,6 +370,26 @@ func (a *TunnelController) logs(c *gin.Context) {
 		}
 	}
 	jsonObj(c, a.svc.NaiveLogs(lines), nil)
+}
+
+// rotateNaiveClient rotates one NaiveProxy client's credentials (#272): the
+// endpoint mints a fresh per-client salt so only this client's link changes.
+// The response carries the new pair; the rotated client must re-import.
+func (a *TunnelController) rotateNaiveClient(c *gin.Context) {
+	var body struct {
+		InboundId int    `json:"inboundId"`
+		Email     string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, "tunnel: invalid rotateClient body", err)
+		return
+	}
+	pair, err := a.svc.RotateNaiveInboundClient(body.InboundId, body.Email)
+	if err != nil {
+		jsonMsg(c, "tunnel: rotate failed", err)
+		return
+	}
+	jsonObj(c, gin.H{"user": pair.User, "pass": pair.Pass}, nil)
 }
 
 func (a *TunnelController) preview(c *gin.Context) {
@@ -686,6 +714,56 @@ func (a *TunnelController) csqttDeleteBinary(c *gin.Context) {
 		return
 	}
 	jsonMsg(c, I18nWeb(c, "pages.tunnels.csqtt.toasts.deleted"), nil)
+}
+
+func (a *TunnelController) mrttStatus(c *gin.Context) {
+	st, err := a.svc.MrttStatus()
+	if err != nil {
+		jsonMsg(c, "tunnel: mrtt status failed", err)
+		return
+	}
+	jsonObj(c, st, nil)
+}
+
+func (a *TunnelController) mrttLogs(c *gin.Context) {
+	lines := 200
+	if n := c.Query("lines"); n != "" {
+		if parsed, err := strconv.Atoi(n); err == nil && parsed > 0 {
+			lines = parsed
+		}
+	}
+	jsonObj(c, a.svc.MrttLogs(lines), nil)
+}
+
+func (a *TunnelController) mrttUploadBinary(c *gin.Context) {
+	dst := tunnel.Mrtt.BinaryPath()
+	if err := saveCoreUpload(c, dst); err != nil {
+		logger.Warning("tunnel: save uploaded mrtt binary failed:", err)
+		jsonMsg(c, "tunnel: mrtt upload failed", err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.tunnels.mrtt.toasts.uploaded"), nil)
+}
+
+func (a *TunnelController) mrttDownloadBinary(c *gin.Context) {
+	var body tunnelDownloadRequest
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, "tunnel: invalid mrtt download body", err)
+		return
+	}
+	if err := a.svc.DownloadMrttBinary(body.URL, body.SHA256); err != nil {
+		jsonMsg(c, "tunnel: mrtt download failed", err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.tunnels.mrtt.toasts.downloaded"), nil)
+}
+
+func (a *TunnelController) mrttDeleteBinary(c *gin.Context) {
+	if err := a.svc.DeleteMrttBinary(); err != nil {
+		jsonMsg(c, "tunnel: mrtt binary delete failed", err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.tunnels.mrtt.toasts.deleted"), nil)
 }
 
 func (a *TunnelController) masterdnsStatus(c *gin.Context) {

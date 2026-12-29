@@ -22,11 +22,14 @@ import (
 )
 
 const (
-	scanguardEnabledKey     = "scanguardEnabled"
-	scanguardSourcesKey     = "scanguardSources"
-	scanguardWhitelistKey   = "scanguardWhitelist"
-	scanguardLastUpdatedKey = "scanguardLastUpdated"
-	scanguardLastErrorKey   = "scanguardLastError"
+	scanguardEnabledKey          = "scanguardEnabled"
+	scanguardSourcesKey          = "scanguardSources"
+	scanguardWhitelistSourcesKey = "scanguardWhitelistSources"
+	scanguardWhitelistKey        = "scanguardWhitelist"
+	scanguardLastUpdatedKey      = "scanguardLastUpdated"
+	scanguardLastErrorKey        = "scanguardLastError"
+	scanguardRefreshFailuresKey  = "scanguardRefreshFailures"
+	scanguardLastPrefixesKey     = "scanguardLastPrefixes"
 )
 
 // how often the reconcile job is allowed to re-fetch the lists; rules are
@@ -41,12 +44,15 @@ type ScanguardService struct {
 
 // ScanguardStatus is the status payload: stored config + live firewall probe.
 type ScanguardStatus struct {
-	Enabled     bool                   `json:"enabled"`
-	Sources     []string               `json:"sources"`
-	Whitelist   []string               `json:"whitelist"`
-	LastUpdated string                 `json:"lastUpdated"`
-	LastError   string                 `json:"lastError"`
-	Firewall    scanguard.ProbedStatus `json:"firewall"`
+	Enabled          bool                   `json:"enabled"`
+	Sources          []string               `json:"sources"`
+	WhitelistSources []string               `json:"whitelistSources"`
+	Whitelist        []string               `json:"whitelist"`
+	LastUpdated      string                 `json:"lastUpdated"`
+	LastError        string                 `json:"lastError"`
+	RefreshFailures  int                    `json:"refreshFailures"`
+	Stale            bool                   `json:"stale"`
+	Firewall         scanguard.ProbedStatus `json:"firewall"`
 }
 
 // LoadConfig reads the stored config, falling back to defaults (stock source,
@@ -63,6 +69,15 @@ func (s *ScanguardService) LoadConfig() scanguard.Config {
 			cfg.Sources = srcs
 		}
 	}
+	if v, ok, err := scanguardSetting(scanguardWhitelistSourcesKey); err == nil && ok && strings.TrimSpace(v) != "null" {
+		var wlSrcs []string
+		if jsonErr := json.Unmarshal([]byte(v), &wlSrcs); jsonErr == nil {
+			// The key present is the operator's explicit choice — empty keeps
+			// no whitelist sources. Only an absent/corrupt key (a pre-lucx.397
+			// panel after update, a broken row) falls back to the default.
+			cfg.WhitelistSources = wlSrcs
+		}
+	}
 	if v, ok, err := scanguardSetting(scanguardWhitelistKey); err == nil && ok {
 		var wl []string
 		if jsonErr := json.Unmarshal([]byte(v), &wl); jsonErr == nil {
@@ -75,23 +90,37 @@ func (s *ScanguardService) LoadConfig() scanguard.Config {
 	return cfg
 }
 
+// scanguardStaleAfter marks an enabled guard whose lists have not seen a
+// successful refresh for this long: the UI shows a staleness warning.
+const scanguardStaleAfter = 48 * time.Hour
+
 // Status returns the merged view for the UI.
 func (s *ScanguardService) Status() ScanguardStatus {
 	cfg := s.LoadConfig()
 	ports := s.keepPorts()
 	st := ScanguardStatus{
-		Enabled:   cfg.Enabled,
-		Sources:   cfg.Sources,
-		Whitelist: cfg.Whitelist,
-		Firewall:  scanguard.Status(ports),
+		Enabled:          cfg.Enabled,
+		Sources:          cfg.Sources,
+		WhitelistSources: cfg.WhitelistSources,
+		Whitelist:        cfg.Whitelist,
+		Firewall:         scanguard.Status(ports),
 	}
 	if v, ok, err := scanguardSetting(scanguardLastUpdatedKey); err == nil && ok {
 		if unix, parseErr := strconv.ParseInt(strings.TrimSpace(v), 10, 64); parseErr == nil && unix > 0 {
 			st.LastUpdated = time.Unix(unix, 0).Format(time.RFC3339)
+			st.Stale = cfg.Enabled && time.Since(time.Unix(unix, 0)) >= scanguardStaleAfter
 		}
+	}
+	if cfg.Enabled && st.LastUpdated == "" {
+		st.Stale = true
 	}
 	if v, ok, err := scanguardSetting(scanguardLastErrorKey); err == nil && ok {
 		st.LastError = v
+	}
+	if v, ok, err := scanguardSetting(scanguardRefreshFailuresKey); err == nil && ok {
+		if n, parseErr := strconv.Atoi(strings.TrimSpace(v)); parseErr == nil && n > 0 {
+			st.RefreshFailures = n
+		}
 	}
 	return st
 }
@@ -104,6 +133,7 @@ func (s *ScanguardService) SaveAndApply(cfg scanguard.Config) (ScanguardStatus, 
 	defer s.mu.Unlock()
 
 	cfg.Sources = trimNonEmpty(cfg.Sources)
+	cfg.WhitelistSources = trimNonEmpty(cfg.WhitelistSources)
 	cfg.Whitelist = trimNonEmpty(cfg.Whitelist)
 	if err := scanguard.Validate(cfg); err != nil {
 		return s.Status(), err
@@ -208,7 +238,21 @@ func (s *ScanguardService) Reconcile() {
 	if st.RulesV4 && (st.V4Entries > 0 || st.V6Entries > 0) && st.KeepOk && !s.refreshDue() {
 		return
 	}
+	// The auto-refresh is the only path an attacker can influence without an
+	// operator action, so it alone carries the anomalous-growth guard (#272):
+	// more than 2× the last successful install aborts and keeps the old sets.
+	if last, ok, err := scanguardSetting(scanguardLastPrefixesKey); err == nil && ok {
+		if n, parseErr := strconv.Atoi(strings.TrimSpace(last)); parseErr == nil && n > 0 {
+			cfg.MaxPrefixes = n * 2
+		}
+	}
 	res, err := scanguard.Apply(cfg, ports)
+	if err == nil {
+		if err := saveScanguardSetting(scanguardLastPrefixesKey,
+			strconv.Itoa(res.V4+res.V6)); err != nil {
+			logger.Warning("scanguard: persist lastPrefixes:", err)
+		}
+	}
 	logApplied(res, err)
 	s.recordResult(true, err)
 }
@@ -226,14 +270,22 @@ func (s *ScanguardService) refreshDue() bool {
 }
 
 func (s *ScanguardService) recordResult(enabled bool, err error) {
-	lastUpdated := ""
-	if enabled && err == nil {
-		lastUpdated = strconv.FormatInt(time.Now().Unix(), 10)
-	}
 	lastErr := ""
 	if err != nil {
 		lastErr = err.Error()
 		logger.Warning("scanguard: apply failed:", err)
+	}
+	failures := 0
+	lastUpdated := ""
+	switch {
+	case enabled && err == nil:
+		lastUpdated = strconv.FormatInt(time.Now().Unix(), 10)
+	case enabled:
+		// A failed refresh keeps the last-success timestamp: one broken source
+		// must not make the lists look fresher than they are, and refreshDue()
+		// must not hammer a dead mirror every reconcile tick.
+		failures = s.bumpRefreshFailures()
+		lastUpdated, _, _ = scanguardSetting(scanguardLastUpdatedKey)
 	}
 	if err := saveScanguardSetting(scanguardLastUpdatedKey, lastUpdated); err != nil {
 		logger.Warning("scanguard: persist lastUpdated:", err)
@@ -241,6 +293,19 @@ func (s *ScanguardService) recordResult(enabled bool, err error) {
 	if err := saveScanguardSetting(scanguardLastErrorKey, lastErr); err != nil {
 		logger.Warning("scanguard: persist lastError:", err)
 	}
+	if err := saveScanguardSetting(scanguardRefreshFailuresKey, strconv.Itoa(failures)); err != nil {
+		logger.Warning("scanguard: persist refreshFailures:", err)
+	}
+}
+
+func (s *ScanguardService) bumpRefreshFailures() int {
+	n := 0
+	if v, ok, err := scanguardSetting(scanguardRefreshFailuresKey); err == nil && ok {
+		if parsed, parseErr := strconv.Atoi(strings.TrimSpace(v)); parseErr == nil && parsed > 0 {
+			n = parsed
+		}
+	}
+	return n + 1
 }
 
 func (s *ScanguardService) persistConfig(cfg scanguard.Config) error {
@@ -252,6 +317,13 @@ func (s *ScanguardService) persistConfig(cfg scanguard.Config) error {
 		return err
 	}
 	if err := saveScanguardSetting(scanguardSourcesKey, string(rawSrc)); err != nil {
+		return err
+	}
+	rawWlSrc, err := json.Marshal(cfg.WhitelistSources)
+	if err != nil {
+		return err
+	}
+	if err := saveScanguardSetting(scanguardWhitelistSourcesKey, string(rawWlSrc)); err != nil {
 		return err
 	}
 	rawWl, err := json.Marshal(cfg.Whitelist)

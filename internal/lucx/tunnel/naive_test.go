@@ -7,6 +7,8 @@
 package tunnel
 
 import (
+	"errors"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -27,7 +29,7 @@ func TestNameRegistry(t *testing.T) {
 	if !Olcrtc.Valid() || Olcrtc.DisplayName() != "olcRTC" {
 		t.Errorf("Olcrtc Valid/DisplayName broken: %v %q", Olcrtc.Valid(), Olcrtc.DisplayName())
 	}
-	if got := All(); len(got) != 18 || got[0] != Naive || got[1] != Olcrtc || got[2] != Qwdtt || got[3] != Csqtt || got[4] != Masterdns || got[5] != Aivpn || got[6] != Mieru || got[7] != TrustTunnel || got[8] != Anytls || got[9] != Tproxy || got[10] != Mtproxy || got[11] != Telemt || got[12] != MtprotoZig || got[13] != TproxyCaddy || got[14] != Cover || got[15] != Gateway || got[16] != Openflux || got[17] != Wgosocks {
+	if got := All(); len(got) != 19 || got[0] != Naive || got[1] != Olcrtc || got[2] != Qwdtt || got[3] != Csqtt || got[4] != Mrtt || got[5] != Masterdns || got[6] != Aivpn || got[7] != Mieru || got[8] != TrustTunnel || got[9] != Anytls || got[10] != Tproxy || got[11] != Mtproxy || got[12] != Telemt || got[13] != MtprotoZig || got[14] != TproxyCaddy || got[15] != Cover || got[16] != Gateway || got[17] != Openflux || got[18] != Wgosocks {
 		t.Errorf("All() = %v", got)
 	}
 	if got := Olcrtc.BinaryName(); !strings.HasPrefix(got, "olcrtc-") {
@@ -162,8 +164,10 @@ func TestRenderCaddyfileUpstreamWhenRouted(t *testing.T) {
 	cfg.RouteXrayPort = 50123
 
 	got := cfg.RenderCaddyfile(nil, "")
-	if !strings.Contains(got, "upstream socks5://") || !strings.Contains(got, "@127.0.0.1:50123") {
-		t.Fatalf("routed Caddyfile missing authenticated socks upstream:\n%s", got)
+	user, pass := SocksBridgeAuth()
+	wantUpstream := "upstream socks5://" + url.UserPassword(user, pass).String() + "@127.0.0.1:50123"
+	if user == "" || pass == "" || !strings.Contains(got, wantUpstream) {
+		t.Fatalf("routed Caddyfile missing authenticated socks upstream %q:\n%s", wantUpstream, got)
 	}
 
 	cfg.RouteThroughXray = false
@@ -285,14 +289,14 @@ func TestRenderCaddyfileAcme(t *testing.T) {
 	cfg.AuthPass = "p"
 
 	got := cfg.RenderCaddyfile(nil, "")
-	if !strings.Contains(got, `"n.example.org" {`) {
-		t.Errorf("ACME site address must be the domain:\n%s", got)
+	// The catch-all must come FIRST: a hostname-only address makes Caddy
+	// insert an implicit host matcher, and naive's CONNECT carries the
+	// target host — forward_proxy never runs (#276).
+	if !strings.Contains(got, `:443, "n.example.org" {`) {
+		t.Errorf("ACME site must lead with the catch-all :443:\n%s", got)
 	}
 	if !strings.Contains(got, `tls "admin@example.org"`) {
 		t.Errorf("ACME email missing:\n%s", got)
-	}
-	if strings.Contains(got, ":443,") {
-		t.Errorf("ACME mode must not add a bare :443 address:\n%s", got)
 	}
 	if strings.Contains(got, "auto_https off") {
 		t.Errorf("ACME mode must keep automatic HTTPS for HTTP-01:\n%s", got)
@@ -360,6 +364,29 @@ func TestClientAuth(t *testing.T) {
 	rotated := ClientAuth([]byte("rotated-secret"), "alice@example.com")
 	if rotated == a {
 		t.Error("rotating the panel secret must rotate credentials")
+	}
+}
+
+// Per-client rotation salt (#272): a non-empty salt rotates just this
+// client's pair, an empty salt stays byte-identical to the legacy derivation.
+func TestClientAuthSalted(t *testing.T) {
+	secret := []byte("panel-secret")
+	legacy := ClientAuth(secret, "alice@example.com")
+	if ClientAuthSalted(secret, "alice@example.com", "") != legacy {
+		t.Error("empty salt must keep the legacy derivation byte-identical")
+	}
+	salted := ClientAuthSalted(secret, "alice@example.com", "rot-1")
+	if salted == legacy {
+		t.Error("a fresh salt must rotate the credentials")
+	}
+	if ClientAuthSalted(secret, "alice@example.com", "rot-1") != salted {
+		t.Error("salted derivation must be deterministic")
+	}
+	if ClientAuthSalted(secret, "alice@example.com", "rot-2") == salted {
+		t.Error("a second rotation must produce different credentials")
+	}
+	if ClientAuthSalted(secret, "bob@example.com", "rot-1") == salted {
+		t.Error("the salt must not cross emails")
 	}
 }
 
@@ -516,5 +543,49 @@ func TestForceCaddySafeGlobal_StillDisarmsTheAdminEndpoint(t *testing.T) {
 		if !strings.Contains(got, "admin off") {
 			t.Errorf("forced global missing:\n%s", got)
 		}
+	}
+}
+
+func TestSocksBridgeCredsFailClosed(t *testing.T) {
+	user, pass := socksBridgeCreds(func([]byte) (int, error) { return 0, errors.New("rand unavailable") })
+	if user != "" || pass != "" {
+		t.Fatalf("rand failure must yield empty creds, got %q/%q", user, pass)
+	}
+
+	user, pass = socksBridgeCreds(func(b []byte) (int, error) {
+		for i := range b {
+			b[i] = byte(i)
+		}
+		return len(b), nil
+	})
+	if user != "lucx" {
+		t.Fatalf("user = %q, want lucx", user)
+	}
+	if len(pass) != 24 {
+		t.Fatalf("pass = %q, want 18 random bytes as raw-url base64 (24 chars)", pass)
+	}
+}
+
+func TestSocksBridgeAuthStableAcrossCalls(t *testing.T) {
+	user1, pass1 := SocksBridgeAuth()
+	user2, pass2 := SocksBridgeAuth()
+	if user1 == "" || pass1 == "" {
+		t.Fatalf("first SocksBridgeAuth call returned empty creds %q/%q", user1, pass1)
+	}
+	if user1 != user2 || pass1 != pass2 {
+		t.Fatalf("SocksBridgeAuth must stay stable across calls, first %q/%q then %q/%q", user1, pass1, user2, pass2)
+	}
+
+	cfg := DefaultNaiveConfig()
+	cfg.AuthUser = "alice"
+	cfg.AuthPass = "s3cret"
+	cfg.CertFile = "/c.pem"
+	cfg.KeyFile = "/k.pem"
+	cfg.RouteThroughXray = true
+	cfg.RouteXrayPort = 50123
+	got := cfg.RenderCaddyfile(nil, "")
+	wantUpstream := "upstream socks5://" + url.UserPassword(user2, pass2).String() + "@127.0.0.1:50123"
+	if !strings.Contains(got, wantUpstream) {
+		t.Fatalf("Caddyfile after a prior SocksBridgeAuth call missing %q:\n%s", wantUpstream, got)
 	}
 }

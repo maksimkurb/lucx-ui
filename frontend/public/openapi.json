@@ -4141,6 +4141,7 @@
               "olcrtc",
               "qwdtt",
               "csqtt",
+              "mrtt",
               "masterdns",
               "aivpn",
               "openflux",
@@ -12752,6 +12753,67 @@
         }
       }
     },
+    "/panel/api/tunnel/naive/rotateClient": {
+      "post": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "Rotate one client's NaiveProxy credentials: mint a fresh per-client salt so only this client's link changes; the client must re-import. LucX-UI only.",
+        "operationId": "post_panel_api_tunnel_naive_rotateClient",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inboundId": {
+                    "type": "integer",
+                    "description": "Naive inbound id."
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "Client email to rotate."
+                  }
+                },
+                "required": [
+                  "inboundId",
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "user": "nx…",
+                    "pass": "…"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/tunnel/naive/logs": {
       "get": {
         "tags": [
@@ -13916,6 +13978,181 @@
         ],
         "summary": "Stop the CSQTT core and remove its binary from disk. LucX-UI only.",
         "operationId": "post_panel_api_tunnel_csqtt_deleteBinary",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnel/mrtt/status": {
+      "get": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "MRTT core status for the Cores page: binary presence and process state. Inbound-only. LucX-UI only.",
+        "operationId": "get_panel_api_tunnel_mrtt_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnel/mrtt/logs": {
+      "get": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "Recent log lines of the MRTT process (ring buffer, default 200). LucX-UI only.",
+        "operationId": "get_panel_api_tunnel_mrtt_logs",
+        "parameters": [
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "description": "Max lines to return (default 200).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnel/mrtt/upload": {
+      "post": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "Replace the mrtt binary on disk (multipart field \"file\"). Body-limit exempt. LucX-UI only.",
+        "operationId": "post_panel_api_tunnel_mrtt_upload",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnel/mrtt/download": {
+      "post": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "Fetch the mrtt binary from a URL into place. https only, to a public host; redirects are bounded and re-checked. 200 MB cap. Optional sha256. LucX-UI only.",
+        "operationId": "post_panel_api_tunnel_mrtt_download",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "url": "https://example.com/mrtt-linux-amd64",
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnel/mrtt/deleteBinary": {
+      "post": {
+        "tags": [
+          "Tunnel tools"
+        ],
+        "summary": "Stop the MRTT core and remove its binary from disk. LucX-UI only.",
+        "operationId": "post_panel_api_tunnel_mrtt_deleteBinary",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -16228,7 +16465,7 @@
         "tags": [
           "Scanner Guard"
         ],
-        "summary": "Stored config (enabled, sources, whitelist) merged with the live firewall probe: which backend is active, ipset availability, rule presence per family and the number of installed subnets, plus the last list update time and the last refresh error, if any. LucX-UI only.",
+        "summary": "Stored config (enabled, sources, whitelist sources, whitelist) merged with the live firewall probe: which backend is active, ipset availability, rule presence per family and the number of installed subnets, plus the last list update time and the last refresh error, if any. LucX-UI only.",
         "operationId": "get_panel_api_scanguard_status",
         "responses": {
           "200": {
@@ -16253,6 +16490,9 @@
                     "enabled": true,
                     "sources": [
                       "https://raw.githubusercontent.com/…/government_networks.list"
+                    ],
+                    "whitelistSources": [
+                      "https://raw.githubusercontent.com/kort0881/russia-whitelist/main/data/upstream/cidrwhitelist.txt"
                     ],
                     "whitelist": [
                       "203.0.113.0/24"
@@ -16282,7 +16522,7 @@
         "tags": [
           "Scanner Guard"
         ],
-        "summary": "Validate, persist and apply the scanner guard config. Enabling fetches every source, subtracts the whitelist and atomically swaps the ipset sets, then installs the INPUT rules; disabling sweeps the owner-marked rules and destroys the sets. Returns the fresh status. LucX-UI only.",
+        "summary": "Validate, persist and apply the scanner guard config. Enabling fetches every blocklist and whitelist source, subtracts the whitelist and atomically swaps the ipset sets, then installs the INPUT rules; disabling sweeps the owner-marked rules and destroys the sets. Returns the fresh status. LucX-UI only.",
         "operationId": "post_panel_api_scanguard_config",
         "requestBody": {
           "required": true,
@@ -16295,6 +16535,9 @@
                 "enabled": true,
                 "sources": [
                   "https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list"
+                ],
+                "whitelistSources": [
+                  "https://raw.githubusercontent.com/kort0881/russia-whitelist/main/data/upstream/cidrwhitelist.txt"
                 ],
                 "whitelist": [
                   "203.0.113.0/24"

@@ -265,6 +265,7 @@
       "xraySwitchVersionDialog": "Ви дійсно хочете змінити версію Xray?",
       "xraySwitchVersionDialogDesc": "Це змінить версію Xray на #version#.",
       "xraySwitchVersionPopover": "Xray успішно оновлено",
+      "xraySwitchVersionError": "Не вдалося оновити Xray",
       "panelUpdateDialog": "Ви дійсно хочете оновити панель?",
       "panelUpdateDialogDesc": "Це оновить 3X-UI до #version# та перезапустить сервіс панелі.",
       "panelUpdateStartedPopover": "Розпочато оновлення панелі",
@@ -1174,6 +1175,14 @@
         "csqttVkTokenInLinkHint": "Посилання клієнтів містять VK-токен з панелі CSQTT — застосунок сам створює дзвінки VK. Не діє, якщо задано хеші дзвінків.",
         "csqttMemberGroup": "Група CSQTT",
         "csqttMemberGroupHint": "Ім'я або ID групи клієнтів CSQTT для клієнтів панелі; до них застосовується правило маршрутизації групи. Порожньо — групи не змінювати.",
+        "csqttWebUser": "Логін панелі",
+        "csqttWebUserHint": "Логін веб-панелі CSQTT. Порожньо — за замовчуванням (lucx).",
+        "csqttWebPass": "Пароль панелі",
+        "csqttWebPassHint": "Пароль входу у веб-панель CSQTT. Порожньо — лишити поточний (згенеровано при першому збереженні).",
+        "csqttWebPath": "Шлях панелі на сайті",
+        "csqttWebPathHint": "За WEB proxy чи Cover-сайтом панель також відповідає на https://<домен><шлях>, наприклад /my-csqtt. Порожньо — лише порт 46002.",
+        "csqttCloseWebPort": "Блокувати порт 46002",
+        "csqttCloseWebPortHint": "Файрвол відкидає зовнішні підключення до порту панелі; шлях на сайті працює далі. Увімкніть разом зі шляхом панелі.",
         "masterdnsSingleNote": "MasterDnsVPN DNS tunnel. Needs a delegated tunnel domain: the domain NS record must point at this host, DNS queries carry the traffic. The QR/subscription link carries the client TOML (base64) — unpack it per the MasterDnsVPN client guide.",
         "masterdnsDomains": "Tunnel domain(s)",
         "masterdnsDomainsHint": "Delegated domain whose NS record points at this host. Comma-separated list.",
@@ -1193,6 +1202,18 @@
         "csqttRouteOutbound": "Outbound",
         "csqttRouteOutboundHint": "Optional. Force CSQTT traffic out through this outbound (or balancer). Leave empty to let your Xray routing rules decide.",
         "csqttRouteOutboundPlaceholder": "Use routing rules",
+        "mrttSingleNote": "MRTT (ttrroyy/MRTT) — TCP-over-WebRTC tunnel riding VK Teams/MAX call relays over a raw-IP TUN. Multi-client: every enabled panel client gets its own derived password and mrtt:// link. Needs root (TUN + panel-managed firewall).",
+        "mrttSubHost": "Share host",
+        "mrttSubHostHint": "Public IP or domain clients dial. Empty = the inbound address.",
+        "mrttDns": "Client DNS",
+        "mrttDnsHint": "DNS server handed to connected clients.",
+        "mrttTunAddr": "TUN subnet",
+        "mrttTunAddrHint": "/16../24 client subnet for the mrtt1 interface (10.66.68.1/24 default; must not overlap csqtt 10.66.67.0/24 or qWDTT 10.68.66.1/16).",
+        "mrttRouteThroughXray": "Route through Xray",
+        "mrttRouteThroughXrayHint": "On: mrtt1 is policy-routed into an Xray TUN so egress follows routing rules (the binary runs with -no-nat). Off: the panel installs MASQUERADE/FORWARD for direct egress.",
+        "mrttRouteOutbound": "Outbound",
+        "mrttRouteOutboundHint": "Optional. Force MRTT traffic out through this outbound (or balancer). Leave empty to let your Xray routing rules decide.",
+        "mrttRouteOutboundPlaceholder": "Use routing rules",
         "xdrive": {
           "service": "Сервіс сховища",
           "serviceLocal": "Локальна тека",
@@ -1308,15 +1329,6 @@
         "delete": "Delete selected",
         "deleteConfirm": "Stop and remove the selected installs from this host? Panel inbounds are not created or deleted.",
         "deleted": "Removed {count}."
-      },
-      "protocolNames": {
-        "awg": "AmneziaWG (LucX)",
-        "amneziawg": "amneziawg",
-        "anytls": "AnyTLS",
-        "wgosocks": "wgobfs SOCKS5",
-        "tproxy": "Telegram WEB proxy",
-        "cover": "Cover site",
-        "gateway": "SNI gateway"
       },
       "realityWatch": {
         "title": "Підтримувати REALITY у роботі",
@@ -1577,6 +1589,11 @@
       "amneziaWgKeepAliveInvalid": "Введіть ціле число або діапазон від 0 до 65535.",
       "tunnelKeepAliveHint": "How often the client sends a keepalive packet. 25 is the usual value: it holds the NAT mapping open and brings an idle peer back on its own after any drop, including a panel restart. 0 disables it — an idle client then stays disconnected until it sends traffic.",
       "amneziaWgConfig": "Конфігурація AmneziaWG",
+      "rotateNaive": "Rotate credentials",
+      "rotateNaiveConfirm": "The client's link will change and it must import the new one. Rotate?",
+      "rotateNaiveDone": "Credentials rotated — send the client the new link.",
+      "rotateNaiveFailed": "Failed to rotate credentials.",
+      "rotateNaiveHint": "Rotation affects this client only: other clients keep their links.",
       "tuicConfig": "Конфігурація TUIC (Clash)",
       "mtprotoSecret": "Секрет MTProto",
       "mtprotoSecretHint": "Секрет FakeTLS клієнта. Згенеруйте заново, щоб змінити.",
@@ -3439,6 +3456,7 @@
       "naiveHint": "Naive is not in the table above — it stays on its own port below. To put it on 443, tick Hide behind the site and Apply. Then refresh the subscription.",
       "naiveOwnPort": "Own port {port}. Do not move it to 443 by hand.",
       "hideNaive": "Hide behind {host}:443",
+      "naiveCoverTarget": "Cover site for Naive",
       "ufwOn": "UFW default-deny is on",
       "confirmApplyUfw": "Hide {n} inbound(s) behind 443 on {ip} and enable UFW default-deny. Revert restores listen (and disables UFW if we enabled it).",
       "hidePanel": "Hide panel on 443",
@@ -3491,7 +3509,9 @@
         "backend": "Firewall backend",
         "ipsetMissing": "ipset is not available on this host — install the \"ipset\" package to use the scanner guard.",
         "drops": "Спрацювало блокувань",
-        "notEnforced": "Увімкнено, але правила файрволу не встановлено — дивіться помилку вище"
+        "notEnforced": "Увімкнено, але правила файрволу не встановлено — дивіться помилку вище",
+        "stale": "Lists look stale — no successful refresh in over 48 hours. Check the sources or press Refresh now.",
+        "refreshFailing": "Automatic refresh failed {count} times in a row — the installed lists are the last known good ones."
       },
       "form": {
         "title": "Configuration",
@@ -3500,6 +3520,8 @@
         "sourcesTip": "HTTPS text files with one CIDR or IP per line; # comments allowed. A single broken line or an unreachable source aborts the refresh and keeps the previous blocklist.",
         "whitelist": "Whitelist (one CIDR or IP per line)",
         "whitelistTip": "Subnets that must never be blocked — your home IP, the hoster's admin ranges. Exact or contained CIDRs are excluded before install.",
+        "whitelistSources": "Whitelist sources (HTTPS URLs)",
+        "whitelistSourcesTip": "Fetched like the blocklist sources and excluded before install. The default keeps Russian whitelisted subnets (mobile operators, government, banks) from being dropped as scanner false positives.",
         "save": "Save & apply",
         "refresh": "Refresh lists now"
       },
@@ -3839,6 +3861,25 @@
           "uploaded": "CSQTT binary uploaded",
           "downloaded": "CSQTT binary downloaded",
           "deleted": "CSQTT binary deleted"
+        },
+        "binary": {
+          "title": "Core binary",
+          "exists": "installed",
+          "missing": "not installed",
+          "upload": "Upload",
+          "download": "Download",
+          "delete": "Delete",
+          "deleteConfirm": "Stop the core and delete its binary?",
+          "sha256Placeholder": "Контрольна сума SHA-256 (необов'язково)",
+          "sha256Hint": "Порожньо — буде встановлено те, що поверне посилання. Якщо вказати, завантаження з іншим хешем відхиляється, поточний бінарник лишається.",
+          "sha256Invalid": "Контрольна сума SHA-256 — це 64 шістнадцяткові символи."
+        }
+      },
+"mrtt": {
+        "toasts": {
+          "uploaded": "MRTT binary uploaded",
+          "downloaded": "MRTT binary downloaded",
+          "deleted": "MRTT binary deleted"
         },
         "binary": {
           "title": "Core binary",

@@ -106,6 +106,19 @@ function awgSettings(version: '1.5' | '2' | '3' | '3.1'): AwgInboundSettings {
 }
 
 describe('genAwgLink + genAwgConfig version gating', () => {
+  it('encodes spaces in i1-i5 as %20, never + (#315 — Throne tag grammar)', () => {
+    const link = genAwgLink({
+      settings: awgSettings('2'),
+      address: 'wg.example.test',
+      port: 51820,
+      peerIndex: 0,
+    });
+    expect(link).toContain('i1=%3Cb%200xaa%3E');
+    expect(link).toMatch(/i1=%3Cb%200xaa%3E/);
+    expect(link).not.toMatch(/i1=[^&]*\+/);
+    expect(new URL(link).searchParams.get('i1')).toBe('<b 0xaa>');
+  });
+
   it('v3 emits S3/S4, I1-I5, and headerprotectionkey', () => {
     const link = genAwgLink({
       settings: awgSettings('3'),
@@ -1755,6 +1768,59 @@ describe('genTuicLink', () => {
     expect(link).toContain('allow_insecure=1');
     expect(link).toContain('#TUIC-Node-US');
     expect(link).not.toContain('#TUIC-Node-US-US');
+  });
+
+  it('rewrites host and path from an externalProxy hostHeader/path when the transport emits them', () => {
+    const inbound = InboundSchema.parse({
+      id: 4,
+      tag: 'vless-xhttp-hp',
+      protocol: 'vless',
+      port: 8080,
+      listen: '127.0.0.1',
+      enable: true,
+      settings: {
+        clients: [
+          {
+            id: '11111111-2222-3333-4444-555555555555',
+            email: 'user@xhttp',
+            enable: true,
+          },
+        ],
+      },
+      streamSettings: {
+        security: 'none',
+        network: 'xhttp',
+        xhttpSettings: { path: '/xh-inner', mode: 'packet-up' },
+        externalProxy: [
+          {
+            dest: 'front.example.com',
+            port: 443,
+            remark: 'site',
+            forceTls: 'tls',
+            hostHeader: 'front.example.com',
+            path: '/xh-outer',
+          },
+        ],
+      },
+    });
+
+    const entries = genAllLinks({
+      inbound,
+      remark: 'VLESS-Node',
+      client: {
+        id: '11111111-2222-3333-4444-555555555555',
+        email: 'user@xhttp',
+      },
+      fallbackHostname: 'panel.example.com',
+    });
+
+    expect(entries).toHaveLength(1);
+    const link = entries[0].link;
+    expect(link).toContain('vless://11111111-2222-3333-4444-555555555555@front.example.com:443?');
+    expect(link).toContain('security=tls');
+    expect(link).toContain('host=front.example.com');
+    expect(link).toContain('path=%2Fxh-outer');
+    expect(link).not.toContain('xh-inner');
   });
 });
 

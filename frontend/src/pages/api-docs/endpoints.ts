@@ -1373,6 +1373,17 @@ export const sections: readonly Section[] = [
         summary: 'Force a fresh start with the stored config (and enable the core). LucX-UI only.',
       },
       {
+        method: 'POST',
+        path: '/panel/api/tunnel/naive/rotateClient',
+        summary:
+          "Rotate one client's NaiveProxy credentials: mint a fresh per-client salt so only this client's link changes; the client must re-import. LucX-UI only.",
+        params: [
+          { name: 'inboundId', in: 'body', type: 'number', desc: 'Naive inbound id.' },
+          { name: 'email', in: 'body', type: 'string', desc: 'Client email to rotate.' },
+        ],
+        response: '{\n  "success": true,\n  "obj": { "user": "nx…", "pass": "…" }\n}',
+      },
+      {
         method: 'GET',
         path: '/panel/api/tunnel/naive/logs',
         summary:
@@ -1602,6 +1613,44 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/tunnel/csqtt/deleteBinary',
         summary: 'Stop the CSQTT core and remove its binary from disk. LucX-UI only.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnel/mrtt/status',
+        summary:
+          'MRTT core status for the Cores page: binary presence and process state. Inbound-only. LucX-UI only.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnel/mrtt/logs',
+        summary: 'Recent log lines of the MRTT process (ring buffer, default 200). LucX-UI only.',
+        params: [
+          {
+            name: 'lines',
+            in: 'query',
+            type: 'number',
+            desc: 'Max lines to return (default 200).',
+            optional: true,
+          },
+        ],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnel/mrtt/upload',
+        summary:
+          'Replace the mrtt binary on disk (multipart field "file"). Body-limit exempt. LucX-UI only.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnel/mrtt/download',
+        summary:
+          'Fetch the mrtt binary from a URL into place. https only, to a public host; redirects are bounded and re-checked. 200 MB cap. Optional sha256. LucX-UI only.',
+        body: '{\n  "url": "https://example.com/mrtt-linux-amd64",\n  "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnel/mrtt/deleteBinary',
+        summary: 'Stop the MRTT core and remove its binary from disk. LucX-UI only.',
       },
       {
         method: 'GET',
@@ -2074,16 +2123,16 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/scanguard/status',
         summary:
-          'Stored config (enabled, sources, whitelist) merged with the live firewall probe: which backend is active, ipset availability, rule presence per family and the number of installed subnets, plus the last list update time and the last refresh error, if any. LucX-UI only.',
+          'Stored config (enabled, sources, whitelist sources, whitelist) merged with the live firewall probe: which backend is active, ipset availability, rule presence per family and the number of installed subnets, plus the last list update time and the last refresh error, if any. LucX-UI only.',
         response:
-          '{\n  "success": true,\n  "obj": {\n    "enabled": true,\n    "sources": ["https://raw.githubusercontent.com/…/government_networks.list"],\n    "whitelist": ["203.0.113.0/24"],\n    "lastUpdated": "2026-11-07T12:00:00Z",\n    "lastError": "",\n    "firewall": { "backend": "iptables", "ipsetAvailable": true, "rulesV4": true, "rulesV6": true, "v4Entries": 5312, "v6Entries": 408, "drops": 123, "skipped": 0 }\n  }\n}',
+          '{\n  "success": true,\n  "obj": {\n    "enabled": true,\n    "sources": ["https://raw.githubusercontent.com/…/government_networks.list"],\n    "whitelistSources": ["https://raw.githubusercontent.com/kort0881/russia-whitelist/main/data/upstream/cidrwhitelist.txt"],\n    "whitelist": ["203.0.113.0/24"],\n    "lastUpdated": "2026-11-07T12:00:00Z",\n    "lastError": "",\n    "firewall": { "backend": "iptables", "ipsetAvailable": true, "rulesV4": true, "rulesV6": true, "v4Entries": 5312, "v6Entries": 408, "drops": 123, "skipped": 0 }\n  }\n}',
       },
       {
         method: 'POST',
         path: '/panel/api/scanguard/config',
         summary:
-          'Validate, persist and apply the scanner guard config. Enabling fetches every source, subtracts the whitelist and atomically swaps the ipset sets, then installs the INPUT rules; disabling sweeps the owner-marked rules and destroys the sets. Returns the fresh status. LucX-UI only.',
-        body: '{\n  "enabled": true,\n  "sources": [\n    "https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list"\n  ],\n  "whitelist": ["203.0.113.0/24"]\n}',
+          'Validate, persist and apply the scanner guard config. Enabling fetches every blocklist and whitelist source, subtracts the whitelist and atomically swaps the ipset sets, then installs the INPUT rules; disabling sweeps the owner-marked rules and destroys the sets. Returns the fresh status. LucX-UI only.',
+        body: '{\n  "enabled": true,\n  "sources": [\n    "https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list"\n  ],\n  "whitelistSources": ["https://raw.githubusercontent.com/kort0881/russia-whitelist/main/data/upstream/cidrwhitelist.txt"],\n  "whitelist": ["203.0.113.0/24"]\n}',
         errorResponse:
           '{\n  "success": false,\n  "msg": "scanguard: save failed (ipset not found — install the ipset package first)"\n}',
       },

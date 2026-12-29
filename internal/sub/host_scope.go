@@ -116,7 +116,7 @@ func (s *SubService) clientGroupHostBinding(inbound *model.Inbound, client model
 // hostEndpointsForHosts projects a specific host set, applying format exclusion
 // after the tier has been chosen. Empty means the tier is selected but unusable.
 func (s *SubService) hostEndpointsForHosts(inbound *model.Inbound, hosts []*model.Host, format string) []map[string]any {
-	defaultDest := s.resolveInboundAddress(inbound)
+	defaultDest := s.inboundDialHost(inbound)
 	eps := make([]map[string]any, 0, len(hosts))
 	for _, host := range hosts {
 		if host.IsDisabled || slices.Contains(host.ExcludeFromSubTypes, format) {

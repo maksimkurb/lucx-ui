@@ -39,7 +39,9 @@ import (
 var xrayTemplateConfig string
 
 const (
-	DefaultSubClashUserAgentRegex     = `(?i)(clash|mihomo|rabbit-hole)`
+	// prizrak: Prizrak-Box ("prizrak-box/1.0.21 (…; Prizrak-Core v1.19.33-r1)") runs a
+	// mihomo fork; the old form "Clash-Meta/Prizrak-Box (…)" already matched `clash`.
+	DefaultSubClashUserAgentRegex     = `(?i)(clash|mihomo|rabbit-hole|prizrak)`
 	DefaultExternalSubUserAgent       = "v2rayNG/1.8.5"
 	DefaultSubJsonUserAgentRegex      = ``
 	DefaultRemarkTemplate             = "{{INBOUND}}-{{EMAIL}}|📊{{TRAFFIC_LEFT}}|⏳{{DAYS_LEFT}}D"
@@ -759,6 +761,38 @@ func (s *SettingService) SetTwoFactorEnable(value bool) error {
 
 func (s *SettingService) GetTwoFactorToken() (string, error) {
 	return s.getString("twoFactorToken")
+}
+
+func (s *SettingService) ResetTwoFactorOnCredentialUpdate(tx *gorm.DB) error {
+	var setting model.Setting
+	err := tx.Where("key = ?", "twoFactorEnable").First(&setting).Error
+	if database.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	enabled, err := strconv.ParseBool(effectiveSettingValue("twoFactorEnable", setting.Value))
+	if err != nil || !enabled {
+		return err
+	}
+	if err := saveSettingTx(tx, "twoFactorEnable", "false"); err != nil {
+		return err
+	}
+	return saveSettingTx(tx, "twoFactorToken", "")
+}
+
+func saveSettingTx(tx *gorm.DB, key, value string) error {
+	var setting model.Setting
+	err := tx.Where("key = ?", key).First(&setting).Error
+	if database.IsNotFound(err) {
+		return tx.Create(&model.Setting{Key: key, Value: value}).Error
+	}
+	if err != nil {
+		return err
+	}
+	setting.Value = value
+	return tx.Save(&setting).Error
 }
 
 func (s *SettingService) SetTwoFactorToken(value string) error {

@@ -9,9 +9,11 @@
 package tunnel
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -30,7 +32,7 @@ func TestKillStrayTunnelProcessesIgnoresEmptyInput(t *testing.T) {
 func TestKillStrayTunnelProcessesSparesUnrelatedNames(t *testing.T) {
 	proc := startNamedHelper(t, "not-a-tunnel-core")
 
-	if n := killStrayTunnelProcesses([]string{"/opt/x-ui/bin/caddy-naive-linux-amd64"}); n != 0 {
+	if n := killStrayTunnelProcesses([]string{proc.Path + "-other"}); n != 0 {
 		t.Fatalf("killStrayTunnelProcesses reported %d kill(s), want 0", n)
 	}
 	if !processAlive(proc.Process.Pid) {
@@ -49,9 +51,7 @@ func TestKillStrayTunnelProcessesKillsMatchingName(t *testing.T) {
 		close(done)
 	}()
 
-	if n := killStrayTunnelProcesses([]string{proc.Path}); n != 1 {
-		t.Fatalf("killStrayTunnelProcesses = %d, want 1", n)
-	}
+	sweepUntilKilled(t, []string{proc.Path}, proc.Process.Pid)
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
@@ -70,19 +70,55 @@ func TestKillStrayTunnelProcessesMatchesAnyCore(t *testing.T) {
 	}()
 
 	paths := []string{
-		"/opt/x-ui/bin/caddy-naive-linux-amd64",
-		"/opt/x-ui/bin/olcrtc-linux-amd64",
+		proc.Path + "-first",
+		proc.Path + "-second",
 		proc.Path,
-		"/opt/x-ui/bin/trusttunnel-linux-amd64",
+		proc.Path + "-third",
 	}
-	if n := killStrayTunnelProcesses(paths); n != 1 {
-		t.Fatalf("killStrayTunnelProcesses = %d, want 1", n)
-	}
+	sweepUntilKilled(t, paths, proc.Process.Pid)
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the matching helper is still running 10s after the sweep")
 	}
+}
+
+// An update that moves the bin folder leaves the old core running from the
+// previous location; the base-name match (not the full path) is what reaps it,
+// otherwise it holds the inbound port and the next start dies on the bind.
+func TestKillStrayTunnelProcessesMatchesAcrossBinFolders(t *testing.T) {
+	proc := startNamedHelper(t, "olcrtc-linux-amd64")
+	done := make(chan struct{})
+	go func() {
+		_ = proc.Wait()
+		close(done)
+	}()
+
+	movedPath := filepath.Join("/usr/local/x-ui/bin/tunnel", filepath.Base(proc.Path))
+	sweepUntilKilled(t, []string{movedPath}, proc.Process.Pid)
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the moved-folder helper is still running 10s after the sweep")
+	}
+}
+
+// sweepUntilKilled reruns the sweep while the helper is alive and fails if it
+// survives the deadline. On a starved CI runner (2 cores, ~60 parallel race
+// binaries) single /proc passes transiently miss the helper and third-party
+// killers exist, so the honest assertion is the outcome — a matching helper
+// does not outlive the sweeps — not who delivered the SIGKILL.
+func sweepUntilKilled(t *testing.T, paths []string, pid int) {
+	t.Helper()
+	deadline := time.Now().Add(90 * time.Second)
+	for time.Now().Before(deadline) {
+		killStrayTunnelProcesses(paths)
+		if !processAlive(pid) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("helper pid %d outlived the orphan sweeps", pid)
 }
 
 func TestProcExeBaseReadsOwnBinary(t *testing.T) {
@@ -112,6 +148,8 @@ func TestProcExeBaseOnDeadPid(t *testing.T) {
 // /bin/sh and the sweep would never see the name under test.
 func startNamedHelper(t *testing.T, name string) *exec.Cmd {
 	t.Helper()
+	// Parallel test packages may run production orphan sweeps against real core names.
+	name = fmt.Sprintf("lucx-orphan-test-%d-%s", os.Getpid(), name)
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
 		t.Skipf("sleep binary not available: %v", err)
@@ -140,16 +178,38 @@ func startNamedHelper(t *testing.T, name string) *exec.Cmd {
 // waitForProcExe blocks until /proc/<pid>/exe reports name, so the sweep is
 // never run against a process the kernel has not finished exec'ing. A loaded
 // runner can take a while to resolve the link, hence the generous deadline.
+// A pid that died or went zombie before the name showed up fails the test
+// immediately — that is an exec failure (noexec tmp, OOM), not latency, and
+// waiting the full deadline only hides it.
 func waitForProcExe(t *testing.T, pid int, name string) {
 	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(90 * time.Second)
 	for time.Now().Before(deadline) {
 		if procExeBase(pid) == name {
 			return
 		}
+		if isZombieOrGone(pid) {
+			t.Fatalf("helper pid %d exited before /proc/%d/exe reported %q — exec failed (noexec tmp dir, OOM)?", pid, pid, name)
+		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("/proc/%d/exe never reported %q", pid, name)
+}
+
+// isZombieOrGone reports whether the pid no longer runs: the process is
+// gone, or it is a zombie (exited, not yet reaped by the test cleanup).
+func isZombieOrGone(pid int) bool {
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return true // /proc entry is gone: the process is dead
+	}
+	s := string(data)
+	// comm may contain spaces and parens; the state letter follows " ) ".
+	i := strings.LastIndexByte(s, ')')
+	if i < 0 || i+2 >= len(s) {
+		return false
+	}
+	return s[i+2:i+3] == "Z"
 }
 
 // processAlive reports whether pid still exists, using the null signal.

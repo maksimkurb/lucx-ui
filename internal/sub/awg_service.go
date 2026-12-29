@@ -72,12 +72,15 @@ func (s *SubAwgService) getAwg(subId, host, format string, inboundId int, email 
 		if len(clients) == 0 {
 			continue
 		}
-		endpointHost := subReq.resolveInboundAddress(inbound)
-		if endpointHost == "" {
-			endpointHost = host
+		// LUCX-HOOK: /panel/hosts override — one conf per endpoint, the same tier
+		// logic (client binding → group → inbound hosts) as the raw links.
+		baseEps, closed := subReq.hostEndpoints(inbound, "raw")
+		if closed {
+			continue
 		}
-		if main := laneEndpointHost(inbound); main != "" {
-			endpointHost = main
+		fallbackHost := subReq.inboundDialHost(inbound)
+		if fallbackHost == "" {
+			fallbackHost = host
 		}
 		for i := range clients {
 			client := clients[i]
@@ -88,24 +91,44 @@ func (s *SubAwgService) getAwg(subId, host, format string, inboundId int, email 
 				continue
 			}
 			seenEmails[client.Email] = struct{}{}
-			conf, confErr := service.BuildAwgClientConf(inbound, &client, endpointHost)
-			if confErr != nil || strings.TrimSpace(conf) == "" {
+			eps, bound := subReq.selectHostEndpoints(inbound, client, "raw", baseEps)
+			if len(eps) == 0 && bound {
 				continue
 			}
-			// A client panel reads this comment on import and prefills the lane URL of its outbound.
-			if u := service.SprayLaneURL(host, subId, inbound.Id); u != "" {
-				conf = "# lucx-lane: " + u + "\n" + conf
+			if len(eps) == 0 {
+				eps = []map[string]any{{"dest": fallbackHost, "port": float64(inbound.Port), "remark": ""}}
 			}
-			// Label multi-inbound confs so operators can split them.
-			if inbound.Remark != "" || inbound.Tag != "" {
+			laneURL := service.SprayLaneURL(host, subId, inbound.Id)
+			for _, ep := range eps {
+				dest, _ := ep["dest"].(string)
+				portF, okPort := ep["port"].(float64)
+				if dest == "" || !okPort {
+					continue
+				}
+				conf, confErr := service.BuildAwgClientConf(inbound, &client, dest, int(portF))
+				if confErr != nil || strings.TrimSpace(conf) == "" {
+					continue
+				}
+				// A client panel reads this comment on import and prefills the lane URL of its outbound.
+				if laneURL != "" {
+					conf = "# lucx-lane: " + laneURL + "\n" + conf
+				}
+				// Label multi-inbound confs so operators can split them.
 				label := inbound.Remark
 				if label == "" {
 					label = inbound.Tag
 				}
-				label = strings.NewReplacer("\n", " ", "\r", " ").Replace(label)
-				conf = "# " + label + "\n" + conf
+				if epRemark, _ := ep["remark"].(string); epRemark != "" && label != "" {
+					label += " - " + epRemark
+				} else if epRemark != "" {
+					label = epRemark
+				}
+				if label != "" {
+					label = strings.NewReplacer("\n", " ", "\r", " ").Replace(label)
+					conf = "# " + label + "\n" + conf
+				}
+				confs = append(confs, conf)
 			}
-			confs = append(confs, conf)
 		}
 	}
 
@@ -141,6 +164,15 @@ func (s *SubAwgService) getAwg(subId, host, format string, inboundId int, email 
 
 func awgInboundWanted(id, filter int) bool {
 	return filter <= 0 || id == filter
+}
+
+// inboundDialHost is the address a client dials without a Host address: the lane's pool main
+// address when the inbound has one, else the inbound's own.
+func (s *SubService) inboundDialHost(inbound *model.Inbound) string {
+	if main := laneEndpointHost(inbound); main != "" {
+		return main
+	}
+	return s.resolveInboundAddress(inbound)
 }
 
 // laneEndpointHost is the address an AWG client must dial for the lane of inbound to apply (see

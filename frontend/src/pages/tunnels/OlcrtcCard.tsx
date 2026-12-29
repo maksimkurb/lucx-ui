@@ -86,13 +86,18 @@ export function OlcrtcCard() {
 
   useEffect(() => {
     const allowed =
-      provider === 'salutejazz'
+      provider === 'salutejazz' || provider === 'ktalk'
         ? ['datachannel']
-        : provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
-          ? ['vp8channel', 'videochannel']
-          : provider === 'wbstream'
-            ? ['vp8channel', 'seichannel', 'videochannel']
-            : ['datachannel', 'vp8channel', 'seichannel', 'videochannel'];
+        : provider === 'dion'
+          ? ['vp8channel']
+          : provider === 'telemost' ||
+              provider === 'vkcalls' ||
+              provider === 'mtslink' ||
+              provider === 'vkteams'
+            ? ['vp8channel', 'videochannel']
+            : provider === 'wbstream'
+              ? ['vp8channel', 'seichannel', 'videochannel']
+              : ['datachannel', 'vp8channel', 'seichannel', 'videochannel'];
     if (!transport || allowed.includes(transport)) return;
     form.setValue('transport', allowed.includes('vp8channel') ? 'vp8channel' : 'datachannel', {
       shouldDirty: true,
@@ -179,25 +184,30 @@ export function OlcrtcCard() {
   );
 
   const transportOptions =
-    provider === 'salutejazz'
+    provider === 'salutejazz' || provider === 'ktalk'
       ? [{ value: 'datachannel', label: 'datachannel' }]
-      : provider === 'telemost' || provider === 'vkcalls' || provider === 'mtslink'
-        ? [
-            { value: 'vp8channel', label: 'vp8channel' },
-            { value: 'videochannel', label: 'videochannel' },
-          ]
-        : provider === 'wbstream'
+      : provider === 'dion'
+        ? [{ value: 'vp8channel', label: 'vp8channel' }]
+        : provider === 'telemost' ||
+            provider === 'vkcalls' ||
+            provider === 'mtslink' ||
+            provider === 'vkteams'
           ? [
               { value: 'vp8channel', label: 'vp8channel' },
-              { value: 'seichannel', label: 'seichannel' },
               { value: 'videochannel', label: 'videochannel' },
             ]
-          : [
-              { value: 'datachannel', label: 'datachannel' },
-              { value: 'vp8channel', label: 'vp8channel' },
-              { value: 'seichannel', label: 'seichannel' },
-              { value: 'videochannel', label: 'videochannel' },
-            ];
+          : provider === 'wbstream'
+            ? [
+                { value: 'vp8channel', label: 'vp8channel' },
+                { value: 'seichannel', label: 'seichannel' },
+                { value: 'videochannel', label: 'videochannel' },
+              ]
+            : [
+                { value: 'datachannel', label: 'datachannel' },
+                { value: 'vp8channel', label: 'vp8channel' },
+                { value: 'seichannel', label: 'seichannel' },
+                { value: 'videochannel', label: 'videochannel' },
+              ];
 
   return (
     <Card
@@ -337,6 +347,9 @@ export function OlcrtcCard() {
                         { value: 'salutejazz', label: 'Sber SaluteJazz' },
                         { value: 'vkcalls', label: 'VK Calls' },
                         { value: 'mtslink', label: 'MTS Link' },
+                        { value: 'dion', label: 'DION' },
+                        { value: 'ktalk', label: 'Kontur Talk' },
+                        { value: 'vkteams', label: 'VK Teams' },
                       ]}
                     />
                   </FormField>

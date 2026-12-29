@@ -86,6 +86,23 @@ describe('useKernelAwgConfigs', () => {
     expect(result.current[0].text).not.toContain('S3 =');
   });
 
+  it('splits a server body with one conf per Host into separate configs', async () => {
+    const second = SERVER_CONF.replace('[2001:db8::10]:51820', 'edge.example.com:443');
+    vi.spyOn(HttpUtil, 'get').mockResolvedValue({
+      success: true,
+      obj: { body: `${SERVER_CONF}\n\n# ---\n\n${second}` },
+    } as never);
+    const { result } = renderHook(() => useKernelAwgConfigs(client, [laneInbound], '', {}), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current).toHaveLength(2));
+    expect(result.current.map((c) => c.endpoint)).toEqual([
+      '[2001:db8::10]:51820',
+      'edge.example.com:443',
+    ]);
+    expect(result.current[0].text).not.toContain('edge.example.com');
+  });
+
   it('reports a server error instead of a config that would not apply the lane', async () => {
     vi.spyOn(HttpUtil, 'get').mockResolvedValue({ success: false, msg: 'boom' } as never);
     const { result } = renderHook(() => useKernelAwgConfigs(client, [laneInbound], '', {}), {

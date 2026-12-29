@@ -108,6 +108,9 @@ func TestCsqttBuildArgs(t *testing.T) {
 			t.Errorf("args missing %q: %v", want, args)
 		}
 	}
+	if strings.Contains(joined, "--web-secret-path") {
+		t.Errorf("empty webPath must not pass --web-secret-path: %v", args)
+	}
 	if strings.Contains(joined, "--device-id") {
 		// upstream v2.5.0 CLI rejects unknown flags: the core would not start.
 		t.Errorf("must not pass removed --device-id flag: %v", args)
@@ -125,6 +128,64 @@ func TestCsqttValidate(t *testing.T) {
 	bad.ListenAddr = "no-port"
 	if err := bad.Validate(); err == nil {
 		t.Fatal("expected validation error")
+	}
+	badPath := DefaultCsqttConfig()
+	badPath.WebPath = "/my-csqtt/"
+	if err := badPath.Validate(); err != nil {
+		t.Fatalf("trailing slash must normalise away: %v", err)
+	}
+	rootPath := DefaultCsqttConfig()
+	rootPath.WebPath = "/"
+	if err := rootPath.Validate(); err == nil {
+		t.Fatal("webPath / must be rejected")
+	}
+}
+
+func TestCsqttWebPanelRoute(t *testing.T) {
+	if _, ok := DefaultCsqttConfig().WebPanelRoute(); ok {
+		t.Fatal("empty webPath must not route the panel")
+	}
+	cfg := DefaultCsqttConfig()
+	cfg.WebPath = "my-csqtt"
+	r, ok := cfg.WebPanelRoute()
+	if !ok || r.Path != "/my-csqtt" || r.Dest != "https://127.0.0.1:46002" {
+		t.Fatalf("route = %+v", r)
+	}
+}
+
+func TestCsqttBuildArgsWebUser(t *testing.T) {
+	cfg := DefaultCsqttConfig()
+	cfg.WebUser = " chief "
+	if joined := strings.Join(cfg.BuildArgs(), " "); !strings.Contains(joined, "--web-user chief") {
+		t.Fatalf("custom web user missing: %s", joined)
+	}
+	if u := (CsqttConfig{}).WebUserName(); u != "lucx" {
+		t.Fatalf("empty webUser must keep default, got %q", u)
+	}
+}
+
+func TestCsqttBuildArgsWebSecretPath(t *testing.T) {
+	cfg := DefaultCsqttConfig()
+	cfg.WebPath = "/my-csqtt/"
+	args := cfg.BuildArgs()
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--web-secret-path my-csqtt") {
+		t.Fatalf("secret path missing or not normalized: %s", joined)
+	}
+	// The gateway site proxies the prefix through: the panel must serve
+	// under it, otherwise every request 404s.
+	if strings.Contains(joined, "my-csqtt/") {
+		t.Fatalf("secret path must be slash-free: %s", joined)
+	}
+}
+
+func TestGatewayPanelRoutes_IncludesCsqtt(t *testing.T) {
+	on := &model.Inbound{Protocol: model.Csqtt, Enable: true, Settings: `{"listenAddr":"0.0.0.0:46000","webPath":"/panel-path"}`}
+	off := &model.Inbound{Protocol: model.Csqtt, Enable: false, Settings: `{"listenAddr":"0.0.0.0:46000","webPath":"/off"}`}
+	blank := &model.Inbound{Protocol: model.Csqtt, Enable: true, Settings: `{"listenAddr":"0.0.0.0:46000"}`}
+	got := gatewayPanelRoutes([]*model.Inbound{on, off, blank})
+	if len(got) != 1 || got[0].Path != "/panel-path" || got[0].Dest != "https://127.0.0.1:46002" {
+		t.Fatalf("%+v", got)
 	}
 }
 

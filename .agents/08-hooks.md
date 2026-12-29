@@ -35,10 +35,12 @@ i18n: extra keys in all 14 `internal/web/translation/*.json` have **no** HOOK. D
 | `internal/web/service/client_inbound_apply.go` | share-only: no `clients[]`, no `MarshalIndent` of settings |
 | `internal/web/service/client_crud.go` Update | do not broadcast keys/AllowedIPs across tunnel inbounds |
 | `internal/web/service/inbound_node.go` | auto-tag port change → same row + new tag |
+| `internal/web/service/inbound_node.go` `ReconcileNode` | the push is the HOOK-wrapped one: a freshly minted AnyTLS `authSeed` is kept only when the node took it (`pushed`); `buildInboundForNodePush` itself stays verbatim (`TestNodePushCarriesSettingsVerbatim`) |
 | `frontend/.../InboundFormModal.tsx` | **one** Form+Tabs; `AwgInboundIdProvider`; lucx protocols in the list |
 | `frontend/.../qr/QrPanel.tsx` | Happ QR cutoff **2953**, not 2000 (no HOOK) |
 | `frontend/.../clients/ClientInfoModal.tsx` | kernel AWG ConfigBlock (download .conf), not only ClientQrModal |
 | `install.sh` / `update.sh` after fail2ban | `bash bin/install-awg-module.sh` (lost in v3.8 overlay, lucx.248) |
+| `update.sh` staged release copy | tar-stream publication replaces a running sidecar and a colliding symlink without writing through the link; keep the running-Caddy regression in `scripts_install_update_test.go` |
 | `internal/database/model/model.go` | unmarked LucX fields (`NeverLogIPs`, `ClientHwid.LastIP`) + `serializer:jsonlenient` on six Host list columns (lucx.342) — re-apply tags on merge |
 | `frontend/src/pages/api-docs/endpoints.ts` | `neverLogIps` / `lastIp` doc strings edited in place (lucx.342) |
 | `frontend/src/styles/page-shell.css` `AppSidebar.css` | `100dvh` fallbacks added after `100vh` (lucx.342, unmarked) |
@@ -88,7 +90,10 @@ i18n: extra keys in all 14 `internal/web/translation/*.json` have **no** HOOK. D
 | `internal/web/controller/dist.go` | lucx static |
 | `internal/web/controller/xray_setting.go` | lucx xray settings |
 | `internal/web/service/inbound.go` | AWG/sidecar create/update, deploy gate |
-| `internal/web/service/inbound_node.go` | share-only node sync, auto-tag |
+| `internal/web/service/inbound_node.go` | share-only node sync, auto-tag; AnyTLS seed on the reconcile push + `PreserveAuthSeed` over a stale snapshot (lucx.401) |
+| `internal/web/runtime/remote.go` | node host check; `SupportsAnytlsUsers` cap lookup (lucx.401) |
+| `internal/web/job/node_traffic_sync_job.go` | mark a node dirty while it holds a seedless AnyTLS inbound on an `anytls-users` node (lucx.401) |
+| `internal/web/middleware/config_envelope.go` | `anytls-users` appended to `X-3x-Node-Caps` when the AnyTLS binary takes a users file (lucx.401) |
 | `internal/web/service/inbound_migration.go` | lucx protocol migrate |
 | `internal/web/service/inbound_protocol.go` + `_test.go` | lucx protocol helpers |
 | `internal/web/service/inbound_sublink.go` | lucx sub links |

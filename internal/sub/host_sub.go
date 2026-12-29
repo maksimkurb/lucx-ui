@@ -82,7 +82,7 @@ func (s *SubService) clientHostEndpoints(inbound *model.Inbound, client model.Cl
 	case hostBindingClosed:
 		return nil, true
 	}
-	defaultDest := s.resolveInboundAddress(inbound)
+	defaultDest := s.inboundDialHost(inbound)
 	var eps []map[string]any
 	for _, h := range hosts {
 		if h.IsDisabled || slices.Contains(h.ExcludeFromSubTypes, format) {
@@ -119,7 +119,7 @@ func (s *SubService) hostEndpoints(inbound *model.Inbound, format string) (eps [
 	if len(hosts) == 0 {
 		return nil, false
 	}
-	defaultDest := s.resolveInboundAddress(inbound)
+	defaultDest := s.inboundDialHost(inbound)
 	enabled := 0
 	for _, h := range hosts {
 		if h.IsDisabled {

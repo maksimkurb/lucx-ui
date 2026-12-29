@@ -8,9 +8,13 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -350,6 +354,7 @@ func (s *TunnelService) Reconcile() {
 	s.reconcileOlcrtcInbounds()
 	s.reconcileQwdttInbound()
 	s.reconcileCsqttInbound()
+	s.reconcileMrttInbound()
 	s.reconcileMasterdnsInbound()
 	s.reconcileAivpnInbound()
 	s.reconcileOpenfluxInbounds()
@@ -598,7 +603,7 @@ func (s *TunnelService) reconcileCsqttInbound() {
 		tunnel.GetManager().EnsureQwdttRouting(inst)
 		return
 	}
-	tunnel.EnsureCsqttDirect()
+	tunnel.EnsureCsqttDirect(inst)
 }
 
 // reconcileAivpnInbound drives the single AIVPN instance from its local
@@ -1453,6 +1458,73 @@ func (s *TunnelService) NaiveSubLinks(emails []string) []string {
 	return out
 }
 
+// RotateNaiveInboundClient mint a fresh per-client credential salt (#272):
+// only this client's naive+https pair changes, every other client of the
+// inbound keeps its link. Rotation is an explicit operator action — the
+// rotated client must re-import the new link (Rule 0). Returns the new pair.
+func (s *TunnelService) RotateNaiveInboundClient(inboundId int, email string) (tunnel.AuthPair, error) {
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return tunnel.AuthPair{}, errors.New("naive: client email is empty")
+	}
+	ib, err := s.inboundService.GetInbound(inboundId)
+	if err != nil {
+		return tunnel.AuthPair{}, err
+	}
+	if ib == nil || ib.Protocol != model.Naive {
+		return tunnel.AuthPair{}, errors.New("naive: inbound is not a NaiveProxy inbound")
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(ib.Settings), &raw); err != nil {
+		return tunnel.AuthPair{}, fmt.Errorf("naive: inbound settings: %w", err)
+	}
+	clients, _ := raw["clients"].([]any)
+	found := false
+	for _, item := range clients {
+		c, ok := item.(map[string]any)
+		if !ok || strings.TrimSpace(fmt.Sprintf("%v", c["email"])) != email {
+			continue
+		}
+		salt := make([]byte, 9)
+		if _, err := rand.Read(salt); err != nil {
+			return tunnel.AuthPair{}, fmt.Errorf("naive: mint rotation salt: %w", err)
+		}
+		c["credSalt"] = base64.RawURLEncoding.EncodeToString(salt)
+		found = true
+		break
+	}
+	if !found {
+		return tunnel.AuthPair{}, fmt.Errorf("naive: client %q is not on this inbound", email)
+	}
+	newSettings, err := json.Marshal(raw)
+	if err != nil {
+		return tunnel.AuthPair{}, err
+	}
+	if err := database.GetDB().Model(&model.Inbound{}).
+		Where("id = ?", inboundId).
+		Update("settings", string(newSettings)).Error; err != nil {
+		return tunnel.AuthPair{}, err
+	}
+	if err := markInboundNodesDirty([]int{inboundId}); err != nil {
+		logger.Warning("tunnel: mark nodes dirty after naive rotation:", err)
+	}
+	ib.Settings = string(newSettings)
+	secret, err := s.settingService.GetSecret()
+	if err != nil {
+		return tunnel.AuthPair{}, err
+	}
+	pair := tunnel.InboundAuthPair(secret, ib, email)
+	if inst, ok := tunnel.InstanceFromInbound(ib, secret); ok {
+		// The config text changed, so Ensure restarts Caddy with the new
+		// basic_auth lines. A failed start (missing binary on a test host)
+		// does not roll the rotation back — the pair is already committed.
+		if err := tunnel.GetManager().Ensure(inst); err != nil {
+			logger.Warning("tunnel: naive reconcile after rotation:", err)
+		}
+	}
+	return pair, nil
+}
+
 // checkNaivePortConflict refuses a port already bound by a TCP Xray inbound
 // on an overlapping interface. UDP-only protocols (wireguard, AWG) never
 // collide with the naive TCP listener. Mirrors the two-direction philosophy
@@ -1720,6 +1792,94 @@ func (s *TunnelService) CsqttLogs(lines int) []string {
 	return tunnel.GetManager().Logs(tunnel.Csqtt, lines)
 }
 
+// reconcileMrttInbound drives the single mrtt instance from its local
+// inbound (csqtt pattern) and refreshes the desired members file — the
+// periodic path that also enforces expirations without panel mutations.
+func (s *TunnelService) reconcileMrttInbound() {
+	inbounds, err := s.inboundService.GetAllInbounds()
+	if err != nil {
+		logger.Warning("tunnel: mrtt inbound list failed:", err)
+		return
+	}
+	var one *model.Inbound
+	for _, ib := range inbounds {
+		if ib == nil || ib.Protocol != model.Mrtt || ib.NodeID != nil {
+			continue
+		}
+		if one == nil || (ib.Enable && !one.Enable) {
+			one = ib
+		}
+	}
+	if one == nil {
+		for _, ib := range inbounds {
+			if ib != nil && ib.Protocol == model.Mrtt && ib.NodeID == nil {
+				tunnel.GetManager().Remove(tunnel.MrttKey(ib.Id))
+			}
+		}
+		return
+	}
+	if err := SyncMrttDesired(context.Background()); err != nil {
+		logger.Warning("tunnel: mrtt desired refresh failed:", err)
+	}
+	inst, ok := tunnel.MrttInstanceFromInbound(one)
+	if !ok {
+		return
+	}
+	if err := tunnel.GetManager().Ensure(inst); err != nil {
+		logger.Warning("tunnel: mrtt inbound reconcile failed:", err)
+		return
+	}
+	if !inst.Enabled {
+		return
+	}
+	if inst.RouteThroughXray {
+		tunnel.GetManager().EnsureQwdttRouting(inst)
+		return
+	}
+	tunnel.EnsureMrttDirect()
+}
+
+type MrttStatus struct {
+	Core         string        `json:"core"`
+	DisplayName  string        `json:"displayName"`
+	BinaryExists bool          `json:"binaryExists"`
+	BinaryPath   string        `json:"binaryPath"`
+	Probe        tunnel.Status `json:"probe"`
+	LastLog      string        `json:"lastLog"`
+}
+
+func (s *TunnelService) MrttStatus() (MrttStatus, error) {
+	mgr := tunnel.GetManager()
+	bin := tunnel.Mrtt.BinaryPath()
+	info, statErr := os.Stat(bin)
+	inst := tunnel.Instance{Core: tunnel.Mrtt}
+	return MrttStatus{
+		Core:         string(tunnel.Mrtt),
+		DisplayName:  tunnel.Mrtt.DisplayName(),
+		BinaryExists: statErr == nil && !info.IsDir(),
+		BinaryPath:   bin,
+		Probe:        mgr.StatusOf(inst),
+		LastLog:      mgr.LastLog(tunnel.Mrtt),
+	}, nil
+}
+
+func (s *TunnelService) MrttLogs(lines int) []string {
+	if lines <= 0 {
+		lines = 200
+	}
+	return tunnel.GetManager().Logs(tunnel.Mrtt, lines)
+}
+
+func (s *TunnelService) DeleteMrttBinary() error {
+	if err := tunnel.GetManager().Stop(tunnel.Mrtt); err != nil {
+		logger.Warning("tunnel: stop before mrtt binary delete failed:", err)
+	}
+	if err := os.Remove(tunnel.Mrtt.BinaryPath()); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 func (s *TunnelService) DeleteCsqttBinary() error {
 	if err := tunnel.GetManager().Stop(tunnel.Csqtt); err != nil {
 		logger.Warning("tunnel: stop before csqtt binary delete failed:", err)
@@ -1732,6 +1892,10 @@ func (s *TunnelService) DeleteCsqttBinary() error {
 
 func (s *TunnelService) DownloadCsqttBinary(downloadURL, wantSHA256 string) error {
 	return s.downloadBinaryTo(tunnel.Csqtt.BinaryPath(), downloadURL, wantSHA256)
+}
+
+func (s *TunnelService) DownloadMrttBinary(downloadURL, wantSHA256 string) error {
+	return s.downloadBinaryTo(tunnel.Mrtt.BinaryPath(), downloadURL, wantSHA256)
 }
 
 // --- MasterDNSVPN core (inbound-only) ---------------------------------------

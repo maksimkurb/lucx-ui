@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 )
 
 // AuthPair is one basic_auth credential pair for the forward_proxy block.
@@ -37,10 +39,22 @@ type AuthPair struct {
 // reconcile without a migration. The username is opaque (no email leakage in
 // logs/URLs); the password is 162 bits of HMAC output.
 func ClientAuth(secret []byte, email string) AuthPair {
+	return ClientAuthSalted(secret, email, "")
+}
+
+// ClientAuthSalted is ClientAuth with an optional per-client rotation salt
+// (#272): a non-empty salt folds into the HMAC identity, so an operator can
+// rotate one client's credentials without touching any other client. An empty
+// salt is byte-identical to the legacy derivation.
+func ClientAuthSalted(secret []byte, email string, salt string) AuthPair {
+	id := email
+	if salt = strings.TrimSpace(salt); salt != "" {
+		id = email + ":" + salt
+	}
 	userMac := hmac.New(sha256.New, secret)
-	userMac.Write([]byte("lucx-naive-user:" + email))
+	userMac.Write([]byte("lucx-naive-user:" + id))
 	passMac := hmac.New(sha256.New, secret)
-	passMac.Write([]byte("lucx-naive-pass:" + email))
+	passMac.Write([]byte("lucx-naive-pass:" + id))
 	return AuthPair{
 		User: "nx" + hex.EncodeToString(userMac.Sum(nil))[:10],
 		Pass: base64.RawURLEncoding.EncodeToString(passMac.Sum(nil))[:27],
@@ -318,6 +332,16 @@ func (c NaiveConfig) writeSite(b *strings.Builder, bind string, extraAuth []Auth
 
 	var addrs []string
 	if c.UseAcme {
+		// The catch-all :port must come FIRST: Caddy turns a hostname-only
+		// site address into an implicit host matcher, and a naive CONNECT
+		// carries the target host (api.example.org:443) — the matcher
+		// rejects it before forward_proxy runs and the tunnel dies with
+		// "padding type: None" (klzgrad/naiveproxy#639, #276). The domain
+		// second still drives automatic certificate management. Validation
+		// pins UseAcme to port 443; the gateway resolves ACME to cert files
+		// before RenderSite (gatewaySiteBlock), so this branch is only for
+		// the standalone site.
+		addrs = append(addrs, ":"+strconv.Itoa(c.Port))
 		addrs = append(addrs, caddyToken(domain))
 	} else {
 		addrs = append(addrs, ":"+strconv.Itoa(c.Port))
@@ -429,19 +453,39 @@ func (c NaiveConfig) ClientURL() string {
 }
 
 var (
-	socksBridgeOnce sync.Once
-	socksBridgeUser = "lucx"
-	socksBridgePass string
+	socksBridgeOnce     sync.Once
+	socksBridgeUser     = "lucx"
+	socksBridgePass     string
+	socksBridgeRandRead = rand.Read
 )
 
-func SocksBridgeAuth() (user, pass string) {
+// SocksBridgeAuth derives the loopback bridge credentials shared by the Caddy
+// upstream and the hidden Xray socks inbound. A crypto/rand failure must fail
+// closed, not ship the known "lucx-bridge" password (audit #272): both sides
+// then see an empty secret, no account is registered on the inbound and every
+// routed dial is rejected instead of authenticating with a public constant.
+// The generated pair is stored in package vars: named returns assigned only
+// inside Once.Do are empty on every later call, which rendered
+// socks5://:@127.0.0.1 and an Xray inbound with password auth and no accounts.
+func SocksBridgeAuth() (string, string) {
 	socksBridgeOnce.Do(func() {
-		var b [18]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			socksBridgePass = "lucx-bridge"
+		user, pass := socksBridgeCreds(socksBridgeRandRead)
+		if pass == "" {
+			logger.Warning("tunnel: naive socks bridge: crypto/rand failed — routed egress stays closed until the panel restarts")
+			socksBridgeUser = ""
+			socksBridgePass = ""
 			return
 		}
-		socksBridgePass = base64.RawURLEncoding.EncodeToString(b[:])
+		socksBridgeUser = user
+		socksBridgePass = pass
 	})
 	return socksBridgeUser, socksBridgePass
+}
+
+func socksBridgeCreds(read func([]byte) (int, error)) (string, string) {
+	var b [18]byte
+	if _, err := read(b[:]); err != nil {
+		return "", ""
+	}
+	return socksBridgeUser, base64.RawURLEncoding.EncodeToString(b[:])
 }

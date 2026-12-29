@@ -12,7 +12,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -100,6 +99,16 @@ func allModels() []any {
 		&model.XrayTrafficReceipt{},
 		&model.ClientTrafficWindow{},
 		&model.ClientChangeLog{},
+		// LUCX-HOOK: AWG and sidecar outbounds, address pools, tunnels and lanes.
+		&model.AwgOutbound{},
+		&model.SidecarOutbound{},
+		&model.AwgOutboundLane{},
+		&model.Ipv6Tunnel{},
+		&model.AddressPool{},
+		&model.InboundLane{},
+		&model.SprayProfile{},
+		&model.ClientPoolAnnouncement{},
+		// END LUCX-HOOK
 	}
 }
 
@@ -185,6 +194,9 @@ func initModels() error {
 	if err := migrateNodeClientTrafficDippedWhileFrozenColumn(db); err != nil {
 		return err
 	}
+	// LUCX-HOOK: read before AutoMigrate adds the column.
+	seedKeepalive := db.Migrator().HasTable(&model.Ipv6Tunnel{}) && !db.Migrator().HasColumn(&model.Ipv6Tunnel{}, "wg_keepalive")
+	// END LUCX-HOOK
 	models := allModels()
 	for _, mdl := range models {
 		if IsPostgres() && postgresModelSettled(mdl) {
@@ -199,20 +211,8 @@ func initModels() error {
 			return err
 		}
 	}
-	// LUCX-HOOK: AWG outbound — client-mode AmneziaWG table.
-	if err := db.AutoMigrate(&model.AwgOutbound{}, &model.AwgOutboundLane{}); err != nil {
-		return err
-	}
+	// LUCX-HOOK: columns added to existing AWG outbounds and IPv6 tunnels.
 	if err := backfillAwgOutboundSprayColumns(); err != nil {
-		return err
-	}
-	if err := db.AutoMigrate(&model.SidecarOutbound{}); err != nil {
-		return err
-	}
-	// END LUCX-HOOK
-	// LUCX-HOOK: address pools, IPv6 tunnels, inbound lanes and spray profiles (new tables only).
-	seedKeepalive := db.Migrator().HasTable(&model.Ipv6Tunnel{}) && !db.Migrator().HasColumn(&model.Ipv6Tunnel{}, "wg_keepalive")
-	if err := db.AutoMigrate(&model.Ipv6Tunnel{}, &model.AddressPool{}, &model.InboundLane{}, &model.SprayProfile{}, &model.ClientPoolAnnouncement{}); err != nil {
 		return err
 	}
 	if seedKeepalive {
@@ -3612,18 +3612,33 @@ func InitDB(dbPath string) error {
 			return err
 		}
 	default:
-		dir := path.Dir(dbPath)
+		dir := filepath.Dir(dbPath)
 		if err = os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
-		if err = cleanupSQLiteBackupDirs(filepath.Dir(dbPath)); err != nil {
+		if err = cleanupSQLiteBackupDirs(dir); err != nil {
 			log.Printf("clean SQLite backup directories: %v", err)
 		}
 
 		sync := sqliteSynchronous()
 		journal := sqliteJournalMode()
+		// DSN sets journal_mode/busy_timeout/synchronous; ConnectHook enforces
+		// per-connection PRAGMAs (cache_size, mmap_size, temp_store) pool-wide.
+		pragmas := []string{
+			"PRAGMA busy_timeout=10000",
+			"PRAGMA synchronous=" + sync,
+			fmt.Sprintf("PRAGMA cache_size=-%d", envInt("XUI_DB_CACHE_MB", 32)*1024),
+			fmt.Sprintf("PRAGMA mmap_size=%d", int64(envInt("XUI_DB_MMAP_MB", 256))*1024*1024),
+			"PRAGMA temp_store=MEMORY",
+		}
+		setSQLiteConnPragmas(pragmas)
+		registerSQLitePragmaDriver()
+
 		dsn := dbPath + "?_journal_mode=" + journal + "&_busy_timeout=10000&_synchronous=" + sync + "&_txlock=immediate"
-		db, err = gorm.Open(sqlite.Open(dsn), c)
+		db, err = gorm.Open(&sqlite.Dialector{
+			DriverName: sqlitePragmaDriverName,
+			DSN:        dsn,
+		}, c)
 		if err != nil {
 			return err
 		}
@@ -3632,21 +3647,15 @@ func InitDB(dbPath string) error {
 		}
 		sqlDB, err := db.DB()
 		if err != nil {
+			db = nil
 			return err
 		}
-
-		pragmas := []string{
-			"PRAGMA journal_mode=" + journal,
-			"PRAGMA busy_timeout=10000",
-			"PRAGMA synchronous=" + sync,
-			fmt.Sprintf("PRAGMA cache_size=-%d", envInt("XUI_DB_CACHE_MB", 32)*1024),
-			fmt.Sprintf("PRAGMA mmap_size=%d", int64(envInt("XUI_DB_MMAP_MB", 256))*1024*1024),
-			"PRAGMA temp_store=MEMORY",
-		}
-		for _, p := range pragmas {
-			if _, err := sqlDB.ExecContext(context.Background(), p); err != nil {
-				return err
-			}
+		// Force an initial connection open so invalid pragmas or unreadable DB
+		// files fail eagerly inside InitDB.
+		if err := sqlDB.PingContext(context.Background()); err != nil {
+			_ = sqlDB.Close()
+			db = nil
+			return err
 		}
 	}
 
@@ -3843,6 +3852,40 @@ func closeDB() error {
 		return sqlDB.Close()
 	}
 	return nil
+}
+
+const sqlitePragmaDriverName = "sqlite3_xui_pragmas"
+
+var (
+	sqlitePragmasMu          sync.RWMutex
+	sqliteConnPragmas        []string
+	registerSQLiteDriverOnce sync.Once
+)
+
+func setSQLiteConnPragmas(pragmas []string) {
+	sqlitePragmasMu.Lock()
+	sqliteConnPragmas = append([]string(nil), pragmas...)
+	sqlitePragmasMu.Unlock()
+}
+
+// registerSQLitePragmaDriver registers a sqlite3 driver whose ConnectHook
+// applies per-connection PRAGMAs to every connection opened by the pool.
+func registerSQLitePragmaDriver() {
+	registerSQLiteDriverOnce.Do(func() {
+		sql.Register(sqlitePragmaDriverName, &sqlite3.SQLiteDriver{
+			ConnectHook: func(conn *sqlite3.SQLiteConn) error {
+				sqlitePragmasMu.RLock()
+				pragmas := append([]string(nil), sqliteConnPragmas...)
+				sqlitePragmasMu.RUnlock()
+				for _, p := range pragmas {
+					if _, err := conn.ExecContext(context.Background(), p, nil); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+		})
+	})
 }
 
 func GetDB() *gorm.DB {

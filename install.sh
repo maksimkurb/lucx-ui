@@ -326,15 +326,26 @@ lucx_parse_args() {
                 LUCX_BIND_IP="${1#--ip=}"
                 shift
                 ;;
+            --no-reboot)
+                XUI_AWG_AUTO_REBOOT=0
+                shift
+                ;;
+            --no-sysctl)
+                LUCX_HOST_TUNE=0
+                shift
+                ;;
             -h | --help)
-                echo "Usage: install.sh [--yandex|--github] [--token PAT] [--ip ADDR] [version]"
+                echo "Usage: install.sh [--yandex|--github] [--token PAT] [--ip ADDR] [--no-reboot] [--no-sysctl] [version]"
                 echo "  --yandex   install from SourceCraft (Yandex)"
                 echo "  --github   install from GitHub (default)"
                 echo "  --token    SourceCraft PAT (private repo / API)"
                 echo "  --ip       public IPv4 the panel should use (multi-IP VPS: pick"
                 echo "             the IP your domain/cert points at, not the default one)"
+                echo "  --no-reboot  never auto-reboot after an AWG kernel upgrade; the"
+                echo "               marker stays and a manual reboot finishes it"
+                echo "  --no-sysctl  skip the host tuning script (sysctl buffers, limits)"
                 echo "  version    tag, e.g. v3.7.0-lucx.172 or dev-latest"
-                echo "Env: LUCX_SOURCE LUCX_SC_TOKEN LUCX_SC_ORG LUCX_SC_REPO LUCX_BIND_IP"
+                echo "Env: LUCX_SOURCE LUCX_SC_TOKEN LUCX_SC_ORG LUCX_SC_REPO LUCX_BIND_IP XUI_AWG_AUTO_REBOOT=0 LUCX_HOST_TUNE=0"
                 exit 0
                 ;;
             -*)
@@ -2137,32 +2148,54 @@ resolve_latest_tag() {
     curl -Ls --retry 5 --retry-delay 3 --connect-timeout 15 --max-time 60 "https://api.github.com/repos/maksimkurb/lucx-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
 }
 
-# Releases publish <asset>.sha256 next to each archive. A mismatch or a failed
-# sidecar download aborts the install; only a 404 (releases predating the
-# sidecar) is tolerated with a warning.
+is_legacy_checksum_tag() {
+    [[ "$1" =~ ^v?([0-9]{1,6})\.([0-9]{1,6})(\.[0-9]{1,6})?([.-][0-9A-Za-z.-]+)?$ ]] &&
+        (( 10#${BASH_REMATCH[1]} < 3 || (10#${BASH_REMATCH[1]} == 3 && 10#${BASH_REMATCH[2]} < 8) ))
+}
+
+is_nonempty_regular_file() {
+    [[ ! -L "$1" && -f "$1" && -s "$1" ]]
+}
+
 verify_release_checksum() {
-    local url="$1" file="$2" sums="$2.sha256" code expected actual
+    local url="$1" file="$2" tag="${3:-}" sums="$2.sha256" code expected actual curl_rc=0
     rm -f "${sums}"
-    code=$(curl -sL --retry 3 --retry-delay 3 --connect-timeout 15 --max-time 60 -o "${sums}" -w '%{http_code}' "${url}.sha256")
-    if [[ "${code}" == "404" ]]; then
-        rm -f "${sums}"
-        echo -e "${yellow}No checksum published for this release, skipping verification${plain}"
+    code=$(curl -sL --retry 3 --retry-delay 3 --connect-timeout 15 --max-time 60 -o "${sums}" -w '%{http_code}' "${url}.sha256") || curl_rc=$?
+    if [[ "${code}" == "200" ]] && { [[ "$curl_rc" -eq 0 ]] || [[ -s "${sums}" ]]; }; then
+        expected=$(awk 'NR == 1 {print $1}' "${sums}")
+        actual=$(sha256sum "${file}" | awk '{print $1}')
+        if [[ ! "${expected}" =~ ^[0-9a-f]{64}$ || "${expected}" != "${actual}" ]]; then
+            rm -f "${sums}" "${file}"
+            echo -e "${red}Checksum mismatch for $(basename "${file}"): expected ${expected:-<none>}, got ${actual}${plain}"
+            return 1
+        fi
+        if [[ "$curl_rc" -eq 0 ]]; then
+            rm -f "${sums}"
+            echo -e "${green}Checksum verified: ${actual}${plain}"
+            return 0
+        fi
+    fi
+    rm -f "${sums}"
+    if [[ "$curl_rc" -eq 0 && "${code}" == "404" ]] && is_legacy_checksum_tag "${tag}"; then
+        echo -e "${yellow}No checksum published for legacy release ${tag} (pre-v3.8.0), skipping verification${plain}"
         return 0
     fi
-    if [[ "${code}" != "200" ]]; then
-        rm -f "${sums}" "${file}"
-        echo -e "${red}Failed to download the checksum for $(basename "${file}") (HTTP ${code})${plain}"
-        exit 1
+    if [[ "${XUI_ALLOW_UNVERIFIED_UPDATE:-}" == "true" ]]; then
+        echo -e "${yellow}Could not verify checksum for $(basename "${file}") (HTTP ${code}, curl exit ${curl_rc}); proceeding because XUI_ALLOW_UNVERIFIED_UPDATE=true${plain}"
+        return 0
     fi
-    expected=$(awk 'NR == 1 {print $1}' "${sums}")
-    actual=$(sha256sum "${file}" | awk '{print $1}')
-    rm -f "${sums}"
-    if [[ ! "${expected}" =~ ^[0-9a-f]{64}$ || "${expected}" != "${actual}" ]]; then
-        rm -f "${file}"
-        echo -e "${red}Checksum mismatch for $(basename "${file}"): expected ${expected:-<none>}, got ${actual}${plain}"
-        exit 1
+    rm -f "${file}"
+    echo -e "${red}Failed to verify checksum for $(basename "${file}") (HTTP ${code}, curl exit ${curl_rc}). Set XUI_ALLOW_UNVERIFIED_UPDATE=true to override.${plain}"
+    return 1
+}
+
+_cleanup_install_exit() {
+    local code=$?
+    [[ -z "${install_stage:-}" ]] || rm -rf -- "${install_stage}"
+    [[ -z "${xui_script_temp:-}" ]] || rm -f -- "${xui_script_temp}"
+    if [[ "$code" -ne 0 && -n "${custom_bin_backup:-}" && -d "${custom_bin_backup}" ]]; then
+        echo -e "${yellow}Custom bin backup retained at ${custom_bin_backup}${plain}" >&2
     fi
-    echo -e "${green}Checksum verified: ${actual}${plain}"
 }
 
 # Older tags predate some of these files (x-ui.rc arrived in v2.8.4). Serving
@@ -2183,12 +2216,21 @@ require_repo_files() {
 }
 
 install_x-ui() {
-    cd ${xui_folder%/x-ui}/
+    load_xui_env
+    [[ -n "${XUI_MAIN_FOLDER:-}" ]] && xui_folder="${XUI_MAIN_FOLDER%/}"
+    xui_folder="${xui_folder%/}"
+    if [[ -z "${xui_folder}" || "${xui_folder}" == "/" ]]; then
+        echo -e "${red}Refusing to install into invalid xui_folder: '${xui_folder}'${plain}"
+        exit 1
+    fi
+    local install_parent
+    install_parent="$(dirname "${xui_folder}")"
+    cd "${install_parent}" || exit 1
+    local archive="${xui_folder}-linux-$(arch).tar.gz"
     local fail2ban_mode=install
     if [[ -x "${xui_folder}/x-ui" ]]; then
         fail2ban_mode=update
     fi
-    load_xui_env
 
     # Download resources
     if [ $# == 0 ]; then
@@ -2198,17 +2240,17 @@ install_x-ui() {
             exit 1
         fi
         echo -e "Got x-ui latest version: ${tag_version}, beginning the installation..."
-        curl -fLR --retry 5 --retry-delay 3 --connect-timeout 15 --speed-limit 1 --speed-time 300 -o ${xui_folder}-linux-$(arch).tar.gz https://github.com/maksimkurb/lucx-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz
+        curl -fLR --retry 5 --retry-delay 3 --connect-timeout 15 --speed-limit 1 --speed-time 300 -o "${archive}" "https://github.com/maksimkurb/lucx-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz"
         if [[ $? -ne 0 ]]; then
             echo -e "${red}Downloading x-ui failed, please be sure that your server can access GitHub ${plain}"
             exit 1
         fi
-        if [[ ! -s ${xui_folder}-linux-$(arch).tar.gz ]]; then
-            rm ${xui_folder}-linux-$(arch).tar.gz -f
+        if [[ ! -s "${archive}" ]]; then
+            rm -f "${archive}"
             echo -e "${red}Downloaded x-ui release archive is empty${plain}"
             exit 1
         fi
-        verify_release_checksum "https://github.com/maksimkurb/lucx-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz" "${xui_folder}-linux-$(arch).tar.gz"
+        verify_release_checksum "https://github.com/maksimkurb/lucx-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz" "${archive}" "${tag_version}" || exit 1
     else
         tag_version=$1
         # The rolling dev channel ships under a fixed, non-semver tag that is
@@ -2229,17 +2271,17 @@ install_x-ui() {
 
         url="https://github.com/maksimkurb/lucx-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz"
         echo -e "Beginning to install x-ui ${tag_version}"
-        curl -fLR --retry 5 --retry-delay 3 --connect-timeout 15 --speed-limit 1 --speed-time 300 -o ${xui_folder}-linux-$(arch).tar.gz ${url}
+        curl -fLR --retry 5 --retry-delay 3 --connect-timeout 15 --speed-limit 1 --speed-time 300 -o "${archive}" "${url}"
         if [[ $? -ne 0 ]]; then
             echo -e "${red}Download x-ui ${tag_version} failed, please check if the version exists ${plain}"
             exit 1
         fi
-        if [[ ! -s ${xui_folder}-linux-$(arch).tar.gz ]]; then
-            rm ${xui_folder}-linux-$(arch).tar.gz -f
+        if [[ ! -s "${archive}" ]]; then
+            rm -f "${archive}"
             echo -e "${red}Downloaded x-ui release archive is empty${plain}"
             exit 1
         fi
-        verify_release_checksum "${url}" "${xui_folder}-linux-$(arch).tar.gz"
+        verify_release_checksum "${url}" "${archive}" "${tag_version}" || exit 1
     fi
     # x-ui.sh, x-ui.rc and the unit files must come from the same release as
     # the binary; only the rolling dev build tracks main.
@@ -2256,19 +2298,41 @@ install_x-ui() {
     rm -f "${xui_script_temp}"
     curl -fLRo "${xui_script_temp}" "https://raw.githubusercontent.com/maksimkurb/lucx-ui/${script_ref}/x-ui.sh"
     if [[ $? -ne 0 ]]; then
-        rm -f "${xui_script_temp}"
+        rm -f "${xui_script_temp}" "${archive}"
         echo -e "${red}Failed to download x-ui.sh${plain}"
         exit 1
     fi
     if [[ ! -s "${xui_script_temp}" ]]; then
-        rm -f "${xui_script_temp}"
+        rm -f "${xui_script_temp}" "${archive}"
         echo -e "${red}Downloaded x-ui.sh is empty${plain}"
+        exit 1
+    fi
+
+    # Extract and verify the release archive in a staging directory BEFORE
+    # stopping or removing any existing installation, so a corrupt tarball
+    # leaves the previous installation and its bin/ untouched.
+    local install_stage
+    install_stage="$(mktemp -d "${install_parent}/.x-ui-install-stage.XXXXXX")" || {
+        rm -f "${xui_script_temp}" "${archive}"
+        echo -e "${red}Failed to create install staging directory${plain}"
+        exit 1
+    }
+    if ! tar -xzf "${archive}" -C "${install_stage}"; then
+        rm -rf "${install_stage}" "${archive}" "${xui_script_temp}"
+        echo -e "${red}Failed to extract the x-ui release archive -- the previous installation was left untouched${plain}"
+        exit 1
+    fi
+    rm -f "${archive}"
+    if [[ -L "${install_stage}/x-ui" || ! -d "${install_stage}/x-ui" ]] ||
+        ! is_nonempty_regular_file "${install_stage}/x-ui/x-ui"; then
+        rm -rf "${install_stage}" "${xui_script_temp}"
+        echo -e "${red}Extracted release must contain a real x-ui directory and a nonempty regular x-ui binary -- the previous installation was left untouched${plain}"
         exit 1
     fi
 
     # Stop x-ui service and remove old resources
     local custom_bin_backup=""
-    if [[ -e ${xui_folder}/ ]]; then
+    if [[ -e "${xui_folder}/" ]]; then
         if [[ $release == "alpine" ]]; then
             rc-service x-ui stop
         else
@@ -2281,51 +2345,48 @@ install_x-ui() {
         pkill -f 'mtg-linux-[^ ]* run ' > /dev/null 2>&1 || true
         pkill -f 'tuic-server.*-c .*bin/tuic/tuic_[0-9]+\.json' > /dev/null 2>&1 || true
 
-        # bin/ is about to be wiped wholesale by the tar extraction below. The
-        # release only ships known assets (xray/mtg binaries, the bundled
-        # geoip*/geosite*.dat sets) -- anything else in bin/ was placed there
-        # by the admin (e.g. a hand-added custom geoip/geosite file referenced
-        # from a routing rule via "ext:<file>:<code>") and would otherwise be
-        # silently deleted on every update, breaking Xray at next start with
-        # "failed to open <file>: no such file or directory" for any routing
-        # rule that references it. Moved aside rather than copied: a rename
-        # on the same filesystem is atomic (no truncated file if disk space
-        # runs out mid-copy, unlike `cp`) and keeps the snapshot under
-        # /usr/local rather than a separate, possibly small/tmpfs $TMPDIR.
+        # bin/ is about to be replaced by the fresh staged tree below. Preserve
+        # any admin-placed files (e.g. custom geoip/geosite files) via an atomic
+        # rename on the same filesystem.
         if [[ -d "${xui_folder}/bin" ]]; then
-            custom_bin_backup="${xui_folder%/x-ui}/x-ui-bin-backup.$$"
-            rm -rf "${custom_bin_backup}"
-            if ! mv "${xui_folder}/bin" "${custom_bin_backup}"; then
-                custom_bin_backup=""
-                echo -e "${yellow}Could not back up bin/ -- custom files there will not be preserved across this update${plain}"
+            custom_bin_backup="$(mktemp -d "${install_parent}/x-ui-bin-backup.XXXXXX")" || exit 1
+            if [[ -L "${xui_folder}/bin" ]]; then
+                if ! cp -a "${xui_folder}/bin/." "${custom_bin_backup}/bin"; then
+                    echo -e "${red}Could not back up linked bin/; installation aborted${plain}"
+                    exit 1
+                fi
+            elif ! mv "${xui_folder}/bin" "${custom_bin_backup}/bin"; then
+                echo -e "${red}Could not back up bin/; installation aborted${plain}"
+                exit 1
             fi
         fi
-        # Sole cleanup path for the backup from here on -- covers both the
-        # two `exit 1`s below (extraction/binary-missing failures) and an
-        # interrupted update (Ctrl-C, signal) before the restore runs.
-        # Cleared once the restore below finishes normally.
-        trap '[[ -n "${custom_bin_backup}" ]] && rm -rf "${custom_bin_backup}"' EXIT INT TERM
-        rm ${xui_folder}/ -rf
+        trap _cleanup_install_exit EXIT
+        rm -rf "${xui_folder}"
+    else
+        trap _cleanup_install_exit EXIT
     fi
 
-    # Extract resources and set permissions
-    tar zxvf x-ui-linux-$(arch).tar.gz
-    if [[ $? -ne 0 ]]; then
-        rm x-ui-linux-$(arch).tar.gz -f
-        rm -f "${xui_script_temp}"
-        echo -e "${red}Failed to extract the x-ui release archive -- the previous installation has already been removed, so the panel will not start until this is fixed; try running the installer again${plain}"
+    if ! mv "${install_stage}/x-ui" "${xui_folder}"; then
+        rm -rf "${install_stage}" "${xui_script_temp}"
+        echo -e "${red}Failed to move staged x-ui tree into ${xui_folder}${plain}"
         exit 1
     fi
-    rm x-ui-linux-$(arch).tar.gz -f
+    rm -rf "${install_stage}"
+    install_stage=""
 
-    cd x-ui
-    if [[ $? -ne 0 || ! -s x-ui ]]; then
+    cd "${xui_folder}" || {
         rm -f "${xui_script_temp}"
-        echo -e "${red}Extracted x-ui archive is missing the x-ui binary -- the previous installation has already been removed, so the panel will not start until this is fixed; try running the installer again${plain}"
+        echo -e "${red}Failed to enter ${xui_folder}${plain}"
+        exit 1
+    }
+    if ! is_nonempty_regular_file x-ui; then
+        echo -e "${red}Installed x-ui binary is invalid${plain}"
         exit 1
     fi
     chmod +x x-ui
-    chmod +x x-ui.sh
+    if [[ -f x-ui.sh ]]; then
+        chmod +x x-ui.sh
+    fi
     # LUCX-HOOK: geo before panel start. Slim tarball left first start without .dat.
     lucx_fetch_geofiles bin || echo -e "${yellow}geodata incomplete — update later via x-ui menu${plain}"
     lucx_fetch_ipdb
@@ -2363,24 +2424,34 @@ install_x-ui() {
     # directory permissions.
     if [[ -n "${custom_bin_backup}" ]]; then
         local restored_custom_bin=()
+        local restore_list="${custom_bin_backup}/.restore-files"
+        if ! find "${custom_bin_backup}/bin" \( -type f -o -type l \) -print0 > "${restore_list}"; then
+            echo -e "${red}Could not enumerate custom bin files${plain}"
+            exit 1
+        fi
         while IFS= read -r -d '' f; do
-            local rel="${f#"${custom_bin_backup}"/}"
+            local rel="${f#"${custom_bin_backup}/bin"/}"
             case "${rel}" in
                 config.json | mtproto | mtproto/* | tuic | tuic/* | tuic-server | tuic-server-*) continue ;;
             esac
-            if [[ ! -e "bin/${rel}" ]]; then
-                mkdir -p "bin/$(dirname "${rel}")"
-                cp -a "${f}" "bin/${rel}"
+            if [[ ! -e "bin/${rel}" && ! -L "bin/${rel}" ]]; then
+                if ! mkdir -p "bin/$(dirname "${rel}")" || ! cp -a "${f}" "bin/${rel}"; then
+                    echo -e "${red}Could not restore custom bin file: ${rel}${plain}"
+                    exit 1
+                fi
                 restored_custom_bin+=("${rel}")
             fi
-        done < <(find "${custom_bin_backup}" \( -type f -o -type l \) -print0)
-        rm -rf "${custom_bin_backup}"
-        custom_bin_backup=""
+        done < "${restore_list}"
+        if rm -rf -- "${custom_bin_backup}"; then
+            custom_bin_backup=""
+        else
+            echo -e "${yellow}Custom files restored; backup remains at ${custom_bin_backup}${plain}"
+        fi
         if [[ ${#restored_custom_bin[@]} -gt 0 ]]; then
             echo -e "${green}Restored custom file(s) in bin/ not shipped by this release: ${restored_custom_bin[*]}${plain}"
         fi
     fi
-    trap - EXIT INT TERM
+    trap - EXIT
 
     # LUCX-HOOK: normalize ownership of the fresh tree. The release tarball
     # stores the CI runner's uid (GitHub packs it as user "runner", and tar
@@ -2569,18 +2640,28 @@ install_x-ui() {
 │  ${blue}x-ui uninstall${plain}    - Uninstall                        │
 └───────────────────────────────────────────────────────┘"
     # LUCX-HOOK: deferred reboot after AWG kernel upgrade (never mid-script).
+    # Opt-out (#272): --no-reboot / XUI_AWG_AUTO_REBOOT=0 keeps the marker file
+    # and finishes with instructions — a production host must not bounce
+    # unannounced; the next install/update run picks the marker up again.
     if [[ -f /etc/x-ui/.awg-reboot-needed ]]; then
-        rm -f /etc/x-ui/.awg-reboot-needed
-        if [[ -d /run/systemd/system ]]; then
+        if [[ "${XUI_AWG_AUTO_REBOOT:-1}" == "0" ]]; then
             echo ""
-            echo -e "${yellow}AWG: new kernel installed — rebooting in 10s so amneziawg loads.${plain}"
-            echo -e "${yellow}Panel install is complete; AWG module is already built for the new kernel.${plain}"
-            sleep 10
-            reboot || echo -e "${red}Reboot failed — please reboot the server manually so the AWG module loads.${plain}"
+            echo -e "${yellow}AWG: new kernel installed. AUTO-REBOOT DISABLED (--no-reboot / XUI_AWG_AUTO_REBOOT=0).${plain}"
+            echo -e "${yellow}Reboot manually when convenient so the amneziawg module loads; the marker file is kept.${plain}"
         else
-            echo ""
-            echo -e "${yellow}AWG: new kernel installed, but no systemd init detected (container?).${plain}"
-            echo -e "${yellow}Reboot the host manually so the amneziawg module loads.${plain}"
+            rm -f /etc/x-ui/.awg-reboot-needed
+            if [[ -d /run/systemd/system ]]; then
+                echo ""
+                echo -e "${yellow}AWG: new kernel installed — rebooting in 10s so amneziawg loads.${plain}"
+                echo -e "${yellow}Panel install is complete; AWG module is already built for the new kernel.${plain}"
+                echo -e "${yellow}Cancel with: XUI_AWG_AUTO_REBOOT=0 or --no-reboot (Ctrl+C now).${plain}"
+                sleep 10
+                reboot || echo -e "${red}Reboot failed — please reboot the server manually so the AWG module loads.${plain}"
+            else
+                echo ""
+                echo -e "${yellow}AWG: new kernel installed, but no systemd init detected (container?).${plain}"
+                echo -e "${yellow}Reboot the host manually so the amneziawg module loads.${plain}"
+            fi
         fi
     fi
     # Fork bookkeeping (SourceCraft install-source marker). Guarded with

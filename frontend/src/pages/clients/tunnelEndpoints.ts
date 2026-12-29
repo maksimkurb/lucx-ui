@@ -13,11 +13,9 @@ export function tunnelConfigEndpoints(
   subType: 'raw' | 'clash' = 'raw',
 ): (HostEndpoint | undefined)[] {
   if (allHostsExcluded(hosts, inbound.id, subType)) return [];
-  const defaultDest = resolveShareHost(
-    inbound,
-    inbound.nodeAddress ?? '',
-    preferPublicHost(host, publicHost),
-  );
+  const defaultDest =
+    inbound.sprayMainAddress?.trim() ||
+    resolveShareHost(inbound, inbound.nodeAddress ?? '', preferPublicHost(host, publicHost));
   const endpoints = hostEndpointsFor(hosts, inbound.id, inbound.port ?? 0, defaultDest, subType);
   return endpoints.length > 0 ? endpoints : [undefined];
 }
