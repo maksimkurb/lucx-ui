@@ -420,7 +420,9 @@ func writeRaw(w *writer, t Table, lanes []LaneTable, vs []famView) {
 				fold = fmt.Sprintf("update @peers%s { %s saddr%s } ", f.suffix, f.ip, peerKey(lanes, "saddr", "sport")) + fold
 			}
 			if l.Cfg.Lane == addrpool.LaneSpray {
-				fold = fmt.Sprintf("update @seen_req%s { %s daddr . udp dport } ", f.suffix, f.ip) + fold
+				// A rule of its own: `update` leaves the rule when the set is full, and the
+				// address and port pairs of a lane are many more than the set can hold.
+				w.line(2, "%s update @seen_req%s { %s daddr . udp dport }", base, f.suffix, f.ip)
 			}
 			switch l.Cfg.Lane {
 			case addrpool.LaneHop:
@@ -488,7 +490,8 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 				base := fmt.Sprintf("%s %s daddr @peers%s", from, f.ip, f.suffix)
 				src := fmt.Sprintf("%s saddr set numgen random mod %d map @src_addrs%s udp sport set numgen random mod %d map @src_ports%s",
 					f.ip, len(ft.Addrs), f.suffix, len(ft.Ports), f.suffix)
-				seen := fmt.Sprintf("update @seen_rep%s { %s daddr . udp dport }", f.suffix, f.ip)
+				// Counted apart from the rewrite, see writeRaw.
+				w.line(2, "%s update @seen_rep%s { %s daddr . udp dport }", base, f.suffix, f.ip)
 				// A reply to an address of a client pool is sent to a random address of that pool:
 				// the original destination names the client, since the pool holds only its addresses.
 				for _, cp := range t.ClientPools {
@@ -496,11 +499,11 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 					if n == 0 {
 						continue
 					}
-					w.line(2, `%s %s daddr @cpool_%s%s %s notrack%s %s daddr set numgen random mod %d map @caddr_%s%s %s counter comment "lucx spray spray %s"`,
-						base, f.ip, cp.Key, f.suffix, seen, flow, f.ip, n, cp.Key, f.suffix, src, OwnerComment)
+					w.line(2, `%s %s daddr @cpool_%s%s notrack%s %s daddr set numgen random mod %d map @caddr_%s%s %s counter comment "lucx spray spray %s"`,
+						base, f.ip, cp.Key, f.suffix, flow, f.ip, n, cp.Key, f.suffix, src, OwnerComment)
 				}
-				w.line(2, `%s %s notrack%s %s counter comment "lucx spray spray %s"`,
-					base, seen, flow, src, OwnerComment)
+				w.line(2, `%s notrack%s %s counter comment "lucx spray spray %s"`,
+					base, flow, src, OwnerComment)
 			}
 		}
 		if f.v6 && onlyFlowLanes(lanes) {

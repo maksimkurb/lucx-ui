@@ -1,5 +1,15 @@
 # LucX-UI - Progress
 
+## lucx.438 - A busy spray lane no longer stops after 65536 packets (2027-01-02)
+
+- The rewriting rules counted distinct address and port pairs with `update @seen_req` / `@seen_rep`. The sets hold 65536 elements for 10 minutes, a lane has up to 1024x1024 pairs, and `update` leaves its rule when the set is full. After about 90 MB the router dropped almost every reply; in `packet` mode the server side would do the same with requests. Found on a live router: 34 replies arrived, 2 were folded, the set held exactly 65536.
+- The count now has a rule of its own in front of the rewrite (server `prerouting_raw` and `output_raw`, router `prerouting`), and comes last in the router's `output` rule. A full set only stops the count. The router gets the new rules with its next refresh.
+- Tests: `TestFullSeenSetDoesNotStopTheRewrite`, golden tables of `spraynft` and `spraysnippet`. `nft -c` on 1.0.9, 1.1.6 and OpenWrt, `go vet`, `gofumpt`.
+
+**lucxVersion:** lucx.438
+
+---
+
 ## lucx.437 - Spray replies work on kernel 7.0 (2027-01-02)
 
 - `ip6 flowlabel set 0` compiles to a 3-byte write at offset 1 of the IPv6 header. Kernel 7.0 (Ubuntu 26.04) refuses it, and nft leaves the rule at that point: the addresses were never rewritten, the server answered from its main address and port, and the router dropped the replies. The handshake still completed, so the tunnel looked alive.

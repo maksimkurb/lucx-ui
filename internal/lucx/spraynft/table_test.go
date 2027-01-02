@@ -278,3 +278,19 @@ func TestClientPoolNeedsSpray(t *testing.T) {
 		t.Fatal("a repeated key must be refused")
 	}
 }
+
+// A dynamic set that is full makes `update` leave its rule. Spray has up to 1024x1024 address and
+// port pairs against 65536 elements, so a count in the rewriting rule stops the traffic.
+func TestFullSeenSetDoesNotStopTheRewrite(t *testing.T) {
+	for name, tb := range goldenCases() {
+		out, err := Generate(tb)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range strings.Split(out, "\n") {
+			if _, rest, ok := strings.Cut(l, "update @seen_re"); ok && strings.Contains(rest, " set ") {
+				t.Errorf("%s: a full set skips the rewrite in: %s", name, strings.TrimSpace(l))
+			}
+		}
+	}
+}
