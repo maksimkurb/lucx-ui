@@ -1209,6 +1209,78 @@ export const EXAMPLES: Record<string, unknown> = {
     "wgPrivateKey": "",
     "wgPskSet": false
   },
+  "LaneClientLive": {
+    "key": "a1",
+    "lastMoveAt": 1767225600000,
+    "moves": 3290,
+    "name": "router",
+    "peerList": [
+      "2001:db8:aa::2"
+    ],
+    "peers": 16,
+    "repAddrs": 1024,
+    "repRate": 950,
+    "replies": 5700,
+    "reqAddrs": 1024,
+    "reqRate": 550,
+    "requests": 3300,
+    "same": 6
+  },
+  "LaneLive": {
+    "cells": 256,
+    "clients": [
+      {
+        "key": "a1",
+        "lastMoveAt": 1767225600000,
+        "moves": 3290,
+        "name": "router",
+        "peerList": [
+          "2001:db8:aa::2"
+        ],
+        "peers": 16,
+        "repAddrs": 1024,
+        "repRate": 950,
+        "replies": 5700,
+        "reqAddrs": 1024,
+        "reqRate": 550,
+        "requests": 3300,
+        "same": 6
+      }
+    ],
+    "divisor": 8,
+    "now": 1767225600500,
+    "packets": [
+      {
+        "at": 1767225600000,
+        "cell": 255,
+        "client": "a1",
+        "peer": "2001:db8:aa::2",
+        "peerPort": 50008,
+        "reply": true,
+        "seq": 41,
+        "server": "2001:db8:1:2ff::5",
+        "serverPort": 24001,
+        "size": 1324
+      }
+    ],
+    "prefixes": [
+      "2001:db8:1:200::/56"
+    ],
+    "seq": 41,
+    "windowSec": 60
+  },
+  "LanePacket": {
+    "at": 1767225600000,
+    "cell": 255,
+    "client": "a1",
+    "peer": "2001:db8:aa::2",
+    "peerPort": 50008,
+    "reply": true,
+    "seq": 41,
+    "server": "2001:db8:1:2ff::5",
+    "serverPort": 24001,
+    "size": 1324
+  },
   "LogEntry": {
     "dateTime": "2025-01-01T12:00:00Z",
     "email": "alice@example.com",

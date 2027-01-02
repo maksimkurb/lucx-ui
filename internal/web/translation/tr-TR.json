@@ -3875,7 +3875,7 @@
           "sha256Invalid": "SHA-256 sağlama toplamı 64 onaltılık karakterden oluşur."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Havuzlar",
         "lanes": "Gelen şeritleri",
         "profiles": "Profiller",
-        "rules": "Yönlendirici kuralları"
+        "rules": "Yönlendirici kuralları",
+        "live": "Canlı harita"
       },
       "intro": {
         "tunnels": "Bir tünel, tünel sağlayıcısının veya barındırma firmanızın size yönlendirdiği IPv6 ağını (öneki) bu sunucuya getirir. Önek sunucuya zaten doğrudan ulaşıyorsa none türünü kullanın. Bu 1. adımdır.",
         "pools": "Havuz, bu sunucunun yanıt verdiği adresler kümesidir. İstemciler ondan birçok farklı adres alır, böylece tek bir adresin engellenmesi hizmeti kesmez. Bu 2. adımdır.",
         "lanes": "Şerit, sunucuda açık olandır: gelen bağlantılarınızdan biri tüm havuz üzerinde bir port aralığında dört moddan biriyle yanıt verir. Bu 3. adımdır.",
         "profiles": "Profil, istemcinin aldığıdır: şerit türü, yolu nasıl seçtiği ve ana bilgisayar başına kaç adres aldığı. Bir profil her gelen bağlantının ana bilgisayarlarına hizmet edebilir; hedef şerit yalnızca AWG çıkışı için gerekir. Bu 4. adımdır.",
-        "rules": "Bir şerit için yönlendiricinin veya Linux sunucunun ihtiyaç duyduğu güvenlik duvarı kurallarını oluşturun. Yönlendirici bunları abonelik sunucusundan cron ile de alabilir: <abonelik yolu>/<subId>/spray.nft. Bu 5. adımdır."
+        "rules": "Bir şerit için yönlendiricinin veya Linux sunucunun ihtiyaç duyduğu güvenlik duvarı kurallarını oluşturun. Yönlendirici bunları abonelik sunucusundan cron ile de alabilir: <abonelik yolu>/<subId>/spray.nft. Bu 5. adımdır.",
+        "live": "Her nokta gerçek bir pakettir. İstekler istemci adreslerinden havuza gider, yanıtlar havuzdan döner. Yönlendiricinin trafiğini gerçekten birçok adrese dağıtıp dağıtmadığını burada görün."
       },
       "f": {
         "name": "Ad",
@@ -4114,7 +4116,40 @@
         "fixed": "Sabit önekler"
       },
       "diagSummary": "İstekler sunucunun {req} adres:port çiftine gitti; yanıtlar istemcinin {rep} çiftini kapsadı",
-      "installDiag": "Tanılama"
+      "installDiag": "Tanılama",
+      "live": {
+        "client": "İstemci",
+        "others": "Diğer istemciler",
+        "requests": "İstekler",
+        "replies": "Yanıtlar",
+        "pause": "Duraklat",
+        "resume": "Devam et",
+        "rate": "{n}/sn",
+        "reqAddrs": "İsteklerdeki sunucu adresleri",
+        "repAddrs": "Yanıtlardaki sunucu adresleri",
+        "same": "İstek adresinden gelen yanıtlar",
+        "path": "İstek adresi",
+        "pathPacket": "Her pakette yeni",
+        "pathHeld": "{sec} sn sabit",
+        "legendReq": "İstek: istemci → sunucu",
+        "legendRep": "Yanıt: sunucu → istemci",
+        "legendNow": "İstekler şu an nereye gidiyor",
+        "peers": "İstemci adresleri: {n}",
+        "pool": "Sunucu havuzu: {prefix}",
+        "map": "Animasyon: istekler istemci adreslerinden sunucu havuzuna gider, yanıtlar havuzdan döner",
+        "tipReq": "Örnekteki istekler: {n}",
+        "tipRep": "Örnekteki yanıtlar: {n}",
+        "history": "Son istek adresleri",
+        "recent": "Son paketler",
+        "dir": "Yön",
+        "from": "Kaynak",
+        "to": "Hedef",
+        "bytes": "Bayt",
+        "note": "Sayılar son dakikaya aittir. Her {n} paketten biri gösterilir. Sunucu yalnızca paket başlıklarını ve yalnızca bu sekme açıkken okur.",
+        "noLanes": "Etkin şerit yok. Şeritler sekmesinde bir tane oluşturun.",
+        "idle": "Son dakikada paket yok.",
+        "othersHint": "Bu istemcilerin kendi havuzu yok, bu yüzden birlikte gösterilir."
+      }
     }
   },
   "tgbot": {

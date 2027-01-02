@@ -3875,7 +3875,7 @@
           "sha256Invalid": "Uma soma SHA-256 tem 64 caracteres hexadecimais."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Pools",
         "lanes": "Faixas de entrada",
         "profiles": "Perfis",
-        "rules": "Regras do roteador"
+        "rules": "Regras do roteador",
+        "live": "Mapa ao vivo"
       },
       "intro": {
         "tunnels": "Um túnel traz para este servidor uma rede IPv6 (um prefixo) que um provedor de túneis ou a sua hospedagem roteia para você. Se o prefixo já chega ao servidor de forma nativa, use o tipo none. Este é o passo 1.",
         "pools": "Um pool é o conjunto de endereços em que este servidor responde. Os clientes recebem muitos endereços diferentes, então bloquear um não derruba o serviço. Este é o passo 2.",
         "lanes": "Uma faixa é o que está aberto no servidor: uma das suas entradas responde em todo o pool em um intervalo de portas, em um de quatro modos. Este é o passo 3.",
         "profiles": "Um perfil é o que o cliente recebe: o tipo de faixa, como escolhe o caminho e quantos endereços recebe por host. Um perfil atende os hosts de qualquer entrada; a faixa de destino só é necessária para uma saída AWG. Este é o passo 4.",
-        "rules": "Gere as regras de firewall de que um roteador ou servidor Linux precisa para uma faixa. O roteador também pode baixá-las por cron do servidor de assinaturas em <caminho da assinatura>/<subId>/spray.nft. Este é o passo 5."
+        "rules": "Gere as regras de firewall de que um roteador ou servidor Linux precisa para uma faixa. O roteador também pode baixá-las por cron do servidor de assinaturas em <caminho da assinatura>/<subId>/spray.nft. Este é o passo 5.",
+        "live": "Cada ponto é um pacote real. As requisições vão dos endereços do cliente para o pool e as respostas voltam dele. Veja aqui se um roteador realmente espalha o tráfego por muitos endereços."
       },
       "f": {
         "name": "Nome",
@@ -4114,7 +4116,40 @@
         "fixed": "Prefixos fixos"
       },
       "diagSummary": "As solicitações foram para {req} pares endereço:porta do servidor; as respostas cobriram {rep} pares do cliente",
-      "installDiag": "Diagnóstico"
+      "installDiag": "Diagnóstico",
+      "live": {
+        "client": "Cliente",
+        "others": "Outros clientes",
+        "requests": "Requisições",
+        "replies": "Respostas",
+        "pause": "Pausar",
+        "resume": "Continuar",
+        "rate": "{n}/s",
+        "reqAddrs": "Endereços do servidor nas requisições",
+        "repAddrs": "Endereços do servidor nas respostas",
+        "same": "Respostas do endereço da requisição",
+        "path": "Endereço das requisições",
+        "pathPacket": "Novo a cada pacote",
+        "pathHeld": "Mantido por {sec} s",
+        "legendReq": "Requisição: cliente → servidor",
+        "legendRep": "Resposta: servidor → cliente",
+        "legendNow": "Para onde vão as requisições agora",
+        "peers": "Endereços do cliente: {n}",
+        "pool": "Pool do servidor: {prefix}",
+        "map": "Animação: as requisições vão dos endereços do cliente para o pool do servidor e as respostas voltam do pool",
+        "tipReq": "Requisições na amostra: {n}",
+        "tipRep": "Respostas na amostra: {n}",
+        "history": "Últimos endereços de requisição",
+        "recent": "Últimos pacotes",
+        "dir": "Direção",
+        "from": "De",
+        "to": "Para",
+        "bytes": "Bytes",
+        "note": "Os números são do último minuto. É mostrado um pacote a cada {n}. O servidor lê apenas os cabeçalhos, e só enquanto esta aba está aberta.",
+        "noLanes": "Não há faixa ativa. Crie uma na aba de faixas.",
+        "idle": "Nenhum pacote no último minuto.",
+        "othersHint": "Estes clientes não anunciam um pool próprio, por isso aparecem juntos."
+      }
     }
   },
   "tgbot": {

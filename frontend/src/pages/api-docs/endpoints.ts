@@ -1232,6 +1232,23 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbound-lanes/live/:id',
+        summary:
+          'Live view of one lane: sampled packets since the last poll and, per client, rates, distinct addresses and how often the request address changed in the last minute. The first call starts a header-only capture on the server, ten seconds without a call end it. LucX-UI only.',
+        params: [
+          { name: 'id', in: 'path', type: 'number', desc: 'Lane ID.' },
+          {
+            name: 'since',
+            in: 'query',
+            type: 'number',
+            desc: 'The seq of the previous answer; only newer packets are returned.',
+            optional: true,
+          },
+        ],
+        responseSchema: 'LaneLive',
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbound-lanes/targets',
         summary:
           'Enabled lanes a spray profile can point an AWG outbound at: local ones (nodeId null, with the inbound remark) and the lanes every node published in its hello. Each entry carries nodeId, nodeName, inboundId, port, remark, lane, poolId and poolName. LucX-UI only.',

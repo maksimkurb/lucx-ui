@@ -3764,7 +3764,7 @@
           "sha256Invalid": "A SHA-256 checksum is 64 hexadecimal characters."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Pooly",
         "lanes": "Pruhy príchodzích",
         "profiles": "Profily",
-        "rules": "Pravidlá pre router"
+        "rules": "Pravidlá pre router",
+        "live": "Živá mapa"
       },
       "intro": {
         "tunnels": "Tunel privedie na tento server sieť IPv6 (prefix), ktorú vám smeruje sprostredkovateľ tunelov alebo hosting. Ak prefix už na server prichádza natívne, použite typ none. Toto je krok 1.",
         "pools": "Pool je množina adries, na ktorých tento server odpovedá. Klienti z neho dostávajú veľa rôznych adries, takže zablokovanie jednej adresy službu nepreruší. Toto je krok 2.",
         "lanes": "Pruh je to, čo je otvorené na serveri: jeden z vašich vstupov odpovedá na celom poole v rozsahu portov v jednom zo štyroch režimov. Toto je krok 3.",
         "profiles": "Profil je to, čo dostane klient: typ pruhu, ako volí cestu a koľko adries dostane na hostiteľa. Jeden profil obslúži hostiteľov každého vstupu; cieľový pruh treba len pre AWG výstup. Toto je krok 4.",
-        "rules": "Vygenerujte pravidlá firewallu, ktoré smerovač alebo linuxový server potrebuje pre pruh. Smerovač si ich môže sťahovať aj cez cron zo servera predplatného na <cesta predplatného>/<subId>/spray.nft. Toto je krok 5."
+        "rules": "Vygenerujte pravidlá firewallu, ktoré smerovač alebo linuxový server potrebuje pre pruh. Smerovač si ich môže sťahovať aj cez cron zo servera predplatného na <cesta predplatného>/<subId>/spray.nft. Toto je krok 5.",
+        "live": "Každá bodka je skutočný paket. Požiadavky idú z adries klienta do poolu, odpovede sa vracajú z poolu. Tu vidno, či router naozaj rozprašuje prevádzku na mnoho adries."
       },
       "f": {
         "name": "Názov",
@@ -4114,7 +4116,40 @@
         "fixed": "Pevné prefixy"
       },
       "diagSummary": "Požiadavky smerovali na {req} párov adresa:port servera; odpovede pokryli {rep} párov klienta",
-      "installDiag": "Diagnostika"
+      "installDiag": "Diagnostika",
+      "live": {
+        "client": "Klient",
+        "others": "Ostatní klienti",
+        "requests": "Požiadavky",
+        "replies": "Odpovede",
+        "pause": "Pozastaviť",
+        "resume": "Pokračovať",
+        "rate": "{n}/s",
+        "reqAddrs": "Adresy servera v požiadavkách",
+        "repAddrs": "Adresy servera v odpovediach",
+        "same": "Odpovede z adresy požiadavky",
+        "path": "Adresa požiadaviek",
+        "pathPacket": "Nová pre každý paket",
+        "pathHeld": "Drží sa {sec} s",
+        "legendReq": "Požiadavka: klient → server",
+        "legendRep": "Odpoveď: server → klient",
+        "legendNow": "Kam idú požiadavky teraz",
+        "peers": "Adresy klienta: {n}",
+        "pool": "Pool servera: {prefix}",
+        "map": "Animácia: požiadavky idú z adries klienta do poolu servera, odpovede sa vracajú z poolu",
+        "tipReq": "Požiadavky vo vzorke: {n}",
+        "tipRep": "Odpovede vo vzorke: {n}",
+        "history": "Posledné adresy požiadaviek",
+        "recent": "Posledné pakety",
+        "dir": "Smer",
+        "from": "Odkiaľ",
+        "to": "Kam",
+        "bytes": "Bajty",
+        "note": "Čísla sú za poslednú minútu. Zobrazuje sa jeden paket z {n}. Server číta iba hlavičky paketov a iba kým je táto karta otvorená.",
+        "noLanes": "Žiadny pruh nie je zapnutý. Vytvorte ho na karte pruhov.",
+        "idle": "Za poslednú minútu neprišli žiadne pakety.",
+        "othersHint": "Títo klienti nemajú vlastný pool, preto sú zobrazení spolu."
+      }
     }
   },
   "tgbot": {

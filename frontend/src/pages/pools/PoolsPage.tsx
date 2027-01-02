@@ -10,6 +10,7 @@ import { ConfigProvider, Layout, Tabs, Typography } from 'antd';
 import { useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';
 
+import LiveTab from './LiveTab';
 import RulesTab from './RulesTab';
 import { LanesTab, PoolsTab, ProfilesTab, TunnelsTab } from './tabs';
 
@@ -56,6 +57,13 @@ export default function PoolsPage() {
                     key: 'rules',
                     label: t('pages.pools.tabs.rules'),
                     children: <RulesTab />,
+                  },
+                  {
+                    key: 'live',
+                    label: t('pages.pools.tabs.live'),
+                    // A hidden tab must stop polling: the server captures while it is polled.
+                    destroyOnHidden: true,
+                    children: <LiveTab />,
                   },
                 ]}
               />

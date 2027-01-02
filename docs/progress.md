@@ -1,5 +1,16 @@
 # LucX-UI - Progress
 
+## lucx.439 - Live map of a lane, `nft list` no longer takes 1 GB (2027-01-03)
+
+- New tab **Live map** on the pools page: sampled packets fly between the client addresses and the pool, with rates, distinct addresses, replies from the request address and whether the client picks an address per packet or holds one. `GET /panel/api/inbound-lanes/live/:id` (package `internal/lucx/spraylive`) reads headers from an `AF_PACKET` socket with a BPF filter, only while the tab polls, and samples thinner above 1500 packets a second. Measured on a live server: 17500 replies a second cost 4 % of one core.
+- `@nh,0,32 set @nh,0,32 & 0xfff00000` (lucx.437) made every `nft list` of the chain allocate two 512 MB buffers: nft looks for the lowest set bit of a masked write of zero. The panel lists the table every 10 seconds while the lanes tab is open, and on a router with 1 GB the OOM killer ended `spray.sh diag`. The rule now writes the whole word, `@nh,0,32 set 0x60000000`: 11 MB, accepted by kernel 7.0. It also clears the traffic class, including the DSCP mark WireGuard puts on handshakes.
+- `spray.sh diag` and `status` list the table without set elements (`nft -t`).
+- Tests: `internal/lucx/spraylive` (the filter runs in the BPF VM), `TestLiveConfigNamesTheClientsOfTheLane`, `pools-live.test.tsx`, golden tables and installers edited before the code.
+
+**lucxVersion:** lucx.439
+
+---
+
 ## lucx.438 - A busy spray lane no longer stops after 65536 packets (2027-01-02)
 
 - The rewriting rules counted distinct address and port pairs with `update @seen_req` / `@seen_rep`. The sets hold 65536 elements for 10 minutes, a lane has up to 1024x1024 pairs, and `update` leaves its rule when the set is full. After about 90 MB the router dropped almost every reply; in `packet` mode the server side would do the same with requests. Found on a live router: 34 replies arrived, 2 were folded, the set held exactly 65536.

@@ -14,7 +14,13 @@ import {
   Ipv6TunnelSchema,
   SprayProfileSchema,
 } from '@/generated/zod';
-import type { AddressPool, InboundLane, Ipv6Tunnel, SprayProfile } from '@/generated/types';
+import type {
+  AddressPool,
+  InboundLane,
+  Ipv6Tunnel,
+  LaneLive,
+  SprayProfile,
+} from '@/generated/types';
 
 // JSON_HEADERS is load-bearing on every POST (lucx.69 lesson).
 const JSON_HEADERS = { headers: { 'Content-Type': 'application/json' } };
@@ -132,6 +138,8 @@ export const poolsApi = {
     HttpUtil.get('/panel/api/ip6tunnels/status', undefined, { silent: true }),
   laneStats: (): Promise<Msg<Record<string, LaneStat>>> =>
     HttpUtil.get('/panel/api/inbound-lanes/stats', undefined, { silent: true }),
+  laneLive: (id: number, since: number): Promise<Msg<LaneLive>> =>
+    HttpUtil.get(`/panel/api/inbound-lanes/live/${id}`, { since }, { silent: true }),
   laneErrors: (): Promise<Msg<Record<string, string>>> =>
     HttpUtil.get('/panel/api/inbound-lanes/status', undefined, {
       silent: true,

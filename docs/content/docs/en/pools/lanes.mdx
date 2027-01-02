@@ -200,3 +200,22 @@ The server keeps one prefix set and one address map per client pool of the
 inbound (`cpool_<key>6/4`, `caddr_<key>6/4`); the address list is derived with
 `addrpool.ClientPoolAddrs`, which honours the blocked-subnet size like the
 server pool.
+
+## Live map
+
+The tab **Live map** draws the packets of a lane as they pass: requests fly from
+the client addresses to the pool, replies come back from it. It shows the
+packets per second, how many server addresses the last minute used in each
+direction, how often a reply left from the address of the request (with a pool
+of 1024 addresses about 0.1 % is chance), and whether the client takes a new
+address for every packet or stays on one.
+
+- The panel reads packet headers from an `AF_PACKET` socket with a kernel filter
+  for the pool and the lane ports. It sees requests before nftables rewrites them
+  and replies after, so the map shows what is on the wire.
+- The capture runs only while the tab is open and ends ten seconds after the last
+  poll. Above 1500 packets a second it samples one packet of 2, 4, 8 and so on;
+  rates are scaled back, distinct addresses are those seen in the sample.
+- A client is recognised by its own pool. Clients without one are shown together.
+- The map proves what reached this server and what left it. Whether a reply
+  arrived is known only at the client: run `/etc/lucx/spray.sh diag` there.

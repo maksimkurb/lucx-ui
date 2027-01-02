@@ -1054,6 +1054,46 @@ export interface Ipv6Tunnel {
   wgPskSet: boolean;
 }
 
+export interface LaneClientLive {
+  key: string;
+  lastMoveAt: number;
+  moves: number;
+  name: string;
+  peerList: string[];
+  peers: number;
+  repAddrs: number;
+  repRate: number;
+  replies: number;
+  reqAddrs: number;
+  reqRate: number;
+  requests: number;
+  same: number;
+}
+
+export interface LaneLive {
+  cells: number;
+  clients: LaneClientLive[];
+  divisor: number;
+  now: number;
+  packets: LanePacket[];
+  prefixes: string[];
+  seq: number;
+  windowSec: number;
+}
+
+export interface LanePacket {
+  at: number;
+  cell: number;
+  client: string;
+  peer: string;
+  peerPort: number;
+  reply: boolean;
+  seq: number;
+  server: string;
+  serverPort: number;
+  size: number;
+}
+
 export interface LogEntry {
   dateTime: string;
   email: string;

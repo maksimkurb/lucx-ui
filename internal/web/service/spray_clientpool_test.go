@@ -162,3 +162,51 @@ func TestRouteSourceAddrLoopback(t *testing.T) {
 		t.Fatalf("no server, no address: %v", got)
 	}
 }
+
+func TestLiveConfigNamesTheClientsOfTheLane(t *testing.T) {
+	poolTestDB(t)
+	addTestInbound(t, 1)
+	addTestInbound(t, 2)
+	addSubClient(t, 1, "sub1", nil)
+	addSubClient(t, 1, "sub3", []string{"2001:db8:dd::/56"})
+	addSubClient(t, 2, "sub2", nil)
+	now := time.Now().Unix()
+	for sub, net := range map[string]string{"sub1": "2001:db8:aa::", "sub2": "2001:db8:bb::"} {
+		if _, err := AnnounceClientPool(sub, []string{net + "/56"}, net+"2", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lanes := &InboundLaneService{}
+	l, err := lanes.Add(&model.InboundLane{
+		InboundId: 1, PoolId: staticPool(t, "live").Id, Lane: "spray", Enable: true,
+		PortStart: 24000, PortEnd: 25023, ClientPortStart: 50000, ClientPortEnd: 50063,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := lanes.LiveConfig(l.Id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range cfg.Clients {
+		var rec model.ClientRecord
+		if err := database.GetDB().Where("email = ?", c.Name).First(&rec).Error; err != nil {
+			t.Fatalf("client %q is not in the panel: %v", c.Name, err)
+		}
+		got = append(got, rec.SubID+"="+c.Prefixes[0].String())
+	}
+	if want := "sub3=2001:db8:dd::/56 sub1=2001:db8:aa::/56"; strings.Join(got, " ") != want {
+		t.Fatalf("clients %v, want %s", got, want)
+	}
+	if cfg.PortStart != 24000 || cfg.PortEnd != 25023 || len(cfg.Prefixes) == 0 {
+		t.Fatalf("lane %+v", cfg)
+	}
+	l.Enable = false
+	if _, err := lanes.Update(l); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lanes.LiveConfig(l.Id, now); err == nil {
+		t.Fatal("a lane that is off has no rules and nothing to capture")
+	}
+}

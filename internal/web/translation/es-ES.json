@@ -3875,7 +3875,7 @@
           "sha256Invalid": "Una suma SHA-256 tiene 64 caracteres hexadecimales."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Pools",
         "lanes": "Carriles de entrada",
         "profiles": "Perfiles",
-        "rules": "Reglas del router"
+        "rules": "Reglas del router",
+        "live": "Mapa en vivo"
       },
       "intro": {
         "tunnels": "Un túnel trae a este servidor una red IPv6 (un prefijo) que le enruta un proveedor de túneles o su hosting. Si el prefijo ya llega al servidor de forma nativa, use el tipo none. Este es el paso 1.",
         "pools": "Un pool es el conjunto de direcciones en las que responde este servidor. Los clientes reciben muchas direcciones distintas, así que bloquear una no corta el servicio. Este es el paso 2.",
         "lanes": "Un carril es lo que está abierto en el servidor: una de sus entradas responde en todo el pool en un rango de puertos, en uno de cuatro modos. Es el paso 3.",
         "profiles": "Un perfil es lo que recibe el cliente: el tipo de carril, cómo elige la ruta y cuántas direcciones recibe por host. Un perfil sirve a los hosts de cualquier entrada; el carril de destino solo hace falta para una salida AWG. Es el paso 4.",
-        "rules": "Genere las reglas de cortafuegos que un router o servidor Linux necesita para un carril. El router también puede descargarlas por cron desde el servidor de suscripciones en <ruta de suscripción>/<subId>/spray.nft. Este es el paso 5."
+        "rules": "Genere las reglas de cortafuegos que un router o servidor Linux necesita para un carril. El router también puede descargarlas por cron desde el servidor de suscripciones en <ruta de suscripción>/<subId>/spray.nft. Este es el paso 5.",
+        "live": "Cada punto es un paquete real. Las solicitudes van de las direcciones del cliente al pool y las respuestas vuelven desde él. Aquí se ve si un router reparte de verdad su tráfico entre muchas direcciones."
       },
       "f": {
         "name": "Nombre",
@@ -4114,7 +4116,40 @@
         "fixed": "Prefijos fijos"
       },
       "diagSummary": "Las solicitudes fueron a {req} pares dirección:puerto del servidor; las respuestas cubrieron {rep} pares del cliente",
-      "installDiag": "Diagnóstico"
+      "installDiag": "Diagnóstico",
+      "live": {
+        "client": "Cliente",
+        "others": "Otros clientes",
+        "requests": "Solicitudes",
+        "replies": "Respuestas",
+        "pause": "Pausar",
+        "resume": "Reanudar",
+        "rate": "{n}/s",
+        "reqAddrs": "Direcciones del servidor en solicitudes",
+        "repAddrs": "Direcciones del servidor en respuestas",
+        "same": "Respuestas desde la dirección de la solicitud",
+        "path": "Dirección de las solicitudes",
+        "pathPacket": "Nueva en cada paquete",
+        "pathHeld": "Se mantiene {sec} s",
+        "legendReq": "Solicitud: cliente → servidor",
+        "legendRep": "Respuesta: servidor → cliente",
+        "legendNow": "Adónde van ahora las solicitudes",
+        "peers": "Direcciones del cliente: {n}",
+        "pool": "Pool del servidor: {prefix}",
+        "map": "Animación: las solicitudes van de las direcciones del cliente al pool del servidor y las respuestas vuelven del pool",
+        "tipReq": "Solicitudes en la muestra: {n}",
+        "tipRep": "Respuestas en la muestra: {n}",
+        "history": "Últimas direcciones de solicitud",
+        "recent": "Últimos paquetes",
+        "dir": "Dirección",
+        "from": "Desde",
+        "to": "Hacia",
+        "bytes": "Bytes",
+        "note": "Las cifras son del último minuto. Se muestra un paquete de cada {n}. El servidor solo lee las cabeceras, y solo mientras esta pestaña está abierta.",
+        "noLanes": "No hay ningún carril activo. Cree uno en la pestaña de carriles.",
+        "idle": "Sin paquetes en el último minuto.",
+        "othersHint": "Estos clientes no anuncian un pool propio, por eso se muestran juntos."
+      }
     }
   },
   "tgbot": {

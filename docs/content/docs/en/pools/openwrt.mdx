@@ -137,8 +137,8 @@ the generated `spray.fallback.nft` (**By interval**) instead.
 ## 4. Verify
 
 ```sh
-nft list table inet lucx_spray        # the table is loaded
-nft list table inet lucx_spray | grep counter
+nft -t list table inet lucx_spray        # the table is loaded
+nft -t list table inet lucx_spray | grep counter
 ```
 
 Generate traffic over the link (`ping` through the tunnel). The counters on the

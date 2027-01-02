@@ -3875,7 +3875,7 @@
           "sha256Invalid": "Tổng kiểm tra SHA-256 gồm 64 ký tự thập lục phân."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Nhóm",
         "lanes": "Làn đầu vào",
         "profiles": "Hồ sơ",
-        "rules": "Quy tắc router"
+        "rules": "Quy tắc router",
+        "live": "Bản đồ trực tiếp"
       },
       "intro": {
         "tunnels": "Đường hầm đưa một mạng IPv6 (một tiền tố) mà nhà môi giới đường hầm hoặc nhà cung cấp hosting định tuyến cho bạn về máy chủ này. Nếu tiền tố đã đến máy chủ trực tiếp, hãy dùng loại none. Đây là bước 1.",
         "pools": "Nhóm là tập hợp địa chỉ mà máy chủ này trả lời. Máy khách nhận nhiều địa chỉ khác nhau từ đó, nên chặn một địa chỉ không làm đứt dịch vụ. Đây là bước 2.",
         "lanes": "Làn là thứ đang mở trên máy chủ: một inbound của bạn trả lời trên toàn bộ pool trong một dải cổng, theo một trong bốn chế độ. Đây là bước 3.",
         "profiles": "Hồ sơ là thứ máy khách nhận được: loại làn, cách chọn đường đi và số địa chỉ cho mỗi host. Một hồ sơ phục vụ host của mọi inbound; làn đích chỉ cần cho outbound AWG. Đây là bước 4.",
-        "rules": "Tạo các quy tắc tường lửa mà bộ định tuyến hoặc máy chủ Linux cần cho một làn. Bộ định tuyến cũng có thể tự lấy chúng bằng cron từ máy chủ đăng ký tại <đường dẫn đăng ký>/<subId>/spray.nft. Đây là bước 5."
+        "rules": "Tạo các quy tắc tường lửa mà bộ định tuyến hoặc máy chủ Linux cần cho một làn. Bộ định tuyến cũng có thể tự lấy chúng bằng cron từ máy chủ đăng ký tại <đường dẫn đăng ký>/<subId>/spray.nft. Đây là bước 5.",
+        "live": "Mỗi chấm là một gói tin thật. Yêu cầu đi từ các địa chỉ của máy khách đến pool, phản hồi quay về từ pool. Tại đây bạn thấy bộ định tuyến có thật sự rải lưu lượng qua nhiều địa chỉ hay không."
       },
       "f": {
         "name": "Tên",
@@ -4114,7 +4116,40 @@
         "fixed": "Tiền tố cố định"
       },
       "diagSummary": "Yêu cầu đi tới {req} cặp địa chỉ:cổng máy chủ; trả lời phủ {rep} cặp địa chỉ:cổng máy khách",
-      "installDiag": "Chẩn đoán"
+      "installDiag": "Chẩn đoán",
+      "live": {
+        "client": "Máy khách",
+        "others": "Máy khách khác",
+        "requests": "Yêu cầu",
+        "replies": "Phản hồi",
+        "pause": "Tạm dừng",
+        "resume": "Tiếp tục",
+        "rate": "{n}/giây",
+        "reqAddrs": "Địa chỉ máy chủ trong yêu cầu",
+        "repAddrs": "Địa chỉ máy chủ trong phản hồi",
+        "same": "Phản hồi từ địa chỉ của yêu cầu",
+        "path": "Địa chỉ yêu cầu",
+        "pathPacket": "Mới cho mỗi gói tin",
+        "pathHeld": "Giữ {sec} giây",
+        "legendReq": "Yêu cầu: máy khách → máy chủ",
+        "legendRep": "Phản hồi: máy chủ → máy khách",
+        "legendNow": "Yêu cầu đang đi đâu",
+        "peers": "Địa chỉ máy khách: {n}",
+        "pool": "Pool máy chủ: {prefix}",
+        "map": "Hoạt ảnh: yêu cầu đi từ địa chỉ máy khách đến pool máy chủ, phản hồi quay về từ pool",
+        "tipReq": "Yêu cầu trong mẫu: {n}",
+        "tipRep": "Phản hồi trong mẫu: {n}",
+        "history": "Các địa chỉ yêu cầu gần đây",
+        "recent": "Các gói tin gần đây",
+        "dir": "Hướng",
+        "from": "Từ",
+        "to": "Đến",
+        "bytes": "Byte",
+        "note": "Số liệu của phút vừa qua. Hiển thị một trong {n} gói tin. Máy chủ chỉ đọc phần đầu gói tin và chỉ khi thẻ này đang mở.",
+        "noLanes": "Không có làn nào được bật. Hãy tạo một làn ở thẻ làn.",
+        "idle": "Không có gói tin trong phút vừa qua.",
+        "othersHint": "Các máy khách này không có pool riêng nên được hiển thị chung."
+      }
     }
   },
   "tgbot": {

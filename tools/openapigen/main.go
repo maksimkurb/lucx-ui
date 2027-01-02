@@ -90,6 +90,10 @@ func run(root, outDir string) error {
 			),
 		},
 		{
+			Path:        resolveRel(root, "internal/lucx/spraylive"),
+			StructAllow: setOf("LanePacket", "LaneClientLive", "LaneLive"),
+		},
+		{
 			Path: resolveRel(root, "internal/xray/geodata"),
 			StructAllow: setOf(
 				"GeoFile",

@@ -3875,7 +3875,7 @@
           "sha256Invalid": "Checksum SHA-256 terdiri dari 64 karakter heksadesimal."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Pool",
         "lanes": "Lane inbound",
         "profiles": "Profil",
-        "rules": "Aturan router"
+        "rules": "Aturan router",
+        "live": "Peta langsung"
       },
       "intro": {
         "tunnels": "Tunnel membawa jaringan IPv6 (sebuah prefiks) yang dirutekan broker tunnel atau penyedia hosting Anda ke server ini. Jika prefiks sudah sampai ke server secara native, gunakan tipe none. Ini langkah 1.",
         "pools": "Pool adalah kumpulan alamat tempat server ini menjawab. Klien mendapat banyak alamat berbeda darinya, sehingga memblokir satu alamat tidak memutus layanan. Ini langkah 2.",
         "lanes": "Lane adalah apa yang terbuka di server: salah satu inbound Anda menjawab di seluruh pool pada rentang port, dalam salah satu dari empat mode. Ini langkah 3.",
         "profiles": "Profil adalah apa yang diterima klien: jenis lane, cara memilih jalur, dan berapa alamat per host. Satu profil bisa melayani host dari inbound mana pun; target lane hanya perlu untuk outbound AWG. Ini langkah 4.",
-        "rules": "Buat aturan firewall yang dibutuhkan router atau server Linux untuk sebuah lane. Router juga bisa mengambilnya lewat cron dari server langganan di <jalur langganan>/<subId>/spray.nft. Ini langkah 5."
+        "rules": "Buat aturan firewall yang dibutuhkan router atau server Linux untuk sebuah lane. Router juga bisa mengambilnya lewat cron dari server langganan di <jalur langganan>/<subId>/spray.nft. Ini langkah 5.",
+        "live": "Setiap titik adalah paket nyata. Permintaan pergi dari alamat klien ke pool, balasan kembali dari pool. Di sini terlihat apakah router benar-benar menyebar lalu lintasnya ke banyak alamat."
       },
       "f": {
         "name": "Nama",
@@ -4114,7 +4116,40 @@
         "fixed": "Prefiks tetap"
       },
       "diagSummary": "Permintaan menuju {req} pasangan alamat:port server; balasan mencakup {rep} pasangan klien",
-      "installDiag": "Diagnostik"
+      "installDiag": "Diagnostik",
+      "live": {
+        "client": "Klien",
+        "others": "Klien lain",
+        "requests": "Permintaan",
+        "replies": "Balasan",
+        "pause": "Jeda",
+        "resume": "Lanjutkan",
+        "rate": "{n}/dtk",
+        "reqAddrs": "Alamat server dalam permintaan",
+        "repAddrs": "Alamat server dalam balasan",
+        "same": "Balasan dari alamat permintaan",
+        "path": "Alamat permintaan",
+        "pathPacket": "Baru untuk setiap paket",
+        "pathHeld": "Bertahan {sec} dtk",
+        "legendReq": "Permintaan: klien → server",
+        "legendRep": "Balasan: server → klien",
+        "legendNow": "Tujuan permintaan saat ini",
+        "peers": "Alamat klien: {n}",
+        "pool": "Pool server: {prefix}",
+        "map": "Animasi: permintaan pergi dari alamat klien ke pool server, balasan kembali dari pool",
+        "tipReq": "Permintaan dalam sampel: {n}",
+        "tipRep": "Balasan dalam sampel: {n}",
+        "history": "Alamat permintaan terakhir",
+        "recent": "Paket terakhir",
+        "dir": "Arah",
+        "from": "Dari",
+        "to": "Ke",
+        "bytes": "Byte",
+        "note": "Angka untuk satu menit terakhir. Ditampilkan satu dari {n} paket. Server hanya membaca header paket, dan hanya selama tab ini terbuka.",
+        "noLanes": "Tidak ada jalur aktif. Buat satu di tab jalur.",
+        "idle": "Tidak ada paket dalam satu menit terakhir.",
+        "othersHint": "Klien ini tidak punya pool sendiri, jadi ditampilkan bersama."
+      }
     }
   },
   "tgbot": {

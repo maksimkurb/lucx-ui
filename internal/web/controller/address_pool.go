@@ -14,6 +14,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/ip6tunnel"
+	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraylive"
 	"github.com/mhsanaei/3x-ui/v3/internal/lucx/spraynft"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
@@ -49,6 +50,7 @@ func NewPoolController(api *gin.RouterGroup) *PoolController {
 	l.POST("/rotate/:id", p.laneRotate)
 	l.GET("/status", p.laneStatus)
 	l.GET("/stats", p.laneStats)
+	l.GET("/live/:id", p.laneLive)
 	l.GET("/targets", p.laneTargets)
 	s := api.Group("/spray-profiles")
 	s.GET("/list", p.profileList)
@@ -198,6 +200,21 @@ func (p *PoolController) laneStatus(c *gin.Context) {
 func (p *PoolController) laneStats(c *gin.Context) {
 	m := spraynft.GetManager()
 	out, err := p.lanes.Stats(m.LastErrors(), m.Counters, m.Diag, time.Now().Unix())
+	jsonObj(c, out, err)
+}
+
+func (p *PoolController) laneLive(c *gin.Context) {
+	id, ok := pathId(c)
+	if !ok {
+		return
+	}
+	since, _ := strconv.ParseUint(c.Query("since"), 10, 64)
+	cfg, err := p.lanes.LiveConfig(id, time.Now().Unix())
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	out, err := spraylive.GetManager().Snapshot(id, cfg, since)
 	jsonObj(c, out, err)
 }
 

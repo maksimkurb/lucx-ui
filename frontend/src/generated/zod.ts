@@ -1121,6 +1121,49 @@ export const Ipv6TunnelSchema = z.object({
 });
 export type Ipv6Tunnel = z.infer<typeof Ipv6TunnelSchema>;
 
+export const LaneClientLiveSchema = z.object({
+  key: z.string(),
+  lastMoveAt: z.number().int(),
+  moves: z.number().int(),
+  name: z.string(),
+  peerList: z.array(z.string()),
+  peers: z.number().int(),
+  repAddrs: z.number().int(),
+  repRate: z.number(),
+  replies: z.number().int(),
+  reqAddrs: z.number().int(),
+  reqRate: z.number(),
+  requests: z.number().int(),
+  same: z.number().int(),
+});
+export type LaneClientLive = z.infer<typeof LaneClientLiveSchema>;
+
+export const LaneLiveSchema = z.object({
+  cells: z.number().int(),
+  clients: z.array(z.lazy(() => LaneClientLiveSchema)),
+  divisor: z.number().int(),
+  now: z.number().int(),
+  packets: z.array(z.lazy(() => LanePacketSchema)),
+  prefixes: z.array(z.string()),
+  seq: z.number().int(),
+  windowSec: z.number().int(),
+});
+export type LaneLive = z.infer<typeof LaneLiveSchema>;
+
+export const LanePacketSchema = z.object({
+  at: z.number().int(),
+  cell: z.number().int(),
+  client: z.string(),
+  peer: z.string(),
+  peerPort: z.number().int(),
+  reply: z.boolean(),
+  seq: z.number().int(),
+  server: z.string(),
+  serverPort: z.number().int(),
+  size: z.number().int(),
+});
+export type LanePacket = z.infer<typeof LanePacketSchema>;
+
 export const LogEntrySchema = z.object({
   dateTime: z.string(),
   email: z.string(),

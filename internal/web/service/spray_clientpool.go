@@ -148,28 +148,30 @@ func ClientPoolsForInbound(inboundId int, now int64) []spraynft.ClientPool {
 			continue
 		}
 		explicit[r.SubID] = true
-		out = append(out, spraynft.ClientPool{Key: "x" + strconv.Itoa(r.Id), Prefixes: spec})
+		out = append(out, spraynft.ClientPool{Key: "x" + strconv.Itoa(r.Id), Name: r.Email, Prefixes: spec})
 	}
 	var anns []model.ClientPoolAnnouncement
 	if err := database.GetDB().Where("seen_at >= ?", now-int64(ClientPoolTTL/time.Second)).Order("id").Find(&anns).Error; err != nil {
 		return out
 	}
-	var subs []string
+	var subs []struct{ SubId, Email string }
 	_ = database.GetDB().Table("clients").Joins("JOIN client_inbounds ON client_inbounds.client_id = clients.id").
-		Where("client_inbounds.inbound_id = ? AND clients.sub_id <> ''", inboundId).Pluck("clients.sub_id", &subs).Error
-	onInbound := map[string]bool{}
+		Where("client_inbounds.inbound_id = ? AND clients.sub_id <> ''", inboundId).
+		Order("clients.id DESC").Select("clients.sub_id, clients.email").Scan(&subs).Error
+	emails := map[string]string{}
 	for _, s := range subs {
-		onInbound[s] = true
+		emails[s.SubId] = s.Email
 	}
 	for _, a := range anns {
-		if explicit[a.SubId] || !onInbound[a.SubId] {
+		email, onInbound := emails[a.SubId]
+		if explicit[a.SubId] || !onInbound {
 			continue
 		}
 		spec, err := addrpool.ParseClientPool(a.Prefixes)
 		if err != nil {
 			continue
 		}
-		out = append(out, spraynft.ClientPool{Key: "a" + strconv.Itoa(a.Id), Prefixes: spec})
+		out = append(out, spraynft.ClientPool{Key: "a" + strconv.Itoa(a.Id), Name: email, Prefixes: spec})
 	}
 	return out
 }

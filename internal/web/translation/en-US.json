@@ -3771,7 +3771,7 @@
           "sha256Invalid": "A SHA-256 checksum is 64 hexadecimal characters."
         }
       },
-"mrtt": {
+      "mrtt": {
         "toasts": {
           "uploaded": "MRTT binary uploaded",
           "downloaded": "MRTT binary downloaded",
@@ -3911,14 +3911,16 @@
         "pools": "Pools",
         "lanes": "Inbound lanes",
         "profiles": "Profiles",
-        "rules": "Router rules"
+        "rules": "Router rules",
+        "live": "Live map"
       },
       "intro": {
         "tunnels": "A tunnel brings an IPv6 network (a prefix) that a broker or your hosting provider routes to you onto this server. If the prefix already reaches the server natively, use type none. This is step 1.",
         "pools": "A pool is the set of addresses this server answers on. Clients get many different addresses from it, so blocking one address does not cut the service. This is step 2.",
         "lanes": "A lane is what is open on the server: one of your inbounds answers on the whole pool over a range of ports, in one of four modes (see the Lane field). This is step 3.",
         "profiles": "A profile is what the client gets: the lane type, how it picks a path and how many addresses it gets per host. One profile can serve the hosts of every inbound; a lane target is needed only for an AWG outbound. This is step 4.",
-        "rules": "Generate the firewall rules a router or Linux server needs for a lane. A router can also fetch them by cron from the subscription server at <subscription path>/<subId>/spray.nft. This is step 5."
+        "rules": "Generate the firewall rules a router or Linux server needs for a lane. A router can also fetch them by cron from the subscription server at <subscription path>/<subId>/spray.nft. This is step 5.",
+        "live": "Every dot is a real packet. Requests fly from the client addresses to the pool, replies come back from it. Check here that a router really sprays its traffic over many addresses."
       },
       "f": {
         "name": "Name",
@@ -4114,7 +4116,40 @@
         "fixed": "Fixed prefixes"
       },
       "diagSummary": "Requests went to {req} server address:port pairs; replies covered {rep} client address:port pairs",
-      "installDiag": "Diagnostics"
+      "installDiag": "Diagnostics",
+      "live": {
+        "client": "Client",
+        "others": "Other clients",
+        "requests": "Requests",
+        "replies": "Replies",
+        "pause": "Pause",
+        "resume": "Resume",
+        "rate": "{n}/s",
+        "reqAddrs": "Server addresses in requests",
+        "repAddrs": "Server addresses in replies",
+        "same": "Replies from the request address",
+        "path": "Request address",
+        "pathPacket": "New for every packet",
+        "pathHeld": "Held for {sec} s",
+        "legendReq": "Request: client → server",
+        "legendRep": "Reply: server → client",
+        "legendNow": "Where requests go now",
+        "peers": "Client addresses: {n}",
+        "pool": "Server pool: {prefix}",
+        "map": "Animation: requests go from the client addresses to the server pool, replies come back from the pool",
+        "tipReq": "Requests in the sample: {n}",
+        "tipRep": "Replies in the sample: {n}",
+        "history": "Last request addresses",
+        "recent": "Last packets",
+        "dir": "Direction",
+        "from": "From",
+        "to": "To",
+        "bytes": "Bytes",
+        "note": "Numbers cover the last minute. Packets shown: one of {n}. The server reads packet headers only, and only while this tab is open.",
+        "noLanes": "There is no enabled lane. Create one on the “Inbound lanes” tab.",
+        "idle": "No packets in the last minute.",
+        "othersHint": "These clients announce no pool of their own, so they are shown together."
+      }
     }
   },
   "tgbot": {

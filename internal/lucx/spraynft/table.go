@@ -43,9 +43,11 @@ type PrevEpoch struct {
 }
 
 // ClientPool is one client's own address pool: the server answers to a random address
-// of it instead of the address that sent the last request. Key is a short stable id.
+// of it instead of the address that sent the last request. Key is a short stable id, Name is the
+// client name for the panel and never reaches nft.
 type ClientPool struct {
 	Key      string
+	Name     string
 	Prefixes []netip.Prefix
 }
 

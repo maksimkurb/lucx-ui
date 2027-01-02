@@ -4695,6 +4695,212 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "LaneClientLive": {
+    "description": "LaneClientLive is the last minute of one client; key \"\" collects peers outside every client pool.",
+    "properties": {
+      "key": {
+        "example": "a1",
+        "type": "string"
+      },
+      "lastMoveAt": {
+        "description": "unix milliseconds, 0 before the first move",
+        "example": 1767225600000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "moves": {
+        "example": 3290,
+        "type": "integer"
+      },
+      "name": {
+        "example": "router",
+        "type": "string"
+      },
+      "peerList": {
+        "description": "PeerList is the client addresses seen, sorted, at most 16.",
+        "example": [
+          "2001:db8:aa::2"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "peers": {
+        "example": 16,
+        "type": "integer"
+      },
+      "repAddrs": {
+        "description": "distinct server addresses replies left from",
+        "example": 1024,
+        "type": "integer"
+      },
+      "repRate": {
+        "example": 950,
+        "type": "number"
+      },
+      "replies": {
+        "example": 5700,
+        "type": "integer"
+      },
+      "reqAddrs": {
+        "description": "distinct server addresses requests came to",
+        "example": 1024,
+        "type": "integer"
+      },
+      "reqRate": {
+        "description": "packets per second",
+        "example": 550,
+        "type": "number"
+      },
+      "requests": {
+        "description": "Requests, Moves, Replies and Same count samples: a move is a request to another address than\nthe one before, same is a reply from the address the last request came to.",
+        "example": 3300,
+        "type": "integer"
+      },
+      "same": {
+        "example": 6,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "key",
+      "lastMoveAt",
+      "moves",
+      "name",
+      "peerList",
+      "peers",
+      "repAddrs",
+      "repRate",
+      "replies",
+      "reqAddrs",
+      "reqRate",
+      "requests",
+      "same"
+    ],
+    "type": "object"
+  },
+  "LaneLive": {
+    "description": "LaneLive is the answer to one poll. Seq goes back as since with the next one.",
+    "properties": {
+      "cells": {
+        "example": 256,
+        "type": "integer"
+      },
+      "clients": {
+        "items": {
+          "$ref": "#/components/schemas/LaneClientLive"
+        },
+        "type": "array"
+      },
+      "divisor": {
+        "description": "one packet of this many is sampled",
+        "example": 8,
+        "type": "integer"
+      },
+      "now": {
+        "example": 1767225600500,
+        "format": "int64",
+        "type": "integer"
+      },
+      "packets": {
+        "items": {
+          "$ref": "#/components/schemas/LanePacket"
+        },
+        "type": "array"
+      },
+      "prefixes": {
+        "example": [
+          "2001:db8:1:200::/56"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "seq": {
+        "example": 41,
+        "format": "int64",
+        "type": "integer"
+      },
+      "windowSec": {
+        "example": 60,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "cells",
+      "clients",
+      "divisor",
+      "now",
+      "packets",
+      "prefixes",
+      "seq",
+      "windowSec"
+    ],
+    "type": "object"
+  },
+  "LanePacket": {
+    "description": "LanePacket is one sampled packet. Server is the pool address, Peer the client side.",
+    "properties": {
+      "at": {
+        "description": "unix milliseconds",
+        "example": 1767225600000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "cell": {
+        "example": 255,
+        "type": "integer"
+      },
+      "client": {
+        "example": "a1",
+        "type": "string"
+      },
+      "peer": {
+        "example": "2001:db8:aa::2",
+        "type": "string"
+      },
+      "peerPort": {
+        "example": 50008,
+        "type": "integer"
+      },
+      "reply": {
+        "example": true,
+        "type": "boolean"
+      },
+      "seq": {
+        "example": 41,
+        "format": "int64",
+        "type": "integer"
+      },
+      "server": {
+        "example": "2001:db8:1:2ff::5",
+        "type": "string"
+      },
+      "serverPort": {
+        "example": 24001,
+        "type": "integer"
+      },
+      "size": {
+        "example": 1324,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "at",
+      "cell",
+      "client",
+      "peer",
+      "peerPort",
+      "reply",
+      "seq",
+      "server",
+      "serverPort",
+      "size"
+    ],
+    "type": "object"
+  },
   "LogEntry": {
     "properties": {
       "dateTime": {
