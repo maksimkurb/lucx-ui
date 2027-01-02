@@ -12,6 +12,6 @@ table inet lucx_pool_7 {
     }
     chain output_raw {
         type filter hook output priority raw; policy accept;
-        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 flowlabel set 0 counter comment "lucx flowlabel lucx-ui:address-pool"
+        ip6 saddr 2001:db8:1::1 udp sport 51820 @nh,0,32 set @nh,0,32 & 0xfff00000 counter comment "lucx flowlabel lucx-ui:address-pool"
     }
 }

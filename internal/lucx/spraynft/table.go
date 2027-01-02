@@ -472,7 +472,7 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 		from := fmt.Sprintf("%s saddr %s udp sport %d", f.ip, f.canonical, t.Listen)
 		flow := ""
 		if f.v6 {
-			flow = " ip6 flowlabel set 0"
+			flow = " " + addrpool.NftClearFlowLabel
 		}
 		for _, l := range lanes {
 			switch l.Cfg.Lane {
@@ -504,7 +504,7 @@ func writeOutput(w *writer, t Table, lanes []LaneTable, vs []famView) {
 			}
 		}
 		if f.v6 && onlyFlowLanes(lanes) {
-			w.line(2, `%s ip6 flowlabel set 0 counter comment "lucx flowlabel %s"`, from, OwnerComment)
+			w.line(2, `%s %s counter comment "lucx flowlabel %s"`, from, addrpool.NftClearFlowLabel, OwnerComment)
 		}
 	}
 	w.line(1, "}")

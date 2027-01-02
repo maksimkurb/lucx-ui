@@ -97,7 +97,7 @@ func renderNft(p Params, mode addrpool.Mode) string {
 	}
 	flow := ""
 	if p.V6 {
-		flow = " ip6 flowlabel set 0"
+		flow = " " + addrpool.NftClearFlowLabel
 	}
 	wan := ""
 	if p.WanDev != "" {

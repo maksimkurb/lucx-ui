@@ -1,5 +1,15 @@
 # LucX-UI - Progress
 
+## lucx.437 - Spray replies work on kernel 7.0 (2027-01-02)
+
+- `ip6 flowlabel set 0` compiles to a 3-byte write at offset 1 of the IPv6 header. Kernel 7.0 (Ubuntu 26.04) refuses it, and nft leaves the rule at that point: the addresses were never rewritten, the server answered from its main address and port, and the router dropped the replies. The handshake still completed, so the tunnel looked alive.
+- The label is now cleared with `@nh,0,32 set @nh,0,32 & 0xfff00000` (`addrpool.NftClearFlowLabel`), in the server table and in the router snippets. The traffic class is kept. Checked with packets on kernels 6.8 (nft 1.0.9), 6.12 (OpenWrt) and 7.0 (nft 1.1.6).
+- Tests: the golden tables of `spraynft` and `spraysnippet`, edited by hand before the code. No unit test can reach the kernel's refusal. Ran both packages, `addrpool`, `go vet`, `gofumpt`.
+
+**lucxVersion:** lucx.437
+
+---
+
 ## lucx.436 - IPv6 of a TPROXY AWG inbound follows its routing rules (2026-12-29)
 
 - The panel adds the `<tag>-6` inbound itself, but rules naming the inbound did not include it: IPv6 from the clients matched nothing and left through the default outbound (the server's own address when that is `direct`). `injectAwgEgress` now adds `<tag>-6` to every rule that names `<tag>`.

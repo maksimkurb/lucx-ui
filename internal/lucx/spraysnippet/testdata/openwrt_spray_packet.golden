@@ -49,7 +49,7 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack @nh,0,32 set @nh,0,32 & 0xfff00000 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
@@ -108,7 +108,7 @@ table inet lucx_spray {
     }
     chain output {
         type filter hook output priority raw; policy accept;
-        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack ip6 flowlabel set 0 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
+        ip6 daddr 2001:db8:1::1 udp dport 51820 udp sport 51821 notrack @nh,0,32 set @nh,0,32 & 0xfff00000 ip6 daddr set numgen random mod 3 map @dst_addrs udp dport set numgen random mod 2 map @dst_ports udp sport set numgen random mod 4 map @src_ports update @seen_req { ip6 daddr . udp dport } counter comment "lucx spray output"
     }
     chain prerouting {
         type filter hook prerouting priority raw; policy accept;
