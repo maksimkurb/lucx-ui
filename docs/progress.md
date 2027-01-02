@@ -3,6 +3,7 @@
 ## lucx.440 - The live map works under systemd (2027-01-03)
 
 - The units allow only listed socket families and `AF_PACKET` was not one of them, so the live map of lucx.439 answered "address family not supported by protocol" on every systemd install. The three units now list it; `CAP_NET_RAW` was there already. `update.sh` installs the new unit.
+- The map keeps two seconds of samples instead of 400 packets, so on a busy lane the dots no longer fly in one bunch. Test: `TestBusySecondIsShownWholeNotItsEnd`.
 - A panel running under an old or edited unit names the setting to change instead of the errno.
 - No unit test can reach systemd's filter. Checked on a live server with `systemd-run` and every sandbox property of the unit: refused with the old list, packets with the new one.
 

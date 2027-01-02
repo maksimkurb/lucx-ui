@@ -16,7 +16,7 @@ import (
 const (
 	windowSec   = 60
 	rateSec     = 5
-	ringSize    = 400
+	ringSize    = 2 * maxSamples
 	maxReturned = 120
 	// maxTracked bounds the address maps: anybody can send to the pool from any source address.
 	maxTracked = 4096

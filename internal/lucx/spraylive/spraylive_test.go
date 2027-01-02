@@ -146,6 +146,18 @@ func TestSnapshotAfterACaptureRestartReturnsNewPackets(t *testing.T) {
 	}
 }
 
+func TestBusySecondIsShownWholeNotItsEnd(t *testing.T) {
+	start := time.Unix(1000, 0)
+	c := newCollector(testConfig(), start)
+	for i := range maxSamples {
+		c.add(packet("198.51.100.7:5000", "203.0.113.1:24000", 10), start.Add(time.Duration(i)*time.Second/maxSamples))
+	}
+	got := c.snapshot(0, start.Add(time.Second)).Packets
+	if len(got) != maxReturned || got[0].At > 1000010 || got[len(got)-1].At < 1000980 {
+		t.Fatalf("%d packets from %d to %d ms: the dots of a second must not fly in one bunch", len(got), got[0].At, got[len(got)-1].At)
+	}
+}
+
 // fakeSource feeds packets at a fixed rate of its own clock.
 type fakeSource struct {
 	mu      sync.Mutex
