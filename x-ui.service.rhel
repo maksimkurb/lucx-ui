@@ -75,7 +75,9 @@ RestrictNamespaces=yes
 UMask=0077
 # AF_NETLINK for interface/route lookups and the ip(8) child used by the
 # AmneziaWG IPv6-alias feature.
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+# LUCX-HOOK: AF_PACKET is the header-only capture of the live lane map.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK AF_PACKET
+# END LUCX-HOOK
 # NET_ADMIN for ip(8)/tproxy, NET_BIND_SERVICE for ports below 1024, NET_RAW
 # for raw sockets and SO_BINDTODEVICE.
 #

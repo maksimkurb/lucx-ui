@@ -22,6 +22,9 @@ type packetSource struct{ fd int }
 func openSource(f []bpf.RawInstruction) (source, error) {
 	// Protocol 0 receives nothing until bind, so no packet slips in before the filter.
 	fd, err := unix.Socket(unix.AF_PACKET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if errors.Is(err, unix.EAFNOSUPPORT) {
+		return nil, errors.New("the systemd unit forbids packet sockets: update the panel, or add AF_PACKET to RestrictAddressFamilies of x-ui.service")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("packet socket: %w", err)
 	}

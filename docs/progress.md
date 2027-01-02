@@ -1,5 +1,15 @@
 # LucX-UI - Progress
 
+## lucx.440 - The live map works under systemd (2027-01-03)
+
+- The units allow only listed socket families and `AF_PACKET` was not one of them, so the live map of lucx.439 answered "address family not supported by protocol" on every systemd install. The three units now list it; `CAP_NET_RAW` was there already. `update.sh` installs the new unit.
+- A panel running under an old or edited unit names the setting to change instead of the errno.
+- No unit test can reach systemd's filter. Checked on a live server with `systemd-run` and every sandbox property of the unit: refused with the old list, packets with the new one.
+
+**lucxVersion:** lucx.440
+
+---
+
 ## lucx.439 - Live map of a lane, `nft list` no longer takes 1 GB (2027-01-03)
 
 - New tab **Live map** on the pools page: sampled packets fly between the client addresses and the pool, with rates, distinct addresses, replies from the request address and whether the client picks an address per packet or holds one. `GET /panel/api/inbound-lanes/live/:id` (package `internal/lucx/spraylive`) reads headers from an `AF_PACKET` socket with a BPF filter, only while the tab polls, and samples thinner above 1500 packets a second. Measured on a live server: 17500 replies a second cost 4 % of one core.
