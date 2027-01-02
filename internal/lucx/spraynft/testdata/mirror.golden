@@ -48,7 +48,7 @@ table inet lucx_pool_7 {
     }
     chain output_raw {
         type filter hook output priority raw; policy accept;
-        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 daddr . udp dport @peers6 udp dport @s2a6 notrack @nh,0,32 set @nh,0,32 & 0xfff00000 ip6 saddr set udp dport map @s2a6 udp sport set udp dport map @s2p6 counter comment "lucx mirror lucx-ui:address-pool"
-        ip6 saddr 2001:db8:1::1 udp sport 51820 @nh,0,32 set @nh,0,32 & 0xfff00000 counter comment "lucx flowlabel lucx-ui:address-pool"
+        ip6 saddr 2001:db8:1::1 udp sport 51820 ip6 daddr . udp dport @peers6 udp dport @s2a6 notrack @nh,0,32 set 0x60000000 ip6 saddr set udp dport map @s2a6 udp sport set udp dport map @s2p6 counter comment "lucx mirror lucx-ui:address-pool"
+        ip6 saddr 2001:db8:1::1 udp sport 51820 @nh,0,32 set 0x60000000 counter comment "lucx flowlabel lucx-ui:address-pool"
     }
 }

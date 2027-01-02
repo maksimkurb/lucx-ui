@@ -786,9 +786,9 @@ do_boot() {
 
 do_diag() {
     have nft || die "nft not found"
-    nft list table inet "$TABLE" >/dev/null 2>&1 || die "the rules are not loaded; install them first"
+    nft -t list table inet "$TABLE" >/dev/null 2>&1 || die "the rules are not loaded; install them first"
     say "lucx spray diagnostics (counters since the table was loaded):"
-    nft list table inet "$TABLE" | grep 'comment "lucx ' | while IFS= read -r line; do
+    nft -t list table inet "$TABLE" | grep 'comment "lucx ' | while IFS= read -r line; do
         stage=$(printf '%s' "$line" | sed -n 's/.*comment "lucx \([^"]*\)".*/\1/p')
         pkts=$(printf '%s' "$line" | sed -n 's/.*counter packets \([0-9][0-9]*\) bytes [0-9][0-9]*.*/\1/p')
         bytes=$(printf '%s' "$line" | sed -n 's/.*counter packets [0-9][0-9]* bytes \([0-9][0-9]*\).*/\1/p')
@@ -804,7 +804,7 @@ do_diag() {
 do_status() {
     detect
     say "lucx spray: $SELF on $OS, table $TABLE, client listen port $PORT"
-    if nft list table inet "$TABLE" >/dev/null 2>&1; then say "  rules: loaded"; else say "  rules: not loaded"; fi
+    if nft -t list table inet "$TABLE" >/dev/null 2>&1; then say "  rules: loaded"; else say "  rules: not loaded"; fi
     every=$INTERVAL; [ "${INTERVALMAX:-0}" -gt "$INTERVAL" ] && every="$INTERVAL..$INTERVALMAX"
     say "  refresh every 10 minutes: $REFRESH, rotate every ${every}s: $ROTATE, client pool: $POOLMODE${POOLFIXED:+ $POOLFIXED}, host firewall: $FW"
     [ -r "$CONF" ] || say "  $CONF is missing: run install"
